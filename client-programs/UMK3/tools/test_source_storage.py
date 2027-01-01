@@ -5,9 +5,9 @@ whose geometry/reactions were recovered from SCUS_94201 and UMK3 source.
 Relocation must preserve internal block aliases (notably combo block18 ->34).
 """
 import hashlib,json,struct,unittest
-from pathlib import Path
+from native_picture import asset_dir
 
-ROOT=Path(__file__).resolve().parents[1]/'build/actors'
+ROOT=asset_dir()
 
 class NativeStorage(unittest.TestCase):
     @classmethod
@@ -29,12 +29,31 @@ class NativeStorage(unittest.TestCase):
         data=(ROOT/'AUDIO.DAT').read_bytes()
         self.assertEqual(meta['bytes'],len(json.loads((ROOT/'audio.json').read_text())['clips'])*6)
         clips=json.loads((ROOT/'audio.json').read_text())['clips'];moved={25:65,36:66,43:67}
+        # The Run/audio update omits unreachable Cage/fatality slots11/29/44
+        # and replaces inherited Raiden teleport40 with robot drop42/72.
+        # This digest pins the remaining bytes from release cffa4d60ce1d;
+        # it is unchanged by deduplication and relocation.
         unchanged=b''.join(data[clips[moved.get(i,i)]['disk_offset']:clips[moved.get(i,i)]['disk_offset']+clips[moved.get(i,i)]['bytes']]
-            for i in range(45) if i not in (15,17,18,22,24,33,35,42))
-        self.assertEqual(hashlib.sha256(unchanged).hexdigest(),'318ae4ab2978058f7b9ec362c2d40ad530db44fc9f7e24437985075d7627f5cd')
+            for i in range(45) if i not in (11,15,17,18,22,24,29,33,35,40,42,44))
+        # Distinct fixtures preserve the legacy storage check and the full
+        # line-rate conversion. The15734 fixture is additionally checked by
+        # check_audio_resampling against every supplied source clip.
+        rate=json.loads((ROOT/'audio.json').read_text())['sample_rate']
+        streams={15180:'795d8493db8ac6862acefd8b71c80d763857e1a08e1ba77db95a8fc9bece7179',
+                 15734:'8ea705a22ae76435f990a7e61053b807fce1b4bdb658f77e8feb92840f6dd23d'}
+        self.assertIn(rate,streams);self.assertEqual(hashlib.sha256(unchanged).hexdigest(),streams[rate])
         self.assertEqual([clips[i]['event'] for i in (35,66,67)],['ST_SONYA_BIKE','ST_SONYA_BIKE_VOICE','ST_KANO_AX'])
         self.assertEqual([clips[i]['event'] for i in (18,36,43,68)],['TS_SK_STRYKER','ST_SWAT_BOMB_THROW','ST_SWAT_STICK','ST_SWAT_BOMB_EXP'])
-        self.assertEqual(clips[44]['decoded_sha256'],'e2dd623c937499a85758f5de752e3c9d7d5e093ebc99e8e0da37a1ea28ca3014')
+        for i in (11,29,44):self.assertEqual(clips[i]['bytes'],0)
+        for i in (40,42,72):
+            self.assertEqual(clips[i]['event'],'ST_ROBO_DROP')
+            fixtures={15180:(4810,'3c7cc0b562cb3ded782505191acdf69253cfb02f622c902e89ed75f7517104c4','42146873ad7ecd8f2f7878740b68aa2f092a6a348d548df95cbe3871f492a43c'),
+                      15734:(4984,'2c57562e84314af3dfecd1aff17d63b7e53dd42a847be41d62a90bb1a68b9036','7447ab808a55301d618ce425ebaceffeda676762d800708f686069257b54c1a0')}
+            size,decoded_hash,encoded_hash=fixtures[rate]
+            self.assertEqual((clips[i]['offset'],clips[i]['bytes']),(clips[40]['offset'],size))
+            self.assertEqual(clips[i]['decoded_sha256'],decoded_hash)
+            encoded=data[clips[i]['disk_offset']:clips[i]['disk_offset']+clips[i]['bytes']]
+            self.assertEqual(hashlib.sha256(encoded).hexdigest(),encoded_hash)
         for i,clip in enumerate(clips):
             expected=struct.pack('<IH',clip['offset'],clip['bytes']//2) if clip['kind']=='sfx' else bytes(6)
             self.assertEqual(data[offset+i*6:offset+i*6+6],expected)

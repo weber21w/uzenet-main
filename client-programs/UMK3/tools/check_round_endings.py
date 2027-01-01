@@ -1,7 +1,7 @@
 """Round completion, native victory clocks and announcer choices on real AVR."""
-import json,struct
+import json,os,struct
 from pathlib import Path
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+OUT=Path(os.environ.get('UMK3_CHECK_ASSETS',Path(__file__).resolve().parents[1]/'build/actors'))
 
 
 def exercise(api,symbols,reset,only=None):
@@ -9,9 +9,14 @@ def exercise(api,symbols,reset,only=None):
         from check_finish_controls import exercise as finish
         return finish(api,symbols,reset)
     records=json.loads((OUT/'victory.json').read_text())['fighters'];cases=[]
+    names={r['engine_slot']:r['name'] for r in json.loads((OUT/'psx.json').read_text())['fighters']}
+    clips={r['name']:n for n,r in enumerate(json.loads((OUT/'audio.json').read_text())['clips'])}
     desired=[0,0]
     from native_fixture import Scene
+    from native_picture import Pictures
     scene=Scene(api,symbols)
+    pictures=Pictures(OUT)
+    def shown_animation(p,animation):return pictures.shown(scene,p) in pictures.animation(val('mk_fighter',p),animation)
     def read(n,count=2):return scene.read(n,count)
     def val(n,p=0):return read(n)[p]
     def word(n):return int.from_bytes(read(n),'little')
@@ -31,7 +36,8 @@ def exercise(api,symbols,reset,only=None):
         write('mk_flawless',[0]);write('mk_no_combos',[1]);write('mk_x',[0,112])
     guard=symbols['__bss_end']&4095
     api.command(f'WRITE_MEM SRAM {guard} '+' '.join(['165']*16))
-    for record,stale in ([] if only=='contacts' else zip(records,(11,12,19,14))):
+    for index,record in ([] if only=='contacts' else enumerate(records)):
+        stale=(11,12,19,14)[index%4]
         f=record['engine_slot']
         for p in (0,1):
             for damage in (0,1):
@@ -44,7 +50,7 @@ def exercise(api,symbols,reset,only=None):
                 effects=word('audio_effects');field()
                 assert val('mk_round_state')==2 and val('mk_round_wins',p)==1
                 assert val('mk_flawless')==int(damage==0)
-                assert word('audio_effects')==effects+1 and val('audio_sfx_last')==18+f,(f,p,'winner announcement')
+                assert word('audio_effects')==effects+1 and val('audio_sfx_last')==clips['wins-'+names[f].lower().replace(' ','-')],(f,p,'winner announcement')
                 for n in ('mk_action','mk_reaction','mk_native_jump','mk_stance','mk_jump_height','mk_launch_height','mk_running','mk_prop_ready','mk_air_chain'):
                     assert val(n,p)==0,(f,p,n,'finisher controller survived victory')
                 expanded=[frame for frame,ticks in enumerate(record['ticks']) for _ in range(ticks)]
@@ -61,7 +67,7 @@ def exercise(api,symbols,reset,only=None):
                     #120-field announcer transition, tested immediately below.
                     write('mk_round_tick',[0,0]);run('mk_world_clock_ready')
                 run('mk_presented')
-                assert val('mk_psx_animation',p)==13 and val('mk_psx_frame',p)==len(record['frames'])-1,(f,p,damage,'final native victory picture',val('mk_psx_animation',p),val('mk_psx_frame',p))
+                assert pictures.shown(scene,p)==record['frames'][-1],(f,p,damage,'final native victory picture',pictures.shown(scene,p),record['frames'][-1])
                 quiet();write('mk_round_tick',[119,0]);effects=word('audio_effects');field()
                 if damage==0:
                     assert val('mk_round_state')==6 and val('audio_sfx_current')==28 and val('spiram_adpcm_sfx_active'),(f,p,'flawless announcer lane',val('mk_round_state'),list(read('audio_sfx_current')))
@@ -96,7 +102,7 @@ def exercise(api,symbols,reset,only=None):
             field()
             if val('mk_round_state')==2:break
         assert val('mk_round_state')==2 and val('mk_action')==0,'lethal strike held its last attack frame'
-        shown_scene();assert val('mk_psx_animation')==13
+        shown_scene();assert shown_animation(0,13)
         cases.append(dict(test='actual native lethal kick and victory',finish_window=finish))
     # Let the finish window expire with an outstanding attack controller.
     begin(3);write('mk_damage',[1,0,100,0]);write('mk_round_wins',[1,0]);write('mk_round_winner',[0])
@@ -106,7 +112,7 @@ def exercise(api,symbols,reset,only=None):
         field()
         if val('mk_round_state')==2:break
     assert val('mk_round_state')==2 and val('mk_action')==0
-    shown_scene();assert val('mk_psx_animation')==13
+    shown_scene();assert shown_animation(0,13)
     cases.append(dict(test='finish-window expiration still enters native victory'))
     for p in (0,1):
         begin(3);health=[50,50];health[p]=0
@@ -115,7 +121,7 @@ def exercise(api,symbols,reset,only=None):
         values[p]=14;write('mk_action',values);field()
         assert val('mk_timeout') and val('mk_round_state')==2 and val('mk_round_winner')==p
         assert not val('mk_flawless') and not val('mk_reaction',p) and not val('mk_action',p)
-        shown_scene();assert val('mk_psx_animation',p)==13 and val('mk_psx_animation',1-p)==37
+        shown_scene();assert shown_animation(p,13) and shown_animation(1-p,37)
         cases.append(dict(player=p,test='timeout cancels winner reaction and jump, native winner/dizzy pictures, no flawless'))
     assert api.memory('SRAM',guard,16)==bytes([165])*16,'victory stack overwrote SRAM guard'
     return dict(passed=True,cases=cases,stack_guard_bytes=16)

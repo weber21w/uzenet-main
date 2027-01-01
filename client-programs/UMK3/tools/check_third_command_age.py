@@ -5,11 +5,12 @@ accepted closes from the sampled55Hz signal, in MKOS switch order. The command i
 """
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 
 
 def exercise(api,symbols,reset):
-    s=Scene(api,symbols);out=Path(__file__).resolve().parents[1]/'build/actors';cases=[]
+    s=Scene(api,symbols);out=asset_dir();cases=[]
     c=next(c for c in json.loads((out/'specials.json').read_text())['commands'] if c['move']=='sonya-bike')
     assert c['window_ticks']==32 and c['facing_right']==[8,8,7] and c['implemented']
     third=symbols.get('mk_motion_third_age',symbols['walk_cache']+122)

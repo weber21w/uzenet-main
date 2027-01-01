@@ -1,7 +1,8 @@
 """Actual foreground producer across every fight-music segment and loop."""
 import json,struct
 from pathlib import Path
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+from native_picture import asset_dir
+OUT=asset_dir()
 
 
 def exercise(api,symbols,reset):

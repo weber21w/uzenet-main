@@ -1,14 +1,18 @@
 /* GPL-3.0-or-later. SFA2 alternating scanline banner entrance/exit. */
 #include "sequence_assets.h"
 #include "psx_combo_message.h"
-static void FrozenBlit(u32 a,u8 *dst,u8 n);
+static void FrozenBlit(SpiAddress a,u8 *dst,u8 n);
 /* Clip one packed source row (even x and width) to the span being composed. */
 /* frozen&2: a fighter picture (one stored orientation) drawn mirrored. */
-static __attribute__((noinline)) void RowBlit(u32 a,s16 x,u8 width,u8 lo,u8 hi,u8 frozen){
+static __attribute__((noinline)) void RowBlit(SpiAddress a,s16 x,u8 width,u8 lo,u8 hi,u8 frozen){
     s16 l=x>lo?x:lo,r=x+width<hi?x+width:hi;
     if(r<=l)return;
     a+=(frozen&2?x+width-r:l-x)/2;u8 *dst=row+(l-lo)/2,n=(r-l)/2;
-    if(frozen)FrozenBlit(a,dst,n|(frozen&2)<<6);else WalkSpiBlit(a>>16,(u16)a,dst,n);
+    if(frozen&1)FrozenBlit(a,dst,n|(frozen&2)<<6);
+    else{
+        void (*blit)(u8,u16,u8 *,u8)=frozen&2?WalkSpiBlitMirror:WalkSpiBlit;
+        blit(a>>16,(u16)a,dst,n);
+    }
 }
 /* MKFX fx_combo: "n HITS" and, ten fields later, "n% DAMAGE" slide in from
  * the attacker's side. The message borrows the banner rows and redraw history;
@@ -21,7 +25,8 @@ static void ComboReset(u8 i){
     }
     mk_combo_hits[i]=mk_combo_damage[i]=mk_damage_scale[i]=mk_react_blocks[i]=mk_no_block[i]=0;
 }
-volatile u8 mk_banner,mk_banner_slide,mk_banner_shown,mk_slide_shown;
+u8 mk_banner,mk_banner_slide;
+volatile u8 mk_banner_shown,mk_slide_shown;
 static u8 history_banner[2],history_slide[2],banner_dirty;
 static u32 banner_address;
 static u8 draw_banner,draw_slide;
@@ -47,7 +52,7 @@ static s16 BannerX(void){return 16+((line&1)?(s16)draw_slide:-(s16)draw_slide);}
 static void ComboBlit(u8 lo,u8 hi){
     u8 y=line-52,second=y>=12,age=draw_slide,n=draw_combo[second];
     if(second){if(age<=10)return;age-=10;if(y>=24)return;}
-    u8 off=age<PSX_COMBO_REST?pgm_read_byte(psx_combo_slide+age):age<=PSX_COMBO_EXIT?0:(u8)(age-PSX_COMBO_EXIT)*8;
+    u8 off=age<PSX_COMBO_REST?psx_combo_slide[age]:age<=PSX_COMBO_EXIT?0:(u8)(age-PSX_COMBO_EXIT)*8;
     s16 x=draw_banner&1?4-(s16)off:PSX_COMBO_RIGHT+(s16)off;
     RowBlit(PSX_COMBO_WORDS+(u16)y*32,x+16,64,lo,hi,0);
     if(second)y-=12;
@@ -59,12 +64,17 @@ static void BannerBlit(u8 lo,u8 hi){
     if(draw_banner&64){ComboBlit(lo,hi);return;}
     s16 x=BannerX(),left=x>lo?x:lo,right=x+128<hi?x+128:hi;
     if(right>left){
-        u8 ink[64],n=(right-left)/2,*dst=row+(left-lo)/2;
+        /* Span calls banners after frozen/projectile blits. Their shared
+           loader scratch is idle here; keep the row blend off the stack. */
+        _Static_assert(sizeof(FATFS)+64<=128,"Banner ink overlaps persistent render cache");
+        u8 *ink=walk_cache+sizeof(FATFS),n=(right-left)/2,*dst=row+(left-lo)/2;
         u32 a=banner_address+(u16)(line-52)*64+(left-x)/2;Read(a,ink,n);
         /* Palette zero is the bright blood red. Source zero still means transparent. */
-        for(u8 i=0;i<n;i++){
-            if(ink[i]&0xf0)dst[i]&=0x0f;
-            if(ink[i]&0x0f)dst[i]&=0xf0;
+        while(n--){
+            u8 b=*ink++,mask=255;
+            if(b&0xf0)mask&=0x0f;
+            if(b&0x0f)mask&=0xf0;
+            *dst++&=mask;
         }
     }
 }

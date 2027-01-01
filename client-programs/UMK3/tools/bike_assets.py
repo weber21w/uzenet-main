@@ -95,11 +95,12 @@ def export(out,bike,sources,maps,allocate):
             for n,r in enumerate(t['fields']):
                 y=r['victim_post_y']+sources[j].ground*65536-h['fraction']
                 flags=(8 if r['matched'] else 0)|(32 if r['stage']=='release' else 0)
+                if n==0 or (n-1)%4==0:flags|=16
                 if n==t['rise_sleeps']:flags|=64
                 if r['smack']:flags|=1
                 data.append(struct.pack('<HHihHB',owner[r['owner_pose']],maps[j][r['victim_pose']],38<<16,y//65536,y&65535,flags))
             address=allocate(b''.join(data))
-            targets.append((address,0,255,0,0,0,len(data),
+            targets.append((address,0,255,0,0,0,0,
                 (sources[j].ground-sources[2].ground-27)&255,t['release_wake']))
     target_address=allocate(b''.join(struct.pack('<II7B',*r) for r in targets))
     (out/'psx_bike_assets.h').write_text('#pragma once\n'+

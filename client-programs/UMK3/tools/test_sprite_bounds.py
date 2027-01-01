@@ -2,14 +2,15 @@
 import json,struct,unittest
 from pathlib import Path
 import numpy as np
+from native_picture import asset_dir
 
 class SpriteBounds(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        p=Path(__file__).resolve().parents[1]/'build/actors'
+        p=asset_dir()
         cls.bank=(p/'MK.DAT').read_bytes();cls.fighters=json.loads((p/'psx.json').read_text())['fighters']
     def test_layout_stores_one_bounds_orientation(self):
-        self.assertEqual(sum(f['native_frames'] for f in self.fighters),1748) # Cyrax adds 190, Stryker 230 (8 baton toss), Smoke 218.
+        self.assertEqual(sum(f['native_frames'] for f in self.fighters),1757) # Includes nine native robot air-slam/pursuit pictures.
         self.assertTrue(all(f['bounds_orientations']==1 for f in self.fighters))
     def test_all_native_rows_match_both_actual_pixel_orientations(self):
         total=0
@@ -29,6 +30,6 @@ class SpriteBounds(unittest.TestCase):
                         active=actual[:,0]!=actual[:,1];actual=np.stack((w-actual[:,1],w-actual[:,0]),axis=1);actual[~active]=0
                     self.assertTrue(np.array_equal(actual,expected),(f['name'],n,face,'native pixel row bounds differ'))
                 total+=h
-        self.assertEqual(total,110102) # six fighters 81176, Stryker 14774 (8 baton-toss frames 540), Smoke 14152
+        self.assertEqual(total,110733) # The nine additional robot pictures contribute631 rows.
 
 if __name__=='__main__':unittest.main()

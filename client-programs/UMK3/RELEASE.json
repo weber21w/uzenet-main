@@ -1,0 +1,90 @@
+{
+  "build": 6,
+  "version": "Development build 6 (WIP)",
+  "work_in_progress": true,
+  "full_gameplay_parity": false,
+  "download_url": "https://uzenet.us/api/roms/44/download",
+  "file_name": "UMK3.UZE",
+  "file_bytes": 4911323,
+  "sha256": "a3362581088acbbdedbfc45b4a9ca1b5905620d3e34bebcf6b24a1d0c252d0be",
+  "flash_bytes": 60746,
+  "static_sram_bytes": 3706,
+  "packaging": "Single padded UZE with concatenated embedded dependency payload; no separate SD data files.",
+  "validation": {
+    "passed": true,
+    "emulator_scenarios": 55,
+    "source_tests": 396,
+    "core_instruction_model_groups": 22,
+    "audio_model_groups": 7,
+    "independent_full_export_identical": true,
+    "matching_generated_headers": 55,
+    "complete_cpu_matches_without_forced_damage": 8,
+    "normal_and_slow_retry_loading_passed": true
+  },
+  "audio": {
+    "sample_rate": 15734,
+    "samples_per_field": 262,
+    "output": "Every full HSync, including vertical sync"
+  },
+  "controls": {
+    "square": "Y",
+    "triangle": "X",
+    "circle": "A",
+    "cross": "B",
+    "L1/L2": "L (Run)",
+    "R1/R2": "R (Block)"
+  },
+  "presentation": {
+    "target_hz": 30,
+    "input_hz": 60,
+    "logic_hz": 60,
+    "measured_fighters": [
+      {
+        "fighter": 1,
+        "displayed_fps": 29.982959944023996
+      },
+      {
+        "fighter": 2,
+        "displayed_fps": 29.921484258043122
+      },
+      {
+        "fighter": 3,
+        "displayed_fps": 30.051636827799058
+      },
+      {
+        "fighter": 5,
+        "displayed_fps": 29.301063164019197
+      },
+      {
+        "fighter": 6,
+        "displayed_fps": 29.930865962077732
+      },
+      {
+        "fighter": 4,
+        "displayed_fps": 30.031088854487486
+      },
+      {
+        "fighter": 7,
+        "displayed_fps": 30.064412845676756
+      },
+      {
+        "fighter": 8,
+        "displayed_fps": 30.074458712364418
+      }
+    ],
+    "captured_to_visible_fields": [
+      3,
+      4
+    ]
+  },
+  "physical_hardware_tested": false,
+  "remaining": [
+    "Supplied MK3 disc/incomplete C checkout lack UMK3 gun assets, upball command definitions and expanded combo definitions; upball physics and reused flip artwork are available",
+    "CPU policy is adapted; original decision trees are not replicated",
+    "Remaining native move voices, effects and uncommon cross-controller interactions are not all verified",
+    "Display target30Hz is not consistently reached; input/logic must remain60Hz",
+    "Full retail UMK3 and real-hardware validation remain unavailable",
+    "Clone freeze-blast artwork and some arena animation effects remain incomplete"
+  ],
+  "published_at_utc": "2027-01-01T21:55:01.625864+00:00"
+}

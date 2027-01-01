@@ -5,7 +5,8 @@ Input snapshots are injected before simulation, so assertions name video fields.
 """
 import json,struct,os
 from pathlib import Path
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+from native_picture import asset_dir
+OUT=asset_dir()
 FIGHTERS=(1,2,3,5)
 
 
@@ -165,20 +166,28 @@ def exercise(api,symbols,reset):
         old=word('mk_blocks',1);field()
         assert word('mk_blocks',1)-old==int(not no_block),(no_block,'reaction block gate')
         cases.append(dict(test='grounded reaction block gate honors native no-block flag',no_block=no_block))
-    # CPU combo decisions: sleep four fields, then return on easy/medium or
-    # choose the graph's first node directly on hard, without pad requirements.
+    # CPU combo decisions use the same native profile as reaction odds.
+    # After four sleeps, native diff>=2 takes the graph without pad input.
+    cpu_rules=json.loads((OUT/'cpu-rules.json').read_text())
+    # The optimized portrait frontend has no difficulty selector. Its
+    # unchanged Normal(1) initializer may be folded away by LTO; a debugger
+    # cannot inject Easy/Hard into code which does not contain those paths.
+    difficulties=(0,1,2) if 'mk_difficulty' in symbols else (1,)
     for f in FIGHTERS:
-        for difficulty in (0,1,2):
+        for difficulty in difficulties:
             prepare(f,True);write('mk_x',[64,40]);desired[1]=2
             until(lambda:val('mk_action',1)==19,'P2 elbow graph entry',20);desired[1]=0
-            write('mk_game_mode',[0]);write('mk_difficulty',[difficulty]);root=val('mk_combo_node',1)
+            write('mk_game_mode',[0])
+            if 'mk_difficulty' in symbols:write('mk_difficulty',[difficulty])
+            root=val('mk_combo_node',1)
             for age in (1,2,3):
                 assert val('mk_action_tick',1)==age and val('mk_combo_phase',1)==1
                 field()
             assert val('mk_action_tick',1)==4;field()
-            if difficulty==2:assert val('mk_combo_phase',1)==2 and val('mk_combo_node',1)==root and val('mk_action_tick',1)==1
+            native=cpu_rules['port_levels'][min(difficulty,2)]
+            if native>=cpu_rules['combo_min_native_difficulty']:assert val('mk_combo_phase',1)==2 and val('mk_combo_node',1)==root and val('mk_action_tick',1)==1
             else:assert val('mk_action',1)==1 and val('mk_combo_phase',1)==4
-            cases.append(dict(test='native CPU four-field combo choice',fighter=f,difficulty=difficulty))
+            cases.append(dict(test='native CPU four-field combo choice',fighter=f,difficulty=difficulty,native_difficulty=native))
     for cpu in (False,True):
         prepare(1);write('mk_x',[0,112]);write('mk_game_mode',[0 if cpu else 1]);write('mk_action',[0,14]);write('mk_stun',[0,250]);scene.duck(field,desired=desired);desired[0]=288
         until(lambda:val('mk_action')!=0,'duck low kick recovery fixture',16)
@@ -206,4 +215,5 @@ def exercise(api,symbols,reset):
     cases.append(dict(test='special command cannot cancel native normal recovery'))
     assert api.memory('SRAM',guard,16)==bytes([165])*16,'corner/juggle stack guard overwritten'
     print(f'Native corner/juggle/cancel checks passed: {len(cases)} cases',flush=True)
-    return dict(passed=True,cases=cases,stack_guard_bytes=16)
+    return dict(passed=True,cases=cases,stack_guard_bytes=16,cpu_difficulties_tested=list(difficulties),
+        cpu_difficulty_control='debugger-adjustable' if 'mk_difficulty' in symbols else 'fixed Normal; Easy/Hard paths are not present in this optimized ROM')

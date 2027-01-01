@@ -1,12 +1,13 @@
 """Check displayed HUD colors and neutral arena palette against the prior build."""
 import json
 from pathlib import Path
+from native_picture import asset_dir
 import numpy as np
 from PIL import Image
 from psx_assets import Disc
 from psx_backgrounds import Arena,STAGES
 
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+OUT=asset_dir()
 
 
 def colors(p):
@@ -39,7 +40,12 @@ def exercise(api,symbols,reset):
             assert all(pixels[y,x]==1 for x in (3,66,93,156)),'white health border'
         if health==50:Image.fromarray(c[pixels].astype(np.uint8)).resize((640,512),Image.Resampling.NEAREST).save(OUT/'palette-hud-emulator.png')
         cases.append(dict(health=health,test='both mirrored health bars: pale-gold health, bright-red damage, white borders'))
-    root=OUT.parents[1];old=(root/'build/loading-before/UMK3.UZE').read_bytes()[61952:61968]
+    root=Path(__file__).resolve().parents[1]
+    # Exact16-byte palette from the historical loading-before ROM. Keep the
+    # comparison reproducible without distributing an obsolete runtime ROM.
+    old=bytes((7,255,191,216,32,182,101,92,84,81,4,2,9,64,16,0))
+    historical=root/'build/loading-before/UMK3.UZE'
+    if historical.exists():assert historical.read_bytes()[61952:61968]==old
     disc=Disc(next((root/'assets/ps1-data').glob('*Track 01*.bin')));exe=disc.get('MK3.EXE');samples=[]
     for i in range(len(STAGES)):
         a=np.asarray(Arena(disc,exe,i).image().convert('RGB'))[::4,::4].astype(int)

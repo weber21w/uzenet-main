@@ -5,12 +5,13 @@ Keep measured source-target misses explicit, even when functional checks pass.
 """
 import bisect,json,struct
 from pathlib import Path
+from native_picture import asset_dir
 import numpy as np
 from native_fixture import Scene
 
 
-def exercise(api,symbols,reset,only_logic=False):
-    out=Path(__file__).resolve().parents[1]/'build/actors';report_path=getattr(api,'report_file',out/'render-checks.json');scene=Scene(api,symbols);data=(out/'MK.DAT').read_bytes();cases=[];measurements=[]
+def exercise(api,symbols,reset,only_logic=False,roster=(1,2,3,5),presentations=36,profile_fighter=1):
+    out=asset_dir();report_path=getattr(api,'report_file',out/'render-checks.json');scene=Scene(api,symbols);data=(out/'MK.DAT').read_bytes();cases=[];measurements=[]
     def raw(n,c=2):return scene.raw(n,c)
     def val(n,p=0):return raw(n)[p]
     def word(n,p=0):return struct.unpack('<HH',raw(n,4))[p]
@@ -24,33 +25,35 @@ def exercise(api,symbols,reset,only_logic=False):
         for _ in range(3):run('mk_presented')
     def pixels(allow_blood=False):
         expected=scene.background().copy();xs=struct.unpack('<hh',raw('draw_x',4));ys=raw('draw_y');ws=raw('draw_width');hs=raw('draw_height');addresses=struct.unpack('<II',raw('draw_address',8))
-        order=scene.draw_order()
-        for p in order:
-            image=np.frombuffer(data[addresses[p]:addresses[p]+ws[p]*hs[p]//2],np.uint8).reshape(hs[p],ws[p]//2)
-            image=np.stack((image>>4,image&15),axis=-1).reshape(hs[p],ws[p])
+        ice=np.asarray([0,1,*([3]*13),15],np.uint8)
+        def unpack(address,w,h):
+            image=np.frombuffer(data[address:address+w*h//2],np.uint8).reshape(h,w//2)
+            return np.stack((image>>4,image&15),axis=-1).reshape(h,w)
+        def overlay(image,x,y):
+            h,w=image.shape;l=max(0,x);r=min(160,x+w);t=max(15,y);b=min(126,y+h)
+            if l>=r or t>=b:return
+            src=image[t-y:b-y,l-x:r-x];dst=expected[t:b,l:r];dst[src!=0]=src[src!=0]
+        slots=symbols.get('mk_shot_slots',5)
+        shots=raw('mk_shot_draw',slots*6);flags=raw('shot_draw_flip',slots)
+        sx=struct.unpack('<'+'h'*slots,raw('shot_draw_x',slots*2));sy=struct.unpack('<'+'h'*slots,raw('shot_draw_y',slots*2))
+        def shot(p):
+            address,w,h=struct.unpack_from('<IBB',shots,p*6)
+            if not h:return
+            image=unpack(address,w,h)
+            if flags[p]&1:image=image[:,::-1]
+            if flags[p]&2:image=ice[image]
+            overlay(image,sx[p],sy[p])
+        # Frozen copies precede actors; ordinary projectiles and forming
+        # objects follow them, matching the existing compositor's order.
+        for p in range(slots):
+            if flags[p]&2:shot(p)
+        for p in scene.draw_order():
+            image=unpack(addresses[p],ws[p],hs[p])
             if val('flip',p):image=image[:,::-1]
-            if ((val('draw_frozen')>>p)&1 if 'draw_frozen' in symbols else val('mk_action',p)==14):image=np.asarray([0,1,*([3]*13),15],np.uint8)[image]
-            for y in range(hs[p]):
-                yy=ys[p]+y
-                if not 15<=yy<126:continue
-                lo=max(0,xs[p]);hi=min(160,xs[p]+ws[p])
-                if lo>=hi:continue
-                src=image[y,lo-xs[p]:hi-xs[p]];dst=expected[yy,lo:hi];dst[src!=0]=src[src!=0]
-        # Independent packed-pixel projection of the captured free shots.
-        shots=api.memory('SRAM',(symbols['mk_shot_draw']&4095),12)
-        for p in (0,1):
-            offset,width,height=struct.unpack_from('<IBB',shots,p*6)
-            if not height:continue
-            face=val('shot_draw_flip' if 'shot_draw_flip' in symbols else 'mk_projectile_flip',p)
-            address=offset+face*width*height//2
-            image=np.frombuffer(data[address:address+width*height//2],np.uint8).reshape(height,width//2)
-            image=np.stack((image>>4,image&15),axis=-1).reshape(height,width)
-            x=struct.unpack('<hh',raw('shot_draw_x',4))[p];y=struct.unpack('<hh',raw('shot_draw_y',4))[p]
-            for yy in range(height):
-                if not 0<=y+yy<128:continue
-                left=max(0,x);right=min(160,x+width)
-                if left>=right:continue
-                src=image[yy,left-x:right-x];dst=expected[y+yy,left:right];dst[src!=0]=src[src!=0]
+            if ((val('draw_frozen')>>p)&1 if 'draw_frozen' in symbols else val('mk_action',p)==14):image=ice[image]
+            overlay(image,xs[p],ys[p])
+        for p in range(slots):
+            if not flags[p]&2:shot(p)
         packed=np.frombuffer(api.memory('SPIRAM',val('walk_front')*65536,10240),np.uint8).reshape(128,80)
         actual=np.stack((packed>>4,packed&15),axis=-1).reshape(128,160)
         differences=int(np.count_nonzero(actual[15:126]!=expected[15:126]))
@@ -62,12 +65,12 @@ def exercise(api,symbols,reset,only_logic=False):
             assert np.array_equal(actual[12,left:left+24],bar),'cached stamina bar differs from current quantized native energy'
         return differences
     guard=symbols['__bss_end']&4095;api.command(f'WRITE_MEM SRAM {guard} '+' '.join(['165']*16))
-    for f in (() if only_logic else (1,2,3,5)):
+    for f in (() if only_logic else roster):
         setup(f);records=[];start=cycle();field0=word('vsync_counter');sim0=word('mk_game_ticks')
-        if f==1:api.command('PROFILE CLEAR');api.command('PROFILE ON')
-        for _ in range(36):
+        if f==profile_fighter:api.command('PROFILE CLEAR');api.command('PROFILE ON')
+        for _ in range(presentations):
             run('mk_presented');records.append(dict(cycle=cycle(),field=word('vsync_counter'),simulation=word('mk_game_ticks'),front=val('walk_front'),phase=val('sync_phase'),pulse=val('sync_pulse')))
-        if f==1:
+        if f==profile_fighter:
             api.command('PROFILE OFF');samples=[];pc=0
             while pc<32768:
                 part=api.command(f'READ_PROFILE {pc} 32')['samples'];assert part;samples.extend(v for v in part if v['hits']);pc+=len(part)
@@ -87,12 +90,21 @@ def exercise(api,symbols,reset,only_logic=False):
             profile=dict(samples=samples,functions=sorted(totals.items(),key=lambda v:-v[1]));report_path.with_name(report_path.stem+'-profile.json').write_text(json.dumps(profile,indent=2)+'\n')
         pixels();elapsed=records[-1]['cycle']-start;gaps=[(b['field']-a['field'])&65535 for a,b in zip([dict(field=field0)]+records,records)]
         measurement=dict(test='steady real presentations and simulation fields',fighter=f,presentations=len(records),updates_per_second=len(records)*28636360/elapsed,video_fields=(records[-1]['field']-field0)&65535,simulation_fields=(records[-1]['simulation']-sim0)&65535,field_gaps=gaps,records=records)
-        # Multiple ready-buffer swaps can happen in a single blanking period.
+        assert all(gap>=1 for gap in gaps),('multiple swaps in one IRQ field',f,gaps)
+        # Publication is gated in scanout-field space across the vsync edge.
+        # The first-raster-row probe below verifies actual two-field holds.
+        # Observe the kernel's actual visible banks as well as foreground swaps.
         # Count only the latest completed presentation at actual raster entry.
         run('walk_video');display_start=cycle();last=word('mk_presentations');display_records=[];updates=0
         for _ in range(72):
-            run('walk_video');shown=word('mk_presentations');updates+=shown!=last;last=shown
-            display_records.append(dict(field=word('vsync_counter'),presentation=shown,simulation=word('mk_game_ticks'),cycle=cycle()))
+            run('walk_video');run('walk_line');regs=api.command('READ_REGS')['regs']
+            assert regs[8]==128,'visible-bank sample missed the first raster row'
+            shown=word('mk_presentations');updates+=shown!=last;last=shown
+            display_records.append(dict(field=word('vsync_counter'),presentation=shown,bank=regs[3],simulation=word('mk_game_ticks'),cycle=cycle()))
+        changed=[b['field'] for a,b in zip(display_records,display_records[1:]) if a['bank']!=b['bank']]
+        visible_gaps=[(b-a)&65535 for a,b in zip(changed,changed[1:])]
+        assert visible_gaps and min(visible_gaps)>=2,('visible bank replaced before two raster fields',f,changed)
+        measurement['visible_bank_field_gaps']=visible_gaps
         measurement.update(scanout_updates=updates,scanout_samples=len(display_records),scanout_updates_per_second=updates*28636360/(cycle()-display_start),scanout_records=display_records)
         if 'draw_front' in symbols:
             logic_delta=(display_records[-1]['simulation']-display_records[0]['simulation'])&65535
@@ -109,7 +121,7 @@ def exercise(api,symbols,reset,only_logic=False):
         assert all(v['phase']==0 or v['pulse']<253-68-128 or v['pulse']>=253-68 for v in records),'presentation escaped blanking'
         print(f'Render cadence {f}: {measurement["updates_per_second"]:.2f}/s, gaps {sorted(set(gaps))}',flush=True)
     latency=[]
-    for slot,f in enumerate(() if only_logic else (1,2,3,5)):
+    for slot,f in enumerate(() if only_logic else roster):
         for p in (0,1):
             for mirror in (False,True):
                 setup(f,p,mirror);before=raw('mk_shown',9)[1+p];request_field=word('vsync_counter');request_cycle=cycle();keys=1024|(64 if mirror else 128)
@@ -131,7 +143,7 @@ def exercise(api,symbols,reset,only_logic=False):
                 latency.append(record);cases.append(record);api.command(f'CLEAR_INPUT {p}')
     # Isolate raster state changes at the normal post-simulation boundary.
     # Their pixels must invalidate both framebuffer histories independently.
-    for slot,f in enumerate(() if only_logic else (1,2,3,5)):
+    for slot,f in enumerate(() if only_logic else roster):
         for p in (0,1):
             setup(f);points=[scene.q16(i)+(48<<16) for i in (0,1)];points[1]=points[0]+(40<<16);scene.place_roots(points)
             for frozen in (True,False):
@@ -157,7 +169,7 @@ def exercise(api,symbols,reset,only_logic=False):
         cases.append(dict(test='offscreen and restored opponent invalidates both buffers',fighter=f))
         setup(f);p=slot&1;api.command(f'SET_INPUT {p} 16 120');seen=False;clipped=False
         for _ in range(70):
-            run('mk_presented');pixels();seen|=bool(val('mk_native_jump',p));clipped|=val('draw_y',p)==2
+            run('mk_presented');pixels();seen|=bool(val('mk_native_jump',p));clipped|=val('draw_y',p)==15
             if seen:api.command(f'CLEAR_INPUT {p}')
             if seen and not val('mk_native_jump',p):break
         else:raise AssertionError('rendered jump did not finish its native flight/landing')
@@ -171,7 +183,7 @@ def exercise(api,symbols,reset,only_logic=False):
         for _ in range(2):run('mk_presented');pixels()
         cases.append(dict(test='expired blood restores actors/background in both buffers',fighter=f,heavy=slot&1,mirror=(slot>>1)&1))
     if 'draw_front' in symbols:
-        for f in (1,2,3,5):
+        for f in roster:
             setup(f);run('mk_world_clock_ready');run('Row')
             # Force enough original arena/SPI work to cross a field boundary.
             scene.write('full',[1]);scene.write('row_end',[128])
@@ -188,7 +200,7 @@ def exercise(api,symbols,reset,only_logic=False):
             run('mk_presented');pixels()
             cases.append(dict(test='captured HP executes during unfinished full redraw; old scene remains coherent',fighter=f))
     if only_logic and 'shot_draw_flip' in symbols:
-        for f in (1,2,3,5):
+        for f in roster:
             for p in (0,1):
                 for face in (0,1):
                     setup(f);run('mk_world_clock_ready')

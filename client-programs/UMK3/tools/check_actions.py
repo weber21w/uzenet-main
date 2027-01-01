@@ -1,7 +1,9 @@
 """Native attacker timelines on actual AVR: roots, windows, pause and recovery."""
 import json,struct
 from pathlib import Path
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+from native_picture import asset_dir
+from native_picture import Pictures
+OUT=asset_dir()
 
 def exercise(api,symbols,reset,only=None):
     data=json.loads((OUT/'actions.json').read_text());ground_rules=json.loads((OUT/'ground.json').read_text())['fighters'];cases=[]
@@ -38,7 +40,7 @@ def exercise(api,symbols,reset,only=None):
         if program.get('phase_indices') and program['phase_indices'][age] is not None:
             pose=program['phase_ring'][(phase_start+program['phase_indices'][age])%len(program['phase_ring'])]
         if pose==0xfff:pose=0
-        assert val('mk_psx_frame')==pose and height==program['post_y'][age]//65536
+        assert Pictures.shown(scene)==pose and height==program['post_y'][age]//65536
         offset,w,left,h,top=struct.unpack('<IBbBb',api.memory('SPIRAM',graphics['directory']+pose*8,8))
         def unpack(b,width,height):
             a=np.frombuffer(b,np.uint8).reshape(height,width//2)

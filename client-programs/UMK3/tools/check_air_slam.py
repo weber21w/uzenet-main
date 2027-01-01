@@ -1,13 +1,14 @@
 """Actual AVR Kano air throw against the independently recovered MKSLAM wakes."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 from psx_assets import Disc,Fighter
 from source_air_slam import model,eligible
 
 
 def exercise(api,symbols,reset,smoke=False,edges=False):
-    out=Path(__file__).resolve().parents[1]/'build/actors';s=Scene(api,symbols);meta=json.loads((out/'air-slam.json').read_text());cases=[]
+    out=asset_dir();s=Scene(api,symbols);meta=json.loads((out/'air-slam.json').read_text());cases=[]
     d=Disc(next((out.parents[1]/'assets/ps1-data').glob('*Track 01*.bin')));e=d.get('MK3.EXE');fighters=[Fighter(d.get(f'{n}/{n}.BIN'),e) for n in ('KANO','SUBZERO','SONYA','LKANG','ROBO1','ROBO2')];d.file.close()
     def raw(n,c=2):return s.raw(n,c)
     def val(n,p=0):return raw(n)[p]

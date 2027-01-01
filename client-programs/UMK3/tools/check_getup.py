@@ -7,13 +7,14 @@ specials must be chosen by MOVES before the recovering fighter's next visit.
 """
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 from source_geometry import strike_geometry
 from source_movement import VELOCITY,GRAVITY
 
 
 def exercise(api,symbols,reset,only=None):
-    out=Path(__file__).resolve().parents[1]/'build/actors';scene=Scene(api,symbols)
+    out=asset_dir();scene=Scene(api,symbols)
     fighters=(1,2,3,5);native=json.loads((out/'reactions.json').read_text())['fighters'];ground=json.loads((out/'ground.json').read_text())['fighters'];throws=json.loads((out/'throws.json').read_text())['fighters'];ext=json.loads((out/'extended.json').read_text())['fighters'];cases=[]
     def raw(n,c=2):return scene.raw(n,c)
     def val(n,p=0):return raw(n)[p]

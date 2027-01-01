@@ -10,6 +10,7 @@ VICTIM_ANIM=(38,42,39,51,45,46,43,52)  # ochar_slammed_anis: ANIM_FB_* of each a
 FLIGHT=1
 DAMAGE=2
 MATCH=8
+WRITE=16  # double_next_a9 writes an image, even if it equals the prior one.
 
 
 def frames(fighter,ani,part,retain_offsets=True):
@@ -43,7 +44,7 @@ def recipes(attacker,victim,slot):
     assert len(a1)==len(v0) and all(o is not None for _,_,o in v0)
     rows=[];ap=a0[0][0];vp=KEEP;axflip=0;vf=1;x=32767;y=0
     def append(n,flags=0):
-        rows.append((ap,axflip,vp,vf,x,y,flags))
+        rows.append((ap,axflip,vp,vf,x,y,flags|(WRITE if vp!=KEEP else 0)))
         rows.extend([(ap,axflip,vp,vf,x,y,flags&~MATCH)]*(n-1))
     for ap,axflip,_ in a0:append(3)
     append(3)
@@ -133,7 +134,7 @@ def arm_throw(attacker,victim):
     rows+=[(p,0,KEEP,1,32767,0,0) for p in out for _ in range(2)]
     for k,(p,(vp,f,(ox,oy))) in enumerate(zip(swing,v0)):
         vf=1^f;x=(-ox if vf else ox)*8;y=victim.ground-attacker.ground+oy
-        for n in range(3):rows.append((p,0,vp,vf,x,y,MATCH if not n and commands[k][2] is not None else 0))
+        for n in range(3):rows.append((p,0,vp,vf,x,y,(WRITE|(MATCH if commands[k][2] is not None else 0)) if not n else 0))
     release=len(rows);assert release==36 # throws.inc ArmSound plays the arm-in sound here.
     owner=[p for p in retract for _ in range(3)];owner_end=release+len(owner)
     # ground_slammed_init shows the first floor picture and costs the damage.
@@ -198,7 +199,7 @@ def swat_slam(attacker,victim,slot=6,grab_sleep=2,rate=4,part2=True):
     rows+=[rows[-1]]*grab_sleep
     for k,((ap,af,_),(vp,f,(ox,oy))) in enumerate(zip(a1,v0)):
         vf=1^f;x=(-ox if vf else ox)*8;y=victim.ground-attacker.ground+oy
-        for n in range(rate):rows.append((ap,af,vp,vf,x,y,MATCH if not n and commands[k][2] is not None else 0))
+        for n in range(rate):rows.append((ap,af,vp,vf,x,y,(WRITE|(MATCH if commands[k][2] is not None else 0)) if not n else 0))
     release=len(rows)
     owner=[(ap,af) for ap,af in [a1[-1][:2]]*10+([(p,f) for p,f,_ in a2 for _ in range(8)] if part2 else [])]
     owner_end=release+len(owner)
@@ -214,45 +215,28 @@ def swat_slam(attacker,victim,slot=6,grab_sleep=2,rate=4,part2=True):
 
 
 def robo2_slam(attacker,victim):
-    """MKSLAM robo2_slam and thrown_by_robo2.
-
-    grab_animation(3) shows part 0 (ANI_ADJUSTX 6 before each picture), sleeps
-    4, then jumps away at SCX(0x20000) with yvel -SCY(0x180000), gravity
-    SCY(0x1a000). double_next_a9 steps both scripts every 4 fields while the
-    victim follows the owner; landing is ganiy+SCY(0x10). The victim then
-    falls from thrown_by_robo2 (flight -SCX(0x30000),-SCY(0xa0000),SCY(0x8000)).
-    owner_y/owner_dx give the owner's own jump per row for the runtime.
-    """
-    pos=part_start(attacker,35,0);grab=[];dx=0
-    while True:
-        v=attacker.u32(pos);pos+=4
-        if not v:break
-        if v==3:dx+=attacker.u32(pos);pos+=4;continue
-        assert v>15;grab.append((v,int(dx*80/100)))
-    assert len(grab)==3
-    a1,_=frames(attacker,35,1);v0,vflip=frames(victim,VICTIM_ANIM[5],0)
-    assert len(a1)==len(v0)==7 and all(o is not None for _,_,o in v0)
-    rows=[];owner_y=[];owner_dx=[]
-    for ap,step in grab:
-        for _ in range(3):rows.append((ap,0,KEEP,1,32767,0,0));owner_y.append(0);owner_dx.append(step)
-    for _ in range(4):rows.append((*rows[-1][:6],0));owner_y.append(0);owner_dx.append(owner_dx[-1])
-    vy,g,vx=-0x146666,0x161ec,0x19999;yy=0;xx=0;n=0
-    while True:
-        k=min(n//4,6);ap,af,_=a1[k];vp,f,(ox,oy)=v0[k]
-        vf=1^f;x=(-ox if vf else ox)*8;y=victim.ground-attacker.ground+oy
-        vy+=g;yy+=vy;xx-=vx
-        # stick_him_with_me: the victim follows the jumping owner every field.
-        rows.append((ap,af,vp,vf,x,y+(yy>>16),MATCH))
-        owner_y.append(yy>>16);owner_dx.append(owner_dx[-1]+(xx>>16)*8//8)
-        n+=1
-        if yy>>16>=13:break
-        assert n<64
-    release=len(rows);owner=[rows[-1][0]]*14;owner_end=release+len(owner)
+    """Native velocity-copy body slam; poses/offsets change only on writes."""
+    from source_cyrax_body import owner_program
+    program=owner_program(attacker);owners=program['rows'];release=program['release']
+    paired,_=frames(victim,VICTIM_ANIM[5],0)
+    assert len(paired)==7 and all(o is not None for _,_,o in paired)
+    rows=[];vp=KEEP;vf=1;x=32767;y=0;k=0
+    for age,own in enumerate(owners[:release]):
+        flags=0
+        if age<13:
+            y=own['dx']*8 # Reuse the otherwise inactive held-Y word for ANI_ADJUSTX.
+        elif own['write']:
+            vp,f,(ox,oy)=paired[k];k+=1;vf=1^f
+            x=(-ox if vf else ox)*8;y=victim.ground-attacker.ground+oy
+            flags=MATCH|WRITE
+        rows.append((own['pose'],0,vp,vf,x,y,flags))
+    assert k==7
+    owner=[r['pose'] for r in owners[release:]];owner_end=program['owner_end']
     # thrown_by_robo2: find_ani_part2(ANIM_KDOWN), damage 0x1a, then flight.
     kdown=[p for p,_,_,_ in script(victim,30,1,1)]
-    vx2,vy2,g2=0x26666,-0x88000,0x6ccc;flight_parameters=(vx2,vy2,g2)
-    x=rows[-1][4];y0=rows[-1][5];direction=-1 if x<0 else 1;xx=0
-    yy=min(y0,0)<<16;flight=[];motion=[]  # ground_player before the flight
+    vx2,vy2,g2=-0x26666,-0x88000,0x6ccc;flight_parameters=(vx2,vy2,g2)
+    x=rows[-1][4];direction=-1 if x<0 else 1;xx=0
+    yy=0;flight=[];motion=[]  # ground_player before the flight
     while True:
         n=len(flight);vy2+=g2;yy+=vy2;xx+=direction*vx2
         pose=kdown[0 if not n else min(1+(n-1)//4,len(kdown)-1)]
@@ -269,12 +253,12 @@ def robo2_slam(attacker,victim):
     flight=flight[:-2];victim_end=release+len(flight);total=max(owner_end,victim_end);assert total<255
     owner+=[owner[-1]]*(total-owner_end);flight+=[(*flight[-1][:4],0)]*(total-victim_end)
     rows+=[(p,0,*r) for p,r in zip(owner,flight)]
-    owner_y+=[0]*(total-len(owner_y));owner_dx+=[owner_dx[-1]]*(total-len(owner_dx))
     native_motion=[(r[4]<<13 if r[4]!=32767 else 0x7fffffff,0) for r in rows]
     native_motion[release:release+len(motion)]=motion
     return dict(animation=VICTIM_ANIM[5],release=release,owner_end=owner_end,land=land,getup=getup,
         victim_end=victim_end,length=total,damage=26,stream=rows,motion=native_motion,
-        flight=flight_parameters,no_repell=64,owner_y=owner_y,owner_dx=owner_dx)
+        flight=flight_parameters,no_repell=64,owner_flags=4,owner_program=program)
+
 
 
 def verify(executable):

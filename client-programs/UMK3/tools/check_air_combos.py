@@ -5,7 +5,9 @@ The physical-pad capture/mapping path is separately covered by check_input_run.
 """
 import json,struct,os
 from pathlib import Path
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+from native_picture import asset_dir
+from native_picture import Pictures
+OUT=asset_dir()
 FIGHTERS=(1,2,3,5)
 
 
@@ -110,7 +112,7 @@ def exercise(api,symbols,reset,only=None):
             age=val('mk_action_tick',p)-1;cap_y=signed('mk_prop_y')
             run('mk_presented')
             id=combat['fighters'][slot]['normals'][8]['streams'][0][age][0]
-            assert val('mk_psx_frame',p)==id
+            assert Pictures.shown(scene,p)==id
             offset,w,left,h,top=struct.unpack('<IBbBb',api.memory('SPIRAM',graphics['fighters'][slot]['directory']+id*8,8))
             pixels=unpack(api.memory('SPIRAM',offset,(w//2)*h),w,h) # One stored orientation; the renderer mirrors it.
             if mirror:pixels=pixels[:,::-1]

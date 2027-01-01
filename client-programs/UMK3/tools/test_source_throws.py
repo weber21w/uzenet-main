@@ -2,7 +2,7 @@
 import unittest
 from pathlib import Path
 from psx_assets import Disc,Fighter
-from source_throws import frames,recipes,KEEP,DAMAGE,FLIGHT,MATCH
+from source_throws import frames,recipes,KEEP,DAMAGE,FLIGHT,MATCH,WRITE
 
 class NativeThrows(unittest.TestCase):
     @classmethod
@@ -15,6 +15,13 @@ class NativeThrows(unittest.TestCase):
     def test_grab_and_release_sleep_boundaries(self):
         self.assertEqual([r[0]['release'] for r in self.p],[21,37,26,24])
         self.assertEqual([r[0]['owner_end'] for r in self.p],[45,54,58,49])
+    def test_paired_image_writes_are_events_not_persistent_pose_ids(self):
+        # Kano's three double_next_a9 calls, separated by four sleeps.
+        # The held image remains present in every sleep row, but only the
+        # calls are allowed to overwrite an independent victim process.
+        r=self.p[0][0]
+        self.assertEqual([n for n,row in enumerate(r['stream'][:r['release']]) if row[-1]&WRITE],[9,13,17])
+        self.assertTrue(all(row[2]!=KEEP for row in r['stream'][9:r['release']]))
     def test_victim_keeps_pose_until_first_paired_image(self):
         for i,row in enumerate(self.p):
             start=9 if i<2 else 6

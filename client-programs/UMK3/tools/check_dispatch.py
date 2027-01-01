@@ -1,11 +1,12 @@
 """Native MKOS visitation, interrupt wakeup, and persistent object pictures."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 from source_geometry import strike_geometry
 
 def exercise(api,symbols,reset):
-    out=Path(__file__).resolve().parents[1]/'build/actors';scene=Scene(api,symbols)
+    out=asset_dir();scene=Scene(api,symbols)
     combat=json.loads((out/'combat.json').read_text())['fighters'];reactions=json.loads((out/'reactions.json').read_text())['fighters'];ext=json.loads((out/'extended.json').read_text())['fighters'];movement=json.loads((out/'movement.json').read_text());throws=json.loads((out/'throws.json').read_text())['fighters'];cases=[]
     def raw(n,c=2):return scene.raw(n,c)
     def val(n,p=0):return raw(n)[p]

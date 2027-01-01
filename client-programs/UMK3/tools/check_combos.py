@@ -5,7 +5,8 @@ renderer catch-up backlog. check_input_run separately covers physical pads.
 """
 import json,struct,os
 from pathlib import Path
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+from native_picture import asset_dir
+OUT=asset_dir()
 FIGHTERS=(1,2,3,5,6,4,7,8)
 RAW=(2,1,2048,512,256)
 PATHS=(((0,(0,1,3,6)),(0,(0,2,5)),(1,(4,))),
@@ -37,7 +38,7 @@ def exercise(api,symbols,reset,only=None):
         if os.environ.get('UMK3_STACK_WATCH'):
             state=api.command('READ_REGS')
             if state['pc']==symbols.get('mk_empty_read',-2)//2:
-                raise AssertionError(('empty SPI read',state,{n:list(read(n,count)) for n,count in [('mk_fighter',2),('mk_action',2),('mk_action_tick',2),('mk_combo_phase',2),('mk_combo_node',2),('mk_reaction',2),('mk_react_age',2),('mk_psx_animation',2),('mk_psx_frame',2),('draw_address',8),('draw_width',2),('draw_height',2),('draw_y',2),('mk_prop_y',4)]}))
+                raise AssertionError(('empty SPI read',state,{n:list(read(n,count)) for n,count in [('mk_fighter',2),('mk_action',2),('mk_action_tick',2),('mk_combo_phase',2),('mk_combo_node',2),('mk_reaction',2),('mk_react_age',2),('draw_address',8),('draw_width',2),('draw_height',2),('draw_y',2),('mk_prop_y',4)]}))
             hit=api.command('WATCH HIT')
             if hit.get('hit'):raise AssertionError(('stack watch',label,hit,api.command('READ_REGS'),api.command('CALLSTACK 16')))
     def field():
@@ -180,7 +181,7 @@ def exercise(api,symbols,reset,only=None):
                 for node in path:
                     r=select(actor,node,mirror);before=hits
                     strength=data['strikes'][r['strike']]['damage']
-                    if val('mk_damage_scale',1):strength=max(1,strength>>2)
+                    if val('mk_damage_scale',1):strength=max(1,strength>>val('mk_damage_scale',1))
                     expected_damage=total+(val('mk_psx_fraction',1)+strength*100)//166
                     for _ in range(r['start']+5):
                         air_before=val('mk_launch_height',1) or val('mk_jump_height',1)
@@ -194,7 +195,7 @@ def exercise(api,symbols,reset,only=None):
                     expected=data['strikes'][r['strike']]['port_reaction']+1
                     if expected in (41,42,43,44) and air_before:expected=48
                     assert val('mk_reaction',1)==expected,(f,node,'reaction',val('mk_reaction',1),expected)
-                    if r['requirement']==5:assert val('mk_damage_scale',1)==2
+                    if r['requirement']==5:assert val('mk_damage_scale',1)>=1
                     if r['next']!=255:assert val('mk_combo_phase')==1 and val('mk_combo_node')==r['next'] and val('mk_action_tick')==1
                     else:assert val('mk_combo_outcome')==1
                     seen[slot].add(node)

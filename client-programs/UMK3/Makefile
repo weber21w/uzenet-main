@@ -1,8 +1,18 @@
-.PHONY: all network check check-network clean
+.PHONY: all network check check-network check-robot-air check-run check-height-model clean
 PYTHON ?= python3
 
 all:
 	$(PYTHON) tools/build.py
+
+check-robot-air:
+	$(PYTHON) -u tools/check_port.py --feature robot_air_all
+
+check-run:
+	$(PYTHON) -u tools/check_port.py --native-only --native-case run
+	$(PYTHON) -u tools/check_port.py --feature port_controls_idle
+
+check-height-model:
+	$(PYTHON) -u tools/check_height_selection_avr.py
 
 # Separate Uzenet ROM (UMK3NET.UZE); reuses build/actors' exported assets.
 network:
@@ -13,39 +23,7 @@ check-network:
 	$(PYTHON) tools/build.py --network
 	$(PYTHON) -u tools/check_network_game.py
 
-check:
-	$(PYTHON) tools/test_psx_assets.py
-	$(PYTHON) tools/test_sprite_bounds.py
-	$(PYTHON) tools/test_psx_backgrounds.py
-	$(PYTHON) tools/test_source_combat.py
-	$(PYTHON) tools/test_source_geometry.py
-	$(PYTHON) tools/test_source_actions.py
-	$(PYTHON) tools/test_source_world.py
-	$(PYTHON) tools/test_source_ground.py
-	$(PYTHON) tools/test_source_movement.py
-	$(PYTHON) tools/test_source_run.py
-	$(PYTHON) tools/test_source_storage.py
-	$(PYTHON) tools/test_source_stationary.py
-	$(PYTHON) tools/test_source_sonya_bike.py
-	$(PYTHON) tools/test_source_liu_bike.py
-	$(PYTHON) tools/test_source_air_cast.py
-	$(PYTHON) tools/test_source_sky_ice.py
-	$(PYTHON) tools/test_source_clone.py
-	$(PYTHON) tools/test_source_air_slam.py
-	$(PYTHON) tools/test_command_programs.py
-	$(PYTHON) tools/test_fixed_asm.py
-	$(PYTHON) tools/test_source_legs.py
-	$(PYTHON) tools/test_source_collapse.py
-	$(PYTHON) tools/test_source_throws.py
-	$(PYTHON) tools/test_source_corner_juggle.py
-	$(PYTHON) tools/test_source_combos.py
-	$(PYTHON) tools/test_source_punches.py
-	$(PYTHON) tools/test_source_casts.py
-	$(PYTHON) tools/test_source_projectiles.py
-	$(PYTHON) tools/test_source_damage_freeze.py
-	$(PYTHON) tools/test_psx_audio.py
-	$(PYTHON) tools/test_psx_title_victory.py
-	$(PYTHON) tools/test_psx_select.py
+check-legacy: check-source
 	$(PYTHON) tools/check_coordinate_avr.py
 	$(PYTHON) tools/check_ground_cache_avr.py
 	$(PYTHON) tools/check_flying_distance_avr.py
@@ -73,6 +51,9 @@ check:
 	$(PYTHON) -u tools/check_port.py --feature stryker
 	$(PYTHON) -u tools/check_port.py --feature zoom
 	$(PYTHON) -u tools/check_port.py --feature smoke
+	$(PYTHON) -u tools/check_port.py --feature bike_interrupts
+	$(PYTHON) -u tools/check_port.py --feature held_throw
+	$(PYTHON) -u tools/check_port.py --native-only --native-case paired-fractions
 	$(PYTHON) -u tools/check_port.py --feature cpu_defence
 	$(PYTHON) -u tools/check_port.py --native-only --native-case rules
 	$(PYTHON) -u tools/check_port.py --native-only --native-case idle
@@ -139,3 +120,59 @@ check:
 clean:
 	rm -f build/net/*.o build/net/MK.elf build/net/MK.hex build/net/MK.bin
 	rm -f build/actors/*.o build/actors/MK.elf build/actors/MK.hex build/actors/MK.bin
+
+.PHONY: check-source check-native-models check-storage-compatibility check-release-gameplay check-release-checkpoint
+BUILD_DIR ?= build/actors
+CLEAN_DIR ?= build/clean-release
+
+check-source:
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) -m unittest discover -s tools -p 'test_*.py'
+
+check-native-models:
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_psx_audio.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_psx_audio.py --sfx 78 85 --report $(BUILD_DIR)/audio-run-stream-checks.json
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_audio_priority_avr.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_run_samples_avr.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_jump_samples_avr.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_psx_audio.py --sfx 93 94 --sfx-bytes 65536 --report $(BUILD_DIR)/flip-samples-avr-checks.json
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_quick_samples_avr.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_jump_poses_avr.py --candidate $(BUILD_DIR)
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_shot_phases_avr.py --candidate $(BUILD_DIR)
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_row_blit_avr.py --candidate $(BUILD_DIR)
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_hud_rows_avr.py --candidate $(BUILD_DIR)
+	$(PYTHON) tools/check_loading_irq_avr.py --artifacts $(BUILD_DIR) --report $(BUILD_DIR)/loading-irq-avr-checks.json
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_blood_origin_avr.py --candidate $(BUILD_DIR)
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_damage_avr.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_protection_reactions_avr.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_coordinate_avr.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_height_selection_avr.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_ground_cache_avr.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_ground_all_avr.py --candidate $(BUILD_DIR)
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_flying_distance_avr.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_button_clock_avr.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_cooldowns_avr.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_bomb_paths_avr.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_copied_y_avr.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_cpu_combos_avr.py --candidate $(BUILD_DIR)
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_cpu_plan_avr.py --candidate $(BUILD_DIR)
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_hsync_mixer.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_audio_resampling.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_psx_audio.py --all-sync --sfx-bytes 65536 --report $(BUILD_DIR)/all-sync-stream-checks.json
+
+# Optional migration evidence; requires the historical reference ROMs named
+# by these scripts, rather than just a fresh export of the current sources.
+check-storage-compatibility:
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_runtime_rules_avr.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_storage_migrations.py
+
+check-release-gameplay:
+	$(PYTHON) -u tools/check_release_matrix.py --candidate $(BUILD_DIR)
+	$(PYTHON) -u tools/check_loading.py --artifacts $(BUILD_DIR) --run-dir build/release-loading --report $(BUILD_DIR)/loading-checks.json
+
+check-release-checkpoint:
+	$(PYTHON) tools/check_release_checkpoint.py --candidate $(BUILD_DIR) --clean $(CLEAN_DIR)
+
+# Required checks for the current eight-fighter ROM. Historical diagnostic
+# modes remain available above; some require retired layouts/debug settings.
+.PHONY: check check-legacy
+check: check-source check-native-models check-release-gameplay

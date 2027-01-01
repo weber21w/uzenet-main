@@ -5,7 +5,8 @@ and punch checks. check_input_run independently verifies physical pad capture.
 """
 import json,struct
 from pathlib import Path
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+from native_picture import asset_dir
+OUT=asset_dir()
 FIGHTERS=(1,2,3,5)
 
 

@@ -1,12 +1,13 @@
 """Native Sonya leg-grab command, sleeps, paired roots and release on AVR."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 from source_damage_freeze import display_damage
 
 
 def exercise(api,symbols,reset,edges=False):
-    out=Path(__file__).resolve().parents[1]/'build/actors';scene=Scene(api,symbols);cases=[]
+    out=asset_dir();scene=Scene(api,symbols);cases=[]
     data=json.loads((out/'legs.json').read_text());owner=data['owner'];omap=data['owner_pose_ids'];vmaps=data['victim_pose_ids']
     def raw(n,c=2):return scene.raw(n,c)
     def val(n,p=0):return raw(n)[p]
@@ -89,17 +90,21 @@ def exercise(api,symbols,reset,edges=False):
                 setup(p,False,slot);t=1-p
                 for n in ('mk_fighter','mk_roster','oldfighter'):scene.write(n,[f,f])
                 points=[scene.q16(i)+(48<<16) for i in (0,1)];points[t]=points[p]+38*65536;scene.place_roots(points);scene.face_players()
-                d,fraction=display_damage(150);words('mk_damage',t,d);pair('mk_psx_fraction',t,fraction)
+                recipe=throws[slot][slot]
+                # Seed the exact lethal boundary. Cyrax's native half-protected
+                # 26-point slam takes13, so the former16-HP victim survived it.
+                amount=recipe['damage']>>(1 if recipe.get('owner_flags',0)&4 else 0)
+                d,fraction=display_damage(166-amount);words('mk_damage',t,d);pair('mk_psx_fraction',t,fraction)
                 field(p,1);assert val('mk_action',p)==10,'ordinary LP failed to enter a native body throw'
                 for _ in range(240):
                     field(p)
                     if val('mk_round_state')==2:break
                 else:raise AssertionError(('body-throw KO never reached victory',f,p,{n:list(raw(n,4 if n in ('mk_damage','mk_round_tick') else 2)) for n in ('mk_round_state','mk_round_tick','mk_ending_done','mk_action','mk_reaction','mk_react_age','mk_throw_owner','mk_throw_victim_tick','mk_damage')}))
-                recipe=throws[slot][slot];last=recipe['stream'][recipe['getup']-1][1];face=last>>15;last&=32767
+                last=recipe['stream'][recipe['getup']-1][1];face=last>>15;last&=32767
                 for _ in range(8):
                     assert val('mk_reaction',t)==55 and word('mk_dispatch_pose',t)==last and val('mk_dispatch_face',t)==face,'body-throw corpse got up or changed its final orientation'
                     field(p)
-                cases.append(dict(test='shared body-throw KO holds native last floor picture and facing through victory',fighter=f,player=p))
+                cases.append(dict(test='shared body-throw KO holds native last floor picture and facing through victory',fighter=f,player=p,lethal_native_strength=amount))
         assert raw('__bss_end',16)==bytes([165])*16,'leg edge stack guard overwritten'
         return dict(passed=True,cases=cases)
     for p in (0,1):

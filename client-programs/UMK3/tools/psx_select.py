@@ -115,9 +115,11 @@ def compose(base,panels,fighters=(1,2),mode=1,active=0):
     for player,fighter in enumerate(fighters):
         if player and not mode:continue
         n=next(n for n,r in enumerate(ROSTER) if r[0]==fighter)
-        panel=np.frombuffer(panels[n*1260:(n+1)*1260],np.uint8).reshape(63,20).copy()
-        # One panel per fighter: player two sees it mirrored above the name.
-        if player:m=panel[:54,::-1];panel[:54]=(m<<4)|(m>>4)
+        paired=len(panels)>=len(ROSTER)*2*1260
+        index=n*2+player if paired else n
+        panel=np.frombuffer(panels[index*1260:(index+1)*1260],np.uint8).reshape(63,20).copy()
+        # Support older exported banks in pixel-regression comparisons.
+        if player and not paired:m=panel[:54,::-1];panel[:54]=(m<<4)|(m>>4)
         frame[43:106,player*60:player*60+20]=panel
         x,y=cell_origin(n);x+=player*2;y+=player*2;w=CELL[0]//2-player*2;bottom=y+CELL[1]-1-player*4
         ink=(player+1)*17
@@ -167,7 +169,10 @@ def export(disc,exe,previews,out,source):
         label=font.text(name,scale=.4)
         panel.alpha_composite(Image.new('RGBA',(40,9),(0,0,0,190)),(0,54))
         panel.alpha_composite(label,((40-label.width)//2,55))
-        panels.extend(pack(panel))
+        packed=pack(panel);panels.extend(packed)
+        reverse=np.frombuffer(packed,np.uint8).reshape(63,20).copy()
+        pixels=reverse[:54,::-1];reverse[:54]=(pixels<<4)|(pixels>>4)
+        panels.extend(reverse.tobytes())
     for text,x,color in [('P1',9,(0,255,0)),('P2',137,(255,0,0))]:
         screen.alpha_composite(font.text(text,'small',color=color),(x,32))
     base=screen.convert('RGB');packed=pack(base)
@@ -178,7 +183,8 @@ def export(disc,exe,previews,out,source):
     report=dict(source='supplied PS1 MK3 disc',module='ATTRACT/MKPSEL.OVL',art='ATTRACT/ARTPSEL.BIN',hashes=select.hashes,
         source_mug_table=hex(MUG_TABLE),source_background_module=hex(OVERLAY_BASE+0x3044),font='BKGDS/FONT.BIN / MKTEXT.C',
         font_sha256=hashlib.sha256(disc.get('BKGDS/FONT.BIN')).hexdigest(),font_tables=['0x80095510','0x8009541c'],
-        layout='3 by 2 portraits, five playable fighters, native stance previews',fighters=records,palette=PALETTE,
-        preview_size=list(PANEL),preview_y=PANEL_Y,preview_bytes=len(panels),preview_poses='native first stance frame; static to minimize frontend memory/CPU')
+        layout=f'4 by 2 portraits, {len(records)} playable fighters, native stance previews',fighters=records,palette=PALETTE,
+        preview_size=list(PANEL),preview_y=PANEL_Y,preview_bytes=len(panels),preview_orientations=2,
+        preview_poses='native first stance frame; both orientations prepacked with readable names')
     (out/'selection.json').write_text(__import__('json').dumps(report,indent=2)+'\n')
     return base,bytes(panels),report

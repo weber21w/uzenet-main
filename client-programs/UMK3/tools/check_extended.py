@@ -5,8 +5,9 @@ separately exercises actual controller command recognition and projectile art.
 """
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from source_geometry import strike_geometry,world_hurt,intersects
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+OUT=asset_dir()
 
 
 def exercise(api,symbols,reset):

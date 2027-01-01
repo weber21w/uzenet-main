@@ -1,6 +1,8 @@
 """Sub-Zero sky-ice command transfer, actor sleeps and independent object on AVR."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
+from native_picture import Pictures
 from native_fixture import Scene
 from psx_assets import Disc,Fighter
 from psx_backgrounds import Arena
@@ -8,9 +10,9 @@ from source_sky_ice import projectile
 
 
 def exercise(api,symbols,reset,edges=False,worlds=False):
-    out=Path(__file__).resolve().parents[1]/'build/actors';s=Scene(api,symbols);bank=(out/'MK.DAT').read_bytes();meta=json.loads((out/'sky-ice.json').read_text());cases=[]
+    out=asset_dir();s=Scene(api,symbols);bank=(out/'MK.DAT').read_bytes();meta=json.loads((out/'sky-ice.json').read_text());cases=[]
     d=Disc(next((out.parents[1]/'assets/ps1-data').glob('*Track 01*.bin')));e=d.get('MK3.EXE');f=Fighter(d.get('SUBZERO/SUBZERO.BIN'),e);stages=[Arena(d,e,i) for i in range(11)];d.file.close()
-    frames=struct.unpack_from('<48H',bank,meta['frames_offset'])
+    frames=tuple(v&32767 for v in struct.unpack_from('<48H',bank,meta['frames_offset']))
     def raw(n,c=2):return s.raw(n,c)
     def val(n,p=0):return raw(n)[p]
     def word(n,p=0,signed=False):return int.from_bytes(raw(n,4)[p*2:p*2+2],'little',signed=signed)
@@ -169,9 +171,9 @@ def exercise(api,symbols,reset,edges=False,worlds=False):
 def exercise_pixels(api,symbols,reset):
     """Retail actor/ice pixels through creation, signed clipping and breakup."""
     import numpy as np
-    out=Path(__file__).resolve().parents[1]/'build/actors';s=Scene(api,symbols);bank=(out/'MK.DAT').read_bytes();meta=json.loads((out/'sky-ice.json').read_text());cases=[]
+    out=asset_dir();s=Scene(api,symbols);bank=(out/'MK.DAT').read_bytes();meta=json.loads((out/'sky-ice.json').read_text());cases=[]
     d=Disc(next((out.parents[1]/'assets/ps1-data').glob('*Track 01*.bin')));e=d.get('MK3.EXE');f=Fighter(d.get('SUBZERO/SUBZERO.BIN'),e);stages=[Arena(d,e,i) for i in range(11)];d.file.close()
-    actor=struct.unpack_from('<48H',bank,meta['frames_offset']);pictures=meta['projectile']['pictures'];raw_pictures=meta['projectile']['raw_frames']
+    actor=tuple(v&32767 for v in struct.unpack_from('<48H',bank,meta['frames_offset']));pictures=meta['projectile']['pictures'];raw_pictures=meta['projectile']['raw_frames']
     def raw(n,c=2):return s.raw(n,c)
     def val(n,p=0):return raw(n)[p]
     def pair(n,p,v):b=list(raw(n));b[p]=v;s.write(n,b)
@@ -189,7 +191,15 @@ def exercise_pixels(api,symbols,reset):
         expected=s.background().copy();xs=struct.unpack('<hh',raw('draw_x',4));ys=raw('draw_y');ws=raw('draw_width');hs=raw('draw_height');addresses=struct.unpack('<II',raw('draw_address',8))
         for q in s.draw_order(): # One stored orientation, mirrored by flip.
             im=image(addresses[q],ws[q],hs[q]);blend(expected,im[:,::-1] if raw("flip")[q] else im,xs[q],ys[q])
-        if shot:a,w,h,x,y=shot;blend(expected,image(a,w,h),x,y)
+        if shot:
+            a,w,h,x,y,face=shot;im=image(a,w,h);blend(expected,im[:,::-1] if face else im,x,y)
+        # The source keeps a caster-side slave through field38, after the
+        # independent falling child has already been released on field21.
+        cached=raw('mk_shot_draw',30);sx=struct.unpack('<5h',raw('shot_draw_x',10));sy=struct.unpack('<5h',raw('shot_draw_y',10));flags=raw('shot_draw_flip',5)
+        for slot in range(2,5):
+            a,w,h=struct.unpack_from('<IBB',cached,slot*6)
+            if h:
+                im=image(a,w,h);blend(expected,im[:,::-1] if flags[slot]&1 else im,sx[slot],sy[slot])
         b=np.frombuffer(api.memory('SPIRAM',val('walk_front')*65536,10240),np.uint8).reshape(128,80);actual=np.stack((b>>4,b&15),axis=-1).reshape(128,160)
         assert np.array_equal(actual[15:126],expected[15:126]),('sky-ice scene pixels differ',int(np.count_nonzero(actual[15:126]!=expected[15:126])))
     guard=symbols['__bss_end']&4095;api.command(f'WRITE_MEM SRAM {guard} '+' '.join(['165']*16))
@@ -203,6 +213,7 @@ def exercise_pixels(api,symbols,reset):
                 for age in (0,9,20,21,29,35,40,47,48,52,60,67,79):
                     for history in range(2):
                         run('mk_world_clock_ready');s.write('mk_projectile',[0,0]);s.write('sky_break',[0,0]);s.write('mk_blood_age',[0,0]);pair('mk_action',p,11 if age<48 else 0);pair('mk_strike_kind',p,17);pair('mk_action_tick',p,age+1 if age<48 else 0)
+                        words('mk_cast_x',p,(s.q16(p)>>16)+48);words('mk_cast_y',p,-f.ground)
                         q=age-21;shot=None
                         if 0<=q<reference['delete']:
                             row=reference['fields'][q];index=raw_pictures.index(row['pose']);picture=pictures[index]
@@ -210,15 +221,15 @@ def exercise_pixels(api,symbols,reset):
                             pair('mk_projectile',p,5);pair('mk_projectile_age',p,q+1);pair('mk_projectile_flip',p,face);pair('sky_break',p,0 if q<reference['break_age'] else q-reference['break_age']+1+(128 if hit else 0));words('mk_projectile_x',p,root);words('mk_projectile_y',p,yroot);words('shot_fraction',p,yq&65535)
                             width,height=picture['width'],picture['height'];dx=-picture['origin'][0]-width*2 if face else picture['origin'][0]
                             x=((root-(s.camera()>>16)+dx)>>1)&~1;y=114+(1 if yroot>=0 else -1)*(abs(yroot*2)//3)+picture['origin'][1]
-                            shot=(picture['offset']+face*width*height//2,width,height,x,y)
+                            shot=(picture['offset'],width,height,x,y,face)
                         run('Row')
                         if shot:
                             cached=api.memory('SRAM',(symbols['mk_shot_draw']&4095)+p*6,6)
                             assert struct.unpack('<IBB',cached)==(picture['offset'],width,height),'sky-ice script chose wrong native projectile bitmap'
                             assert struct.unpack('<hh',raw('shot_draw_y',4))[p]==y,'signed sky-ice screen root differs from native projection'
-                        if age<48:assert val('mk_psx_animation',p)==65 and val('mk_psx_frame',p)==actor[age],'sky-ice caster selected wrong native picture'
                         # The game clears both together; alone, sky_break times an impact picture.
                         pair('mk_projectile',p,0);pair('sky_break',p,0);run('mk_presented');compare(shot)
+                        if age<48:assert Pictures.shown(s,p)==actor[age],'sky-ice caster selected wrong native picture'
                         cases.append(dict(test='native sky-ice actor/free-object pixels, signed clipping and both histories',player=p,face=face,age=age,hit=hit,history=history))
                 for _ in range(2):
                     run('mk_world_clock_ready');s.write('mk_projectile',[0,0]);s.write('sky_break',[0,0]);pair('mk_action',p,0);run('mk_presented');compare()

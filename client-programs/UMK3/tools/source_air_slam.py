@@ -138,12 +138,26 @@ def export(out,sources,maps,allocate):
     for j,v in enumerate(sources):
         rows=pair(sources[0],v)
         data=b''.join(struct.pack('<HHihHB',maps[0][r['owner']],maps[j][r['victim']]|(r['victim_flip']<<15),
-            r['x']*65536,v.ground-sources[0].ground+r['y'],0,8 if r['write'] else 0) for r in rows)
-        rules.append((allocate(data),0,255,255,255,255,len(rows),16,12))
+            r['x']*65536,v.ground-sources[0].ground+r['y'],0,24 if r['write'] else 0) for r in rows)
+        rules.append((allocate(data),0,255,255,255,255,0,16,12))
         air,_=frames(v,53,1);ids=[maps[j][p]|0x8000 for p,_,_ in air]
         assert 1<=len(ids)<=4
         flying.extend(ids+[ids[-1]]*(4-len(ids)))
-    table=allocate(b''.join(struct.pack('<II7B',*r) for r in rules))
+    # All owners share the existing paired controller. Unused roster rows
+    # alias Kano; Cyrax/Smoke have native common_slam victim continuations.
+    from source_robot_air import program as robot_program,owner_program as robot_owner,verify as verify_robot
+    from source_robo_pursuit import verify as verify_pursuit
+    directories=[list(rules) for _ in sources];robots={}
+    for slot,smoke in ((5,False),(7,True)):
+        targets=[]
+        for j,v in enumerate(sources):
+            r=robot_program(sources[slot],v,smoke)
+            payload=b''.join(struct.pack('<HHihHB',maps[slot][ap]|af<<15,
+                (0x7fff if vp==0x7fff else maps[j][vp])|vf<<15,motion[0],y,motion[1],flags)
+                for (ap,af,vp,vf,x,y,flags),motion in zip(r['stream'],r['motion']))
+            targets.append((allocate(payload),r['flight'][0],r['owner_end'],r['land'],r['getup'],r['victim_end'],r['owner_flags'],r['damage'],r['release']))
+        directories[slot]=targets;robots[slot]=targets
+    table=allocate(b''.join(struct.pack('<II7B',*r) for row in directories for r in row))
     owner=[];owner_poses=sources[0].animation(65)
     for age in range(64):
         n=max(0,age-22);y=n*0x14666+GRAVITY*n*(n+1)//2
@@ -151,7 +165,14 @@ def export(out,sources,maps,allocate):
         picture=maps[0][owner_poses[0 if age<8 else 1 if age<10 else 2]]
         owner.append(struct.pack('<HihHhHH',picture|(0x2000 if age>22 else 0),0,
             y//65536,y&65535,post//65536,post&65535,picture|(0x8000 if age>=22 else 0)))
-    owner_rule=allocate(struct.pack('<IBBBB',allocate(b''.join(owner)),64,255,64|2,65))
+    owner_rules=[(allocate(b''.join(owner)),64,255,64|2,65)]*len(sources)
+    for slot,smoke in ((5,False),(7,True)):
+        p=robot_owner(sources[slot],smoke)
+        payload=b''.join(struct.pack('<HihHhHH',maps[slot][r['pose']]|(0x2000 if r['floor_test'] else 0),0,
+            r['y']//65536,r['y']&65535,r['post_y']//65536,r['post_y']&65535,
+            maps[slot][r['pose']]|(0x8000 if r['vertical'] else 0)) for r in p['fields'])
+        owner_rules[slot]=(allocate(payload),len(p['fields']),255,64|2,p['animation'])
+    owner_rule=allocate(b''.join(struct.pack('<IBBBB',*r) for r in owner_rules))
     flight_rules=[]
     for j,v in enumerate(sources):
         air,_=frames(v,53,1);ids=[maps[j][p] for p,_,_ in air]
@@ -172,7 +193,12 @@ def export(out,sources,maps,allocate):
         wake_rules.append(rules_for_fighter[0])
         wake_rules.extend(rules_for_fighter[1+min(4,(age+3)//4)] for age in range(1,64))
     flight=allocate(b''.join(struct.pack('<IBBBB',*r) for r in wake_rules))
-    (out/'psx_air_slam_assets.h').write_text('#pragma once\n'+f'#define PSX_AIR_SLAM_RULES {table}UL\n#define PSX_AIR_SLAM_OWNER {owner_rule}UL\n#define PSX_AIR_SLAM_FLIGHT_RULES {flight}UL\n')
+    pursuit,_=frames(sources[5],71,1)
+    assert len(pursuit)==3
+    grab_frames=[maps[5][p] for p,_,_ in pursuit]+[maps[5][sources[5].animation(24)[0]]]
+    grab_address=allocate(struct.pack('<4H',*grab_frames))
+    (out/'psx_air_slam_assets.h').write_text('#pragma once\n'+f'#define PSX_AIR_SLAM_RULES {table}UL\n#define PSX_AIR_SLAM_OWNER {owner_rule}UL\n#define PSX_AIR_SLAM_FLIGHT_RULES {flight}UL\n#define PSX_ROBO_GRAB_FRAMES {grab_address}UL\n')
     report=verify(sources[0].executable);report.update(runtime_enabled=True,rules=rules,owner_rule=owner_rule,flight_rules=flight_rules,atlas_ids=[{hex(raw):i for raw,i in m.items() if isinstance(raw,int)} for m in maps],
+        robot_air=dict(verify_robot(sources[0].executable),rules=robots,owner_rules=owner_rules,grab_frames=grab_frames,pursuit=verify_pursuit(sources[0].executable),smoke_runtime_enabled=True,cyrax_capture_runtime_enabled=True),
         first_native_ground_y=3,oracle_traces=[dict(victim=j,owner_first=first,trace=model(sources[0],v,owner_first=first)) for j,v in enumerate(sources) for first in (False,True)])
     (out/'air-slam.json').write_text(json.dumps(report,indent=2)+'\n')

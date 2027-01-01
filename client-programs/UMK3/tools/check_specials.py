@@ -1,11 +1,12 @@
 """Physical command, contact, freeze and published projectile pixel checks."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 import numpy as np
 from PIL import Image
 from source_projectiles import phase as native_phase
 
-OUT = Path(__file__).resolve().parents[1]/'build/actors'
+OUT = asset_dir()
 
 
 def exercise(api, symbols, reset, only=None):
@@ -75,8 +76,9 @@ def exercise(api, symbols, reset, only=None):
         phase = native_phase(fighter,published_shots['age'][0],count)
         picture=record['pictures'][phase];width,height=picture['width'],picture['height']
         facing = published_shots['face'][0]
-        address = picture['offset']+facing*width*height//2
+        address = picture['offset']
         expected = unpack(assets[address:address+width*height//2], width, height)
+        if facing:expected=expected[:,::-1]
         dx,dy=record['root_values'][phase]
         if facing:dx=-dx-width*2
         x = ((published_shots['x'][0]-published_shots['camera']+dx)//2) & ~1
@@ -109,7 +111,7 @@ def exercise(api, symbols, reset, only=None):
             simultaneous |= all(read('mk_projectile', 2))
             state=(list(read('mk_action',2)),list(read('mk_projectile',2)),list(read('mk_action_tick',2)),list(read('mk_x',2)),list(read('motion_history',4)))
             if not states or state!=states[-1]:states.append(state)
-            if all(x == 36 for x in read('mk_psx_animation', 2)):
+            if all(x == 11 for x in read('mk_action', 2)):
                 api.command('CLEAR_INPUT 0')
                 api.command('CLEAR_INPUT 1')
         assert simultaneous, ('opposing projectiles did not publish',states)
@@ -138,8 +140,8 @@ def exercise(api, symbols, reset, only=None):
             contacts=[]
             for n in range(52):
                 frame()
-                casts.add(num('mk_psx_animation'))
-                if not released and num('mk_psx_animation') == 36:
+                casts.add(num('mk_action'))
+                if not released and num('mk_action') == 11:
                     api.command('CLEAR_INPUT 0')
                     released = True
                 if num('mk_projectile'):
@@ -152,7 +154,7 @@ def exercise(api, symbols, reset, only=None):
                     if shots == 1 and not mirror:
                         picture(f'special-{fighter}.png')
                 frozen |= read('mk_action', 2)[1] == 14
-            assert 36 in casts, (fighter, mirror, 'cast not selected', casts)
+            assert 11 in casts, (fighter, mirror, 'cast not selected', casts)
             assert shots, (fighter, mirror, 'no published flight')
             assert num('mk_hits', 2) == 1, (fighter, mirror, 'projectile contact count',contacts)
             assert frozen if fighter == 2 else num('mk_damage', 4) >> 16 > 0
@@ -189,12 +191,12 @@ def exercise(api, symbols, reset, only=None):
             seen, hits, released = set(), 0, False
             for n in range(90):
                 frame()
-                seen.add(num('mk_psx_animation'))
-                if not released and num('mk_psx_animation') == 38:
+                seen.add(num('mk_action'))
+                if not released and num('mk_action') == 12:
                     api.command('CLEAR_INPUT 0')
                     released = True
                 hits = max(hits, num('mk_hits', 2))
-            assert 38 in seen, (fighter, mirror, 'rush not selected', seen)
+            assert 12 in seen, (fighter, mirror, 'rush not selected', seen)
             assert hits == 1, (fighter, mirror, 'rush contact')
             assert num('mk_action') == 0 and num('mk_jump_height') == 0
             cases.append(dict(fighter=fighter, facing=int(mirror), move='rush'))
@@ -244,7 +246,7 @@ def exercise(api, symbols, reset, only=None):
     observed = False
     for _ in range(12):
         frame()
-        observed |= num('mk_psx_animation') == 36
+        observed |= num('mk_action') == 11
         if observed:
             api.command('CLEAR_INPUT 0')
     assert observed, 'older direction invalidated a valid recent command'
@@ -260,7 +262,7 @@ def exercise(api, symbols, reset, only=None):
         seen = False
         for _ in range(24):
             frame()
-            seen |= read('mk_psx_animation', 2)[1] == 36
+            seen |= read('mk_action', 2)[1] == 11
         assert seen, (fighter, 'CPU did not enter the source projectile command')
         cases.append(dict(fighter=fighter, move='CPU physical command plan'))
     # Cyrax: net (random bit 32 clear), teleport (bit 32 set), and the bomb plan

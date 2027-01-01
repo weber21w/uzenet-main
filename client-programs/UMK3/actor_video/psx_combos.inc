@@ -5,7 +5,7 @@ static void PsxComboLoad(u8 i,u8 node){
 }
 static void PsxComboBegin(u8 i,u8 knee){
     mk_combo_pose[i]=PsxPictureAt(i,1).faceid^((u16)attack_facing[i]<<15);
-    PsxComboLoad(i,pgm_read_byte(&psx_combo_roots[PsxOwnSlot(i)][knee]));
+    PsxComboLoad(i,psx_combo_roots[PsxOwnSlot(i)][knee]);
     mk_action[i]=ACT_COMBO;mk_action_tick[i]=1;mk_combo_phase[i]=1;
     mk_combo_buttons[i]=mk_combo_last[i]=mk_combo_outcome[i]=0;mk_punch_pending[i]=0;
 }
@@ -16,7 +16,8 @@ static u8 PsxComboRequirement(u8 i,u8 requirement,u16 keys){
     if(requirement==4)return !!(keys&BTN_DOWN);
     if(requirement==6)return !!(keys&BTN_UP);
     if(requirement==7)return 0; /* cb_q_no: deliberately unreachable option. */
-    if(requirement==8||(requirement==5&&mk_combo_hits[target]>=3))mk_damage_scale[target]=2;
+    if(requirement==8)mk_damage_scale[target]=2;
+    if(requirement==5&&mk_combo_hits[target]>=3&&!mk_damage_scale[target])mk_damage_scale[target]=1;
     return 1;
 }
 static __attribute__((noinline)) void PsxComboInput(u8 i,u16 keys,u16 edge){
@@ -27,8 +28,8 @@ static __attribute__((noinline)) void PsxComboInput(u8 i,u16 keys,u16 edge){
     if(mk_combo_phase[i]!=1)return;
     u8 age=mk_action_tick[i];const PsxComboNode *rule=PsxComboAt(i,mk_combo_node[i]);
     if(i&&!mk_game_mode){
-        if(age<4)return;
-        if(mk_difficulty<2){
+        if(age<MK_CPU_COMBO_SLEEP)return;
+        if(CpuNativeDifficulty(mk_difficulty)<MK_CPU_COMBO_THRESHOLD){
             /* Return to do_elbow/do_knee after the drone's four sleeps. */
             mk_combo_phase[i]=4;mk_action[i]=mk_strike_kind[i]==9?2:1;
             if(mk_strike_kind[i]==8||!mk_skill_step[i]){

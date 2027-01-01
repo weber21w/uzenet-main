@@ -1,6 +1,7 @@
 """Native projectile object roots, subpixels, first sleeps, erasure and pixels."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 import numpy as np
 from native_fixture import Scene
 from source_projectiles import phase,initial,first_advance,preflight,FIGHTERS,VELOCITIES
@@ -9,7 +10,7 @@ from source_geometry import multipart_bounds,world_hurt
 
 
 def exercise(api,symbols,reset):
-    root=Path(__file__).resolve().parents[1];out=root/'build/actors';scene=Scene(api,symbols)
+    root=Path(__file__).resolve().parents[1];out=asset_dir();scene=Scene(api,symbols)
     shots={r['engine_slot']:r for r in json.loads((out/'specials.json').read_text())['projectiles']}
     casts=json.loads((out/'casts.json').read_text())['fighters'];graphics=json.loads((out/'psx.json').read_text());assets=(out/'MK.DAT').read_bytes()
     disc=Disc(next((root/'assets/ps1-data').glob('*Track 01*.bin')));exe=disc.get('MK3.EXE')
@@ -54,7 +55,8 @@ def exercise(api,symbols,reset):
         y=114+int(signed('mk_projectile_y',p)*2/3)+dy
         run('mk_presented')
         assert (signed('shot_draw_x',p),signed('shot_draw_y',p))==(x,y),(f,p,age,'native root projection')
-        off=picture['offset']+face*w*h//2;expected=unpack(assets[off:off+w*h//2],w,h)
+        off=picture['offset'];expected=unpack(assets[off:off+w*h//2],w,h)
+        if face:expected=expected[:,::-1]
         actual=unpack(api.memory('SPIRAM',val('walk_front')*65536,10240),160,128)
         left,right=max(0,x),min(160,x+w);top,bottom=max(15,y),min(126,y+h)
         if right>left and bottom>top:

@@ -1,13 +1,14 @@
 """Liu bicycle charge, native flight, pair and interrupted suspension on AVR."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 from psx_assets import Disc,Fighter
 from source_liu_bike import programs,KEEP
 
 
 def exercise(api,symbols,reset,edges=False):
-    out=Path(__file__).resolve().parents[1]/'build/actors';s=Scene(api,symbols);cases=[]
+    out=asset_dir();s=Scene(api,symbols);cases=[]
     d=Disc(next((out.parents[1]/'assets/ps1-data').glob('*Track 01*.bin')));e=d.get('MK3.EXE')
     fs=[Fighter(d.get(n+'/'+n+'.BIN'),e) for n in ('KANO','SUBZERO','SONYA','LKANG','ROBO1','ROBO2')];d.file.close();data=programs(fs)
     meta=json.loads((out/'reactions.json').read_text())['fighters'];maps=[{(tuple(p) if isinstance(p,list) else p):i for i,p in enumerate(r['frames'])} for r in meta]

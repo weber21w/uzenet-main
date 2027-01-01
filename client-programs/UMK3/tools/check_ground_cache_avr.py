@@ -1,7 +1,9 @@
 """Linked ground getters versus pre-cache code, exact flip bits and SPI reads."""
 import hashlib,json,sys
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'build/actors';OLD=ROOT/'build/after-native-cast-roots'
+from avr_spi_address import read_address
+from native_picture import asset_dir
+ROOT=Path(__file__).resolve().parents[1];OUT=asset_dir();OLD=ROOT/'build/after-native-cast-roots'
 sys.path.insert(0,str(ROOT.parent/'MortalKombat/tools'))
 import audio_avr_model as avr
 avr.artifact=lambda profile,suffix:(OLD if profile=='old' else OUT)/('MK'+suffix)
@@ -15,12 +17,12 @@ class CPU(avr.AVR):
         # SpiLong keeps its result in a stack frame this model does not
         # have: return the fighter-table entry the way Read would fill it.
         if self.pc==self.sym.get('SpiLong'):
-            address=int.from_bytes(bytes(self.r[22:26]),'little')+self.word(20)*4
+            address=read_address(self,self.sym)+self.word(20)*4
             assert address+4<=len(self.bank),(address,'unexpected table read')
             self.r[22:26]=list(self.bank[address:address+4]);self.reads+=1;self.read_bytes+=4
             self.pc=self.calls.pop();return False
         if self.pc==self.sym['Read']:
-            address=int.from_bytes(bytes(self.r[22:26]),'little');dst=self.word(20);n=self.word(18)
+            address=read_address(self,self.sym);dst=self.word(20);n=self.word(18)
             assert n in (2,5) and address+n<=len(self.bank),(address,n,'unexpected ground read')
             self.mem[dst:dst+n]=self.bank[address:address+n];self.reads+=1;self.read_bytes+=n
             self.pc=self.calls.pop()
@@ -29,10 +31,12 @@ class CPU(avr.AVR):
 def load(profile,path):
     cpu=CPU(profile);cpu.sym={a[-1].split('.lto_priv.')[0]:int(a[0],16)&65535 for l in (path/'MK.sym').read_text().splitlines() if len(a:=l.split()) in (3,4)}
     b=(path/'MK.bin').read_bytes();cpu.flash[:len(b)]=b;cpu.bank=(path/'MK.DAT').read_bytes();cpu.reads=cpu.read_bytes=0
+    from check_model_rules import seed
+    seed(cpu,cpu.sym,path)
     return cpu
 old=load('old',OLD) if (OLD/'MK.elf').exists() else None;new=load('new',OUT)
 def call(cpu,f,p,state,age):
-    cpu.mem[cpu.sym['mk_fighter']+p]=f;cpu.r[:]=[0]*32;cpu.r[24]=p;cpu.r[22]=state;cpu.r[20]=age;cpu.calls=[];cpu.stack=[];cpu.mem[0x5d:0x5f]=bytes([255,15]);cpu.c=cpu.z=cpu.t=cpu.s=0
+    cpu.mem[cpu.sym['mk_fighter']+p]=f;cpu.r[:]=[0]*32;cpu.r[24]=p;cpu.r[22]=state;cpu.r[20]=age;cpu.calls=[];cpu.stack=[];cpu.mem[0x5d:0x5f]=bytes([255,16]);cpu.c=cpu.z=cpu.t=cpu.s=0
     cpu.run(cpu.sym['NativeGroundFrame'],-1);return cpu.word(24)
 meta=json.loads((OUT/'ground.json').read_text())['fighters'];cases=0
 for order in (list(range(4)),list(reversed(range(4)))):

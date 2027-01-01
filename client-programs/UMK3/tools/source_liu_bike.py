@@ -100,7 +100,7 @@ def export(out,bike,sources,maps,allocate):
     for j,rows in enumerate(bike['targets']):
         payload=b''.join(struct.pack('<HHihHB',0,0x7fff if r['pose']==0x7fff else maps[j][r['pose']],0,0,0,
             (1 if r['smack'] else 0)|(32 if r['release'] else 0)) for r in rows)
-        targets.append((allocate(payload),0,255,0,255,0,255,0,49))
+        targets.append((allocate(payload),0,255,0,255,0,0,0,49))
     target_dir=allocate(b''.join(struct.pack('<II7B',*r) for r in targets))
     strike=allocate(struct.pack('<hhb7B',*strike_geometry((66,16,65,42),1,128|57,0),20,2))
     (out/'psx_liu_bike_assets.h').write_text('#pragma once\n'+f'#define PSX_LIU_BIKE_RULES {directory}UL\n#define PSX_LIU_BIKE_TARGETS {target_dir}UL\n#define PSX_LIU_BIKE_STRIKE {strike}UL\n')

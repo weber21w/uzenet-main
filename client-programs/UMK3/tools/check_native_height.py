@@ -5,11 +5,12 @@ independently of the exported coordinate-translation macro.
 """
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 
 
 def exercise(api,symbols,reset):
-    out=Path(__file__).resolve().parents[1]/'build/actors';s=Scene(api,symbols);cases=[]
+    out=asset_dir();s=Scene(api,symbols);cases=[]
     fighters=(1,2,3,5);offsets=(120,118,121,116)
     data=(out/'MK.DAT').read_bytes()
     native=json.loads((out/'reactions.json').read_text())['fighters']
@@ -54,7 +55,7 @@ def exercise(api,symbols,reset):
                         rule=native[slot]['reactions'][kind*2+int(expected_short)]
                         address=native[slot]['reaction_directory']+(kind*2+int(expected_short))*8
                         expected=data[address:address+8]
-                        assert struct.unpack('<IBBBB',expected)[1:]==(rule['length'],rule['landing'],rule['getup'],rule['animation'])
+                        assert struct.unpack('<IBBBB',expected)[1:]==(rule['length'],rule['landing'],rule['getup'],rule['descent_age'])
                         assert s.raw('react_rule',16)[p*8:p*8+8]==expected,(f,p,mirror,kind,height,'wrong floor-relative reaction recipe')
                         cases.append(dict(test='exact floor-relative reaction threshold before airborne callback',fighter=f,player=p,mirror=mirror,kind=kind,height=height,short=expected_short))
                         run('mk_simulated')
@@ -64,7 +65,7 @@ def exercise(api,symbols,reset):
 
 def exercise_ground_reactions(api,symbols,reset):
     """Complete grounded reaction dispatch at real pose threshold crossings."""
-    out=Path(__file__).resolve().parents[1]/'build/actors';s=Scene(api,symbols)
+    out=asset_dir();s=Scene(api,symbols)
     native=json.loads((out/'reactions.json').read_text())['fighters'];data=(out/'MK.DAT').read_bytes();cases=[]
     def pair(n,p,v):b=list(s.raw(n,2));b[p]=v;s.write(n,b)
     def words(n,p,v):b=list(struct.unpack('<HH',s.raw(n,4)));b[p]=v&65535;s.write(n,struct.pack('<HH',*b))

@@ -1,7 +1,10 @@
-"""Compare linked native picture selectors, all return fields and facing bits."""
-import json,struct,sys,hashlib
+"""Compare actual native pose IDs/facing across the compact picture ABI."""
+import argparse,json,struct,sys,hashlib
 from pathlib import Path
+from avr_spi_address import read_address
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'build/actors';OLD=ROOT/'build/after-signed-projectiles'
+parser=argparse.ArgumentParser();parser.add_argument('--candidate',type=Path);options=parser.parse_args()
+if options.candidate:OUT=options.candidate.resolve()
 sys.path.insert(0,str(ROOT.parent/'MortalKombat/tools'))
 import audio_avr_model as avr
 avr.artifact=lambda p,e:(OLD if p=='old' else OUT)/('MK'+e)
@@ -17,7 +20,7 @@ class CPU(avr.AVR):
         # with RCALL .+0. Model the unified hardware stack, not a value list.
         while True:
             if self.pc==self.sym['Read']:
-                a=int.from_bytes(bytes(self.r[22:26]),'little');dst=self.word(20);n=self.word(18)
+                a=read_address(self,self.sym);dst=self.word(20);n=self.word(18)
                 assert 0<n<=32 and a+n<=len(self.bank),(a,n,'invalid native picture table read')
                 self.mem[dst:dst+n]=self.bank[a:a+n];self.pop();self.pop();self.pc=self.calls.pop();continue
             size,op,arg,target=self.code[self.pc];nextpc=self.pc+size
@@ -34,6 +37,7 @@ class CPU(avr.AVR):
 
 def load(p,path):
     c=CPU(p);c.sym={a[-1].split('.lto_priv.')[0]:int(a[0],16)&65535 for l in (path/'MK.sym').read_text().splitlines() if len(a:=l.split()) in (3,4)}
+    c.asset_path=path
     c.sym['throw_saved_face']=c.sym['walk_cache']+151
     b=(path/'MK.bin').read_bytes();c.flash[:len(b)]=b;c.bank=(path/'MK.DAT').read_bytes();return c
 old=load('old',OLD);new=load('new',OUT)
@@ -41,17 +45,23 @@ def put(c,name,index,v,size=1):
     a=c.sym[name]+index*size;c.mem[a:a+size]=(v&((1<<(size*8))-1)).to_bytes(size,'little')
 def call(c,f,p,current,state):
     # Clear foreground globals, including each getter's cache, but preserve IO.
-    c.mem[256:4096]=bytes(3840);c.mem[0x5d:0x5f]=bytes([255,15]);c.r[:]=[0]*32;c.calls=[];c.stack=[];c.c=c.z=c.t=c.s=0
+    c.mem[256:4096]=bytes(3840);
+    from check_model_rules import seed
+    seed(c,c.sym,c.asset_path)
+    c.mem[0x5d:0x5f]=bytes([255,16]);c.r[:]=[0]*32;c.calls=[];c.stack=[];c.c=c.z=c.t=c.s=0
     put(c,'mk_round_winner',0,255)
     for q in (0,1):put(c,'mk_fighter',q,f)
+    if 'fighter_flags' in c.sym:
+        for q in (0,1):put(c,'fighter_flags',q,int.from_bytes(c.flash[c.sym['fighter_flag_table']+(f-1)*2:][:2],'little'),2)
     for name,index,v,size in state:put(c,name,index,v,size)
     c.r[24]=p;c.r[22]=current
     if c is old:
         c.r[20:22]=[0,17];c.r[18:20]=[1,17];c.r[16:18]=[2,17]
         c.run(c.sym['PsxFrameId'],-1)
-        return (c.word(24)|(c.mem[0x1102]<<15),c.mem[0x1100],c.mem[0x1101])
+        return c.word(24)|(c.mem[0x1102]<<15)
     c.run(c.sym['PsxPictureAt'],-1)
-    return c.word(22),c.r[24],c.r[25]
+    return c.word(24) if picture_abi(c)==2 else c.word(22)
+def picture_abi(c):return c.sym.get('mk_picture_abi_bytes',4 if 'mk_psx_frame' in c.sym else 2)
 count=0;groups={}
 def case(group,f,p,current,values):
     global count
@@ -92,5 +102,5 @@ for f in (1,2,3,5):
      for id in (17,0x8011,0xffff):
       check('paired-victim',('mk_throw_owner',0,2-p,1),('mk_action',p,17,1),('throw_frame',1,id,2),('throw_edge',0,flags,1),('throw_saved',0,19,2),('throw_saved_face',0,face,1))
       check('paired',('mk_throw_owner',0,p+1,1),('mk_action',p,10,1),('throw_frame',0,id,2),('throw_edge',0,flags,1),('throw_saved',0,19,2),('throw_saved_face',0,face,1))
-r=dict(passed=True,uze_sha256=hashlib.sha256((OUT/'UMK3.UZE').read_bytes()).hexdigest(),reference_uze_sha256=hashlib.sha256((OLD/'UMK3.UZE').read_bytes()).hexdigest(),cases=count,groups=groups)
+r=dict(passed=True,uze_sha256=hashlib.sha256((OUT/'UMK3.UZE').read_bytes()).hexdigest(),reference_uze_sha256=hashlib.sha256((OLD/'UMK3.UZE').read_bytes()).hexdigest(),cases=count,groups=groups,picture_abi_bytes=picture_abi(new),compared_fields='actual native pose ID and horizontal facing; animation/frame debug labels retired')
 (OUT/'picture-abi-avr-checks.json').write_text(json.dumps(r,indent=2)+'\n');print(r)

@@ -1,13 +1,14 @@
 """M_NOCOL belongs to the object across TH_SR, not its current action."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 from source_sonya_bike import miss
 from psx_assets import Disc,Fighter
 
 
 def exercise(api,symbols,reset,body=False):
-    out=Path(__file__).resolve().parents[1]/'build/actors';s=Scene(api,symbols);cases=[]
+    out=asset_dir();s=Scene(api,symbols);cases=[]
     disc=Disc(next((out.parents[1]/'assets/ps1-data').glob('*Track 01*.bin')))
     sonya=Fighter(disc.get('SONYA/SONYA.BIN'),disc.get('MK3.EXE'));disc.file.close()
     trajectory=miss(sonya)

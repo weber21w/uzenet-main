@@ -32,16 +32,36 @@ memcpy_P(&s,&mk_music_segments[n],sizeof s);return s;}
 void AudioSelectTrack(u8 fighter){
  audio_commercial=0;
  if(fighter>=11){music_first=255;return;}
+#ifdef MK_NATIVE_MUSIC_LAYOUT
+ /* The exporter verifies these shared segment layouts. Preserve invalid
+  * IDs and avoid a flash table/temporary copy for the five used tracks. */
+ if(fighter>=3&&fighter<9){music_first=music_end=music_loop=255;return;}
+ u8 first=fighter<3?0:(fighter-8)*3;
+ music_first=music_loop=first;music_end=first+(fighter==10?2:3);
+#else
  u8 track[3];memcpy_P(track,mk_music_tracks[fighter],3);
  music_first=track[0];music_end=track[1];music_loop=track[2];
+#endif
 }
 static u8 NextSegment(u8 n){return n+1<music_end?n+1:music_loop;}
-static void MusicSegment(void){Segment s=ReadSegment(producer_segment);music_pos=s.address;music_left=(u32)s.quads*4;}
+static void MusicSegment(void){
+ const u8 *s=(const u8 *)&mk_music_segments[producer_segment];
+#if !MK_SKIP_INTRO
+ if(audio_commercial)s=(const u8 *)&mk_commercial_segments[producer_segment];
+#endif
+ music_pos=pgm_read_dword(s);
+ music_left=(u32)pgm_read_word(s+4)*4;
+}
 /* A single byte head store publishes only completed SPI bursts. */
 static u8 RingSpace(u8 head,u8 tail,u8 size){return tail>head?tail-head-1:size+tail-head-1;}
 void AudioRefill(void){
+ /* Batch small producer gaps instead of opening SPI for single bytes.
+  * Each ring loop stops with at least 160 music bytes or 88 SFX bytes queued
+  * while its stream continues. IRQ consumption during later ring service
+  * can reduce that reserve; pause/foreground bus gaps need live checks.
+  * Initial empty rings still fill immediately; decoder/IRQ is unchanged. */
  u8 head=audio_music_head,free=RingSpace(head,audio_music_tail,192);
- while(free&&music_left){
+ while(free>=32&&music_left){
   u8 n=192-head;if(n>free)n=free;if(n>music_left)n=music_left;
   AudioRead(music_pos,(void *)(audio_music_ring+head),n);
   head+=n;if(head==192)head=0;audio_music_head=head;
@@ -54,7 +74,7 @@ void AudioRefill(void){
  }
  for(u8 i=0;i<2;i++){
   head=audio_sfx_head[i];free=RingSpace(head,audio_sfx_tail[i],96);
-  while(free&&sfx_left[i]){
+  while(free>=8&&sfx_left[i]){
    u8 n=96-head;if(n>free)n=free;if(n>sfx_left[i])n=sfx_left[i];
    AudioRead(sfx_pos[i],(void *)(audio_sfx_ring[i]+head),n);
    head+=n;if(head==96)head=0;audio_sfx_head[i]=head;

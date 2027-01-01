@@ -1,8 +1,9 @@
 """Physical-pad frontend navigation and exact native selection pixels on AVR."""
 import json
 from pathlib import Path
+from native_picture import asset_dir
 from psx_select import compose,save_preview
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+OUT=asset_dir()
 ROSTER=(1,2,3,5,6)
 
 

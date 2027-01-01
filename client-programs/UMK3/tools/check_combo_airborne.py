@@ -6,8 +6,9 @@ complete graph/air-chain suites independently cover ordinary continuation.
 """
 import hashlib,json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from check_air_grounding import CapScene,FIGHTERS
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+OUT=asset_dir()
 
 
 def begin_combo(s,reset,f,p,first,cpu,mirror):

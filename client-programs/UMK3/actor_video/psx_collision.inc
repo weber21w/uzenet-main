@@ -5,11 +5,13 @@ typedef struct {s16 left,top,right,bottom;} PsxBox;
 static PsxPicture PsxPictureAt(u8,u8);
 /* Debug snapshots live until the next compositor pass. Reuse its idle row
  * scratch during simulation instead of taking 52 bytes from the AVR stack. */
-#define mk_hurt_box ((volatile PsxBox *)row)
-#define mk_attack_box ((volatile PsxBox *)(row+16))
-#define mk_collision_frame ((volatile u16 *)(row+32))
-#define mk_collision_root ((volatile s16 (*)[2])(row+36))
-#define mk_attack_root ((volatile s16 (*)[2])(row+44))
+/* Foreground-only scratch. Publish complete snapshots at the barriers below;
+ * the video/audio IRQs never access this buffer. */
+#define mk_hurt_box ((PsxBox *)row)
+#define mk_attack_box ((PsxBox *)(row+16))
+#define mk_collision_frame ((u16 *)(row+32))
+#define mk_collision_root ((s16 (*)[2])(row+36))
+#define mk_attack_root ((s16 (*)[2])(row+44))
 
 #define ShotRoot(kind) SpiLong(PSX_SHOT_ROOTS,kind)
 static s16 PsxRootX(u8 i){return (s16)mk_x[i]*2+48+(position_fraction[i]>>3);}
@@ -20,12 +22,13 @@ static __attribute__((noinline)) u16 PsxDistance(void){
     s16 gap=PsxRootX(0)-PsxRootX(1);return gap<0?-gap:gap;
 }
 /* Height relative to standing: zero on the ground, negative above it. */
+static __attribute__((noinline)) u8 PsxUsesPropY(u8 i){
+    return (react_edge[i]&32)||mk_reaction[i]||PsxControlled(i)||mk_action[i]==ACT_THROW||mk_action[i]==ACT_THROWN||mk_air_chain[i];
+}
 static __attribute__((noinline)) s16 PsxLift(u8 i){
-    extern volatile s16 mk_prop_y[2];
+    extern s16 mk_prop_y[2];
     s16 y;
-    if((mk_action[i]==ACT_FROZEN&&mk_prop_y[i])||
-       (mk_reaction[i]&&mk_action[i]==ACT_FALL)||PsxControlled(i)||
-       mk_action[i]==ACT_THROWN||mk_air_chain[i])y=mk_prop_y[i];
+    if((mk_action[i]==ACT_FROZEN&&mk_prop_y[i])||PsxUsesPropY(i))y=mk_prop_y[i];
     else if(mk_native_jump[i])y=mk_native_y[i];
     else{u8 h=mk_launch_height[i]?mk_launch_height[i]:mk_jump_height[i];y=-((u16)h*3/2);}
     return y;
@@ -37,7 +40,7 @@ static __attribute__((noinline)) u16 JumpCarry(u8 i){
     u8 n=mk_movement_step[i];
     return mk_native_jump[i]&&n&&n<=mk_jump_fields[i]?(u16)JumpFlight(n-1):0;
 }
-static s16 PsxRootY(u8 i){return PsxLift(i)-(s16)pgm_read_byte(psx_ground+PsxOwnSlot(i));}
+static s16 PsxRootY(u8 i){return PsxLift(i)-(s16)psx_ground[PsxOwnSlot(i)];}
 static inline __attribute__((always_inline)) u8 PsxAboveUppercut(u8 i){return PsxLift(i)<-68;}
 /* Object pictures persist between MKOS process visits. These bytes are clear
  * of FATFS/frozen shading, projectile draw cache, and the input FIFO. */
@@ -66,6 +69,7 @@ SIZE_TUNED("no-tree-slsr") static PsxBox PsxHurt(u8 i,u8 flags){
     s16 x=PsxRootX(i),y=PsxRootY(i);
     b.left+=x;b.right+=x;b.top+=y;b.bottom+=y;
     if(!(flags&128)){mk_collision_frame[i]=frame;mk_hurt_box[i]=b;mk_collision_root[i][0]=x;mk_collision_root[i][1]=y;}
+    __asm__ __volatile__("" ::: "memory");
     return b;
 }
 /* MKUTIL get_my_height measures from global ground_y to highest_mpart.
@@ -79,22 +83,30 @@ static u8 PsxStrikeBox(u8 i,const PsxStrike *s,s16 x,s16 y,u8 face){
     PsxBox attack={x+s->left[face],y+s->top,0,0};
     attack.right=attack.left+s->width;attack.bottom=attack.top+s->height;
     mk_attack_box[i]=attack;
+    __asm__ __volatile__("" ::: "memory");
     return !PsxNoCol(1-i)&&PsxOverlap(attack,PsxHurt(1-i,s->flags));
 }
+/* Twelve ephemeral strike bytes after both projectile histories. Loading
+ * borrows the whole sector; no pointer survives that transition. Rendering
+ * and interrupts do not touch this tail during a foreground process visit. */
+#define mk_strike_scratch (bounds+PROJECTILE_HISTORY_OFFSET+2*SHOT_DRAW_SLOTS*5)
+_Static_assert(PROJECTILE_HISTORY_OFFSET+2*SHOT_DRAW_SLOTS*5+sizeof(PsxExtendedStrike)<=sizeof(bounds),"Strike scratch exceeds inactive sector tail");
 static const PsxExtendedStrike *PsxExtendedAt(u8 kind){
-    Read(PSX_EXTENDED_STRIKES+(u16)kind*12,row+60,12);return (PsxExtendedStrike *)(row+60);
+    Read(PSX_EXTENDED_STRIKES+(u16)kind*12,mk_strike_scratch,12);return (PsxExtendedStrike *)(mk_strike_scratch);
 }
 static const PsxExtendedStrike *PsxComboStrike(u8 i){return PsxExtendedAt(PSX_COMBO_STRIKE_BASE+PsxComboAt(i,mk_combo_node[i])->strike);}
 static const PsxExtendedStrike *PsxExtendedRule(u8 i,u8 action,u8 shot){
     u8 sonya=PsxPairedAction(i);
-    if(!shot&&sonya>=13){Read(sonya==15?PSX_LIU_BIKE_STRIKE:sonya==13?PSX_BIKE_STRIKE:PsxOwnAddress(PsxOwnSlot(i),PSX_OWN_PAIRED)+PSX_PAIRED_STRIKE,row+60,12);return (PsxExtendedStrike *)(row+60);}
+    if(!shot&&sonya>=13){Read(sonya==15?PSX_LIU_BIKE_STRIKE:sonya==13?PSX_BIKE_STRIKE:PsxOwnAddress(PsxOwnSlot(i),PSX_OWN_PAIRED)+PSX_PAIRED_STRIKE,mk_strike_scratch,12);return (PsxExtendedStrike *)(mk_strike_scratch);}
     u8 kind=shot?(action==32+16?4:5):action==ACT_RUSH?4:action==ACT_AIR_PUNCH?0:1; /* Cyrax's rush row is his bomb blast. */
     if(kind<2&&jump_dx[i])kind+=2;
     return PsxExtendedAt(shot&&mk_projectile[i]==5?PSX_SKY_STRIKE:PsxOwnSlot(i)*6+kind);
 }
 SIZE_TUNED("no-split-wide-types") static u8 PsxBodyCollision(u8 i){
-    if(PsxNormalKind(i)<13){PsxStrike s;PsxNormalStrike(i,&s);return PsxStrikeBox(i,&s,PsxRootX(i),PsxRootY(i),attack_facing[i]);}
-    const PsxStrike *rule=mk_action[i]==ACT_COMBO?&PsxComboStrike(i)->box:
+    /* Keep the normal timing rule intact while testing strike geometry. */
+    const PsxStrike *rule;
+    if(PsxNormalKind(i)<13){rule=(PsxStrike *)(mk_strike_scratch);PsxNormalStrike(i,(PsxStrike *)rule);}
+    else rule=mk_action[i]==ACT_COMBO?&PsxComboStrike(i)->box:
         &PsxExtendedRule(i,mk_action[i],0)->box;
     return PsxStrikeBox(i,rule,PsxRootX(i),PsxRootY(i),attack_facing[i]);
 }
@@ -119,8 +131,8 @@ static u8 PsxProjectileCollision(u8 i){
     }
     if(mk_projectile_age[i]<2){
         if(kind!=2&&kind!=4)return 0;
-        Read(PSX_PREFLIGHT_STRIKES+(kind==4?10:0),row+60,10);
-        return PsxStrikeBox(i,(PsxStrike *)(row+60),mk_projectile_x[i],mk_projectile_y[i],face);
+        Read(PSX_PREFLIGHT_STRIKES+(kind==4?10:0),mk_strike_scratch,10);
+        return PsxStrikeBox(i,(PsxStrike *)(mk_strike_scratch),mk_projectile_x[i],mk_projectile_y[i],face);
     }
     s16 left;Read(ShotRoot(kind-1)+(u16)ShotPhase(i)*11+9,&left,2);
     s16 edge=mk_projectile_x[i]+(face?-left:left);
@@ -138,8 +150,8 @@ static u8 PsxCastCollision(u8 i){
         u8 start=PsxAirCast(i)?8:PsxLowCast(i)?12:16;
         if(!FighterHas(i,FT_DRAGON)||age<start||age>start+12||(age-start)%4)return 0;n=5+(age-start)/4;
     }
-    const u8 *p=psx_cast_checks[n];
-    u8 x=pgm_read_byte(p),y=pgm_read_byte(p+1),w=pgm_read_byte(p+2),h=pgm_read_byte(p+3);
+    u8 check[4];Read(PSX_CAST_CHECKS+(u16)n*4,check,4);
+    u8 x=check[0],y=check[1],w=check[2],h=check[3];
     s16 root=sub?PsxRootX(i):mk_cast_x[i],top=sub?PsxRootY(i):mk_cast_y[i];
     PsxBox b={root+(attack_facing[i]?-(s16)x:(s16)x-w),top+y,0,0};
     b.right=b.left+w;b.bottom=b.top+h;

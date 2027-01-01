@@ -5,6 +5,22 @@ ANI_FLIP exactly; crouch, standing block and duck block use their own rates.
 This data is independent of the inherited MK1 movement tables.
 """
 from source_combat import script
+from functools import lru_cache
+
+
+@lru_cache(None)
+def stance_rates():
+    """Use the checked UMK3 ochar table, including Cyrax's eight-field rate."""
+    import re
+    from source_object_flags import function
+    text=function('MKGUYS.C','stance_setup')
+    active=re.sub(r'/\*.*?\*/|//[^\n]*','',text,flags=re.S)
+    assert 'init_anirate(stance_speeds[current_proc->pa8->ochar]);' in re.sub(r'\s+','',active)
+    match=re.search(r'static\s+BYTE\s+stance_speeds\[\]\s*=\s*\{([^}]+)\}',active,re.S)
+    assert match,'UMK3 stance rate table missing'
+    rates=tuple(int(v.strip(),0) for v in match[1].split(',') if v.strip())
+    assert len(rates)==26 and all(0<rate<=255 for rate in rates)
+    return rates
 
 
 def height_reference(fighters,characters):
@@ -38,7 +54,7 @@ def idle_loop(fighter):
 
 def recipes(fighter,character):
     frames,loop=idle_loop(fighter)
-    records={0:dict(name='stance',animation=0,rate=4 if character==13 else 6,
+    records={0:dict(name='stance',animation=0,rate=stance_rates()[character],
         frames=frames,loop=loop,entry='retain previous picture until first next_anirate wake',
         buttons='stance table; all ordinary face buttons and Block')}
     for state,(name,animation,rate) in STATES.items():

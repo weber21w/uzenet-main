@@ -1,5 +1,11 @@
 # Local client development
 
+`UMK3/` contains the eight-fighter Uzebox port with source-derived movement,
+collision, reactions and combos, local CPU/versus play, and audio on every
+HSync. Copy only the single padded `UMK3.UZE` from the Uzenet catalog to SD;
+its graphics, sounds and data are embedded. See [UMK3/README.md](UMK3/README.md)
+for controls, source/asset setup, validation and remaining fidelity limits.
+
 `Gauntlet/` contains the NES Gauntlet port, its maintained 128K assembly
 runtime, local co-op, Uzenet and three save slots. Development build 7 adds
 shared online checkpoints and join/startup fixes. Its clean source build

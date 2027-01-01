@@ -18,6 +18,19 @@ SPEAR_TUG=36
 SPEAR_DIZZY=SPEAR_TUG+64
 
 
+def descent_age(reaction):
+    """First applied positive Y velocity in the initial native flight.
+
+    The unused runtime animation-label byte carries this threshold instead;
+    original animation numbers remain in the source/provenance JSON.
+    """
+    previous=0
+    for age,(_,y) in enumerate(reaction['motion'][:reaction['landing']]):
+        if y>previous:return age
+        previous=y
+    return 255
+
+
 def verify(exe):
     base=check_executable(exe)
     def word(a):return struct.unpack_from('<I',exe,a-base+2048)[0]
@@ -121,7 +134,8 @@ def recipes(fighter):
                 # r_net: stumble part 2 at rate 4 under net_sleep; away_x_vel
                 # loses SCX(0x2000) before each of 0x50 sleeps, then 0x20 still.
                 frames=fighter.animation(32,part=1) # part 2 loops (ANI_JUMP)
-                for n in range(0x50+0x20):
+                emit(KEEP_POSE,1,False) # net_sleep sleeps before next_anirate.
+                for n in range(0x50+0x20-1):
                     emit(frames[(n//4)%len(frames)],1,n%4==0)
                 explicit_velocity=[0x26666-0x1999*n for n in range(1,0x51)]+[0]*0x20
                 animation=32

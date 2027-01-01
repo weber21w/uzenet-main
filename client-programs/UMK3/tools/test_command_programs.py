@@ -26,6 +26,7 @@ class CommandPrograms(unittest.TestCase):
             'liu-bicycle-kick':[15,15],'liu-fireball':[0,16],'liu-low-fireball':[12,12],'liu-flying-kick':[0,0],
             'sektor-homing-rocket':[1,1],'sektor-rocket':[0,0],'sektor-teleport':[0,0],
             'cyrax-net':[0,0],'cyrax-teleport':[0,0],'cyrax-bomb-full':[14,14],'cyrax-bomb-mid':[13,13],
+            'cyrax-air-grab':[20,20],
             'stryker-baton-trip':[0,0],'stryker-low-grenade':[0,0],'stryker-high-grenade':[1,1],'stryker-baton-toss':[14,14],
             'smoke-spear':[0,0],'smoke-teleport':[0,0],'smoke-inviso':[12,12]}
         self.assertEqual({r['name']:r['kind'] for program in self.programs for r in program},expected)

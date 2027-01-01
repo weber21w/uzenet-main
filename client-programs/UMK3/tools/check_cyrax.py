@@ -4,8 +4,9 @@ Commands enter through the shared input FIFO, as in check_sektor.
 """
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+OUT=asset_dir()
 CYRAX=4
 LP,HP,LK,HK,DOWN,BLOCK=1,2,256,512,32,2048
 OPPONENTS=(1,2,3,4,5,6,7,8)
@@ -77,39 +78,12 @@ def exercise(api,symbols,reset):
             assert placed and val('mk_action')==0,(opponent,mirror,'teleport did not finish')
             cases.append(dict(test='teleport',opponent=opponent,mirror=mirror))
         print('Teleport passed against',opponent,flush=True)
-    # Hold LK, forward forward + HK (full) or back back + HK (mid): the bomb
-    # falls, bounces twice, waits 0x40 fields and explodes once.
-    bomb=json.loads((OUT/'bomb.json').read_text())
-    for opponent in OPPONENTS:
-        for mirror in (False,True):
-            for full in (True,False):
-                f,b=prepare(opponent,mirror,160)
-                d=f if full else b
-                # get_tsl(l_lk) must exceed 0x10 ticks (55 a second) at the HK close.
-                for pad in [LK]*20+[LK|d]*3+[LK]*3+[LK|d]*3+[LK|d|HK]*2:field([pad,0])
-                assert val('mk_action')==11 and val('mk_strike_kind')==(14 if full else 13),(opponent,mirror,full,'bomb cast did not start',val('mk_action'),val('mk_strike_kind'))
-                gap=abs(root(0)-root(1));start=None;landed=None;clangs=[];events=word('audio_effects')
-                for n in range(bomb['fields']+60):
-                    field()
-                    if val('mk_projectile')==16 and start is None:start=word('mk_projectile_x');seen_age=val('mk_projectile_age')
-                    if val('mk_projectile')==16:landed=word('mk_projectile_x')
-                    if word('audio_effects')!=events and val('audio_sfx_last') in (63,64):clangs.append((n,val('audio_sfx_last')))
-                    events=word('audio_effects')
-                    if hits():break
-                assert start is not None,(opponent,mirror,full,'no bomb')
-                travel=abs(landed-start)
-                # get_bomb_vel speed, halved at each bounce (and for the mid bomb).
-                scale=sum(1/2**(s&3) for _,s in bomb['rows'][seen_age:] if (s&3)<3)/32/(1 if full else 2)
-                assert abs(travel-gap*scale)<=3,(opponent,mirror,full,travel,gap*scale)
-                # bomb_gravity: clang 2, 1, 2 at each landing.
-                assert [c for _,c in clangs]==[64,63,64],(opponent,mirror,full,'bomb clangs',clangs)
-                if full:
-                    assert hits()==1,(opponent,mirror,'full bomb missed',travel,gap)
-                    field();assert val('mk_reaction',1)==61,(opponent,mirror,'not r_robo_bomb',val('mk_reaction',1))
-                    # face_opponent then flip_multi: he flies facing away.
-                    assert val('mk_dispatch_face',1)!=val('attack_facing',1),(opponent,mirror,'bomb victim faces Cyrax')
-                cases.append(dict(test='bomb',opponent=opponent,mirror=mirror,full=full,gap=gap,travel=travel,hit=hits()))
-        print('Bomb passed against',opponent,flush=True)
+    # Independent children have a separate PID, global cap and full fractional
+    # paths. Keep the stronger ownership/path cases and all-roster contacts.
+    from check_bombs import exercise as independent_bombs
+    from check_bomb_contacts import exercise as bomb_contacts
+    independent=independent_bombs(api,symbols,reset);contacts=bomb_contacts(api,symbols,reset)
+    cases.extend(independent['cases']);cases.extend(contacts['cases'])
 
     # Forward + LP close: robo2_slam jumps away holding him, then throws.
     for opponent in OPPONENTS:
@@ -118,7 +92,7 @@ def exercise(api,symbols,reset):
             start=root(0);command([f,f|LP])
             peak=0;heights=[]
             for _ in range(140):
-                field();h=val('mk_jump_height');heights.append(h);peak=max(peak,h)
+                field();h=val('mk_launch_height');heights.append(h);peak=max(peak,h)
             assert hits()==1,(opponent,mirror,'slam throw')
             assert peak>=40,(opponent,mirror,'Cyrax did not jump',peak)
             assert heights[-1]==0,(opponent,mirror,'Cyrax did not land',heights[-8:])

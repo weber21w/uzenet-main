@@ -83,4 +83,4 @@ def recover(exe,fighters):
                 'MKJOY.C:damage_to_him','MKSONY.C:button queue capture'],
         elbow_table=hex(ELBOW_TABLE),knee_table=hex(KNEE_TABLE),strike_table=hex(STRIKE_TABLE),
         fighters=actors,strikes=strikes,
-        limitations='Assembly graph is recovered from the supplied MK3 executable; UMK3-only table edits cannot be verified from the incomplete checkout. Native CPU four-field choices and corner callbacks are implemented. Screen shake, combo HUD and full process-dispatch/timestamp-phase parity remain unfinished.')
+        limitations='Assembly graph is recovered from the supplied MK3 executable; UMK3-only table edits cannot be verified from the incomplete checkout. Native CPU four-field choices, corner callbacks, shake and combo HUD have scoped tests; those tests do not establish full retail process-dispatch parity.')

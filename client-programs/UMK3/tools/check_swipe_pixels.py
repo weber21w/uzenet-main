@@ -1,13 +1,15 @@
 """Kano's swipe collision/draw phase and exact pixels through both buffers."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
+from native_picture import Pictures
 import numpy as np
 from PIL import Image
 from native_fixture import Scene
 
 
 def exercise(api,symbols,reset):
-    out=Path(__file__).resolve().parents[1]/'build/actors';scene=Scene(api,symbols);cases=[]
+    out=asset_dir();scene=Scene(api,symbols);cases=[]
     s=json.loads((out/'swipe.json').read_text());g=json.loads((out/'psx.json').read_text())['fighters'][0]
     data=(out/'MK.DAT').read_bytes()
     def raw(n,c=2):return scene.raw(n,c)
@@ -37,7 +39,7 @@ def exercise(api,symbols,reset):
                 for bank in range(2):
                     run('mk_world_clock_ready');pair('mk_action',p,13);pair('mk_action_tick',p,age+1);pair('mk_strike_kind',p,12);pair('mk_button_mode',p,0);pair('mk_blood_age',p,0)
                     run('mk_presented');frame=s['frames'][age]
-                    assert val('mk_psx_animation',p)==65 and val('mk_psx_frame',p)==frame,'renderer selected wrong native swipe image'
+                    assert Pictures.shown(scene,p)==frame,'renderer selected wrong native swipe image'
                     offset,w,left,h,top=struct.unpack_from('<IBbBb',data,g['directory']+frame*8)
                     assert struct.unpack('<II',raw('draw_address',8))[p]==offset
                     picture=unpack(data[offset:offset+(w//2)*h],w,h)

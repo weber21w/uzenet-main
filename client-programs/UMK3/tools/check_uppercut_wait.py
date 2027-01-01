@@ -1,11 +1,12 @@
 """MKSTAT upcut_wait: native height, mandatory sleep, escape and winner order."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 
 
 def exercise(api,symbols,reset):
-    out=Path(__file__).resolve().parents[1]/'build/actors';scene=Scene(api,symbols);cases=[]
+    out=asset_dir();scene=Scene(api,symbols);cases=[]
     normals=json.loads((out/'combat.json').read_text())['fighters'];fighters=(1,2,3,5)
     def raw(n,c=2):return scene.raw(n,c)
     def val(n,p=0):return raw(n)[p]

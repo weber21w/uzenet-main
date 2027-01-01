@@ -3,7 +3,7 @@
  * picture its Y fraction, death 0 straight, 1 homing, 2 homing and spent. Its
  * age stays zero, which keeps the copy drawing and timers out of the way. */
 static void RocketStart(u8 i){
-    volatile MkClone *c=mk_clone+i;u8 homing=mk_strike_kind[i];
+    MkClone *c=mk_clone+i;u8 homing=mk_strike_kind[i];
     s32 v=homing?0x4ccccL:mk_reaction[1-i]?0x59999L:0x33333L;
     c->x=mk_projectile_flip[i]?-v:v;c->y=0;
     c->picture=mk_jump_fraction[i];c->death=homing;
@@ -13,6 +13,12 @@ static void RocketStart(u8 i){
 static __attribute__((noinline)) s32 RocketLength(const s32 *d){
     s32 a=d[0],b=d[1];if(a<0)a=-a;if(b<0)b=-b;
     return a>b?a+(b>>1):b+(a>>1);
+}
+/* Both native hunting loops truncate the rough hypotenuse to an integer
+   before dividing each signed component. Exact coincidence stays still. */
+static __attribute__((noinline)) void UnitVector(s32 *d){
+    s16 scale=RocketLength(d)>>16;if(!scale)scale=1;
+    for(u8 k=0;k<2;k++)d[k]/=scale;
 }
 SIZE_TUNED("no-tree-vrp") static __attribute__((noinline)) void RocketStep(u8 i){
     MkClone *c=(MkClone *)mk_clone+i;u8 age=mk_projectile_age[i];
@@ -32,9 +38,8 @@ SIZE_TUNED("no-tree-vrp") static __attribute__((noinline)) void RocketStep(u8 i)
     s32 *v=&c->x;
     d[0]*=0x33333L;d[1]*=0x33333L;
     for(u8 pass=0;pass<2;pass++){
-        s16 scale=RocketLength(d)>>16;
+        UnitVector(d);
         for(u8 k=0;k<2;k++){
-            d[k]/=scale;
             if(pass)v[k]=d[k]*5;else d[k]+=v[k]-(v[k]>>4);
         }
     }

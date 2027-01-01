@@ -1,6 +1,9 @@
-"""Original title plate, using the same OMODULE decoder as native arenas."""
+"""Source UMK3 branding packed for the reused frontend; native MK3 decoder retained."""
 import hashlib
 import struct
+import io
+import subprocess
+from pathlib import Path
 import numpy as np
 from PIL import Image,ImageDraw,ImageFont
 from psx_backgrounds import Arena,OVERLAY_BASE,rgba_palette,texture_page
@@ -37,8 +40,20 @@ class Title(Arena):
         return image.convert('RGB')
 
 
+LOGO=Path(__file__).resolve().parents[1]/'build/reference/umk3/assets/Ultimate MK3 Logo:Layered'
+LOGO_SHA256='993c71c8c1bd9444aa091cba2306b171e105791d5eb199ebc2ce77be21d5203e'
+
+def source_logo(path=LOGO):
+    assert hashlib.sha256(path.read_bytes()).hexdigest()==LOGO_SHA256,'Unexpected source-logo revision'
+    # The source is a CMYK PSD. Pillow's PSD decoder scrambles its composite;
+    # decode composite layer zero with ImageMagick and explicitly convert RGB.
+    result=subprocess.run(['convert',str(path)+'[0]','-colorspace','sRGB','-depth','8','png:-'],check=True,capture_output=True)
+    image=Image.open(io.BytesIO(result.stdout)).convert('RGB')
+    assert image.size==(1333,1000)
+    return image
+
 def export(disc,out):
-    title=Title(disc);native=title.image();native.save(out/'title-source.png')
+    native=source_logo();native.save(out/'title-source.png')
     screen=native.resize((160,128),Image.Resampling.LANCZOS)
     draw=ImageDraw.Draw(screen)
     font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',8)
@@ -53,6 +68,9 @@ def export(disc,out):
     assert indices.max()<16
     packed=((indices[:,::2]<<4)|indices[:,1::2]).tobytes()
     Image.fromarray(colors[indices].astype(np.uint8)).resize((640,512),Image.Resampling.NEAREST).save(out/'title.png')
-    return bytes(palette)+packed,dict(source='supplied PS1 MK3 disc',module='ATTRACT/MKTITLE.OVL',art='ATTRACT/ARTTITLE.BIN',
-        hashes=title.hashes,native_module='0x80197bd8',native_origin=[16,16],native_resolution=[320,240],
-        resolution=[160,128],palette=palette,dither='Floyd-Steinberg',prompt='PRESS START',runtime='reused MortalKombat frontend, SPI loader and scanout')
+    return bytes(palette)+packed,dict(source='UMK3 source repository logo composite',
+        asset='assets/Ultimate MK3 Logo:Layered',hashes=dict(logo=LOGO_SHA256),
+        decoder='ImageMagick composite layer 0, CMYK to sRGB',native_resolution=list(native.size),
+        resolution=[160,128],palette=palette,dither='Floyd-Steinberg',prompt='PRESS START',
+        scope='Original UMK3 branding fitted to the existing frontend; retail title layout is unverified',
+        runtime='reused MortalKombat frontend, SPI loader and scanout')

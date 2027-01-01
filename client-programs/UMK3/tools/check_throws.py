@@ -1,8 +1,9 @@
 """Pad-driven paired throws on the linked AVR ROM, not a host simulation."""
 import json,struct
 from pathlib import Path
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
-FIGHTERS=(1,2,3,5,6,4,7)
+from native_picture import asset_dir
+OUT=asset_dir()
+FIGHTERS=(1,2,3,5,6,4,7,8)
 
 
 def exercise(api,symbols,reset,only=None,only_fighter=None):
@@ -129,12 +130,10 @@ def exercise(api,symbols,reset,only=None,only_fighter=None):
         # Cyrax and Stryker grab at 13 and 14.
         held=next(k for k,row in enumerate(r['stream']) if row[1]!=0xffff)
         while val('mk_throw_tick')<max(18 if ai in (1,4) else 10,held+2):field()
-        age=scene.capture().val('mk_throw_tick')-1;row=r['stream'][age]
+        drawn=scene.capture();age=drawn.val('mk_throw_tick')-1;row=r['stream'][age]
         assert age<r['release'] and row[0]!=0xffff and row[1]!=0xffff,(a,v,age,'throw drawn before both are posed')
         shown=read('mk_shown',9);expected=np.zeros((128,160),np.uint8)
-        lift=0
-        if a==4 and 12<age<r['release']: # Cyrax's slam jump (throws.inc CyraxSlamJump) lifts the drawn owner.
-            n=age-12;lift=max(0,int(-((n*-0x146666+n*(n+1)//2*0x161ec)>>16)*2/3))
+        lift=int(-drawn.signed('mk_prop_y',0)*2/3) if a==4 else 0
         order=((0,ai),(1,vi)) if row[4]&4 else ((1,vi),(0,ai))
         for p,slot in order:
             id=row[p]&0x7fff;face=int(mirror)^(row[p]>>15)
@@ -142,7 +141,7 @@ def exercise(api,symbols,reset,only=None,only_fighter=None):
             pixels=unpack(api.memory('SPIRAM',offset,(w//2)*h),w,h) # One stored orientation; the renderer mirrors it.
             if face:pixels=pixels[:,::-1]
             dx=shown[1+p]+(48-w-left if face else left)
-            dy=38+top+(int(row[3]*2/3) if p else -lift)
+            dy=38+top+(int(drawn.signed('mk_prop_y',p)*2/3) if a==4 else int(row[3]*2/3) if p else -lift)
             for yy in range(h):
                 sy=dy+yy
                 if sy<15 or sy>=126:continue

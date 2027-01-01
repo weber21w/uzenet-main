@@ -5,12 +5,13 @@ MKREACT reaction_start_chores/r_freeze and MKSTAT allow_moves are the oracle.
 """
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 from source_geometry import strike_geometry
 
 
 def exercise(api,symbols,reset):
-    out=Path(__file__).resolve().parents[1]/'build/actors';scene=Scene(api,symbols);cases=[]
+    out=asset_dir();scene=Scene(api,symbols);cases=[]
     ext=json.loads((out/'extended.json').read_text())['fighters']
     reactions=json.loads((out/'reactions.json').read_text())['fighters']
     def raw(n,c=2):return scene.raw(n,c)

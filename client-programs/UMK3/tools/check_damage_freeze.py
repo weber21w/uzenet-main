@@ -1,13 +1,14 @@
 """Source damage ordering and freeze object motion on the linked AVR game."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 from source_damage_freeze import damage_points,block_survives,display_damage,freeze_offset,FREEZE_FIELDS
 from source_geometry import strike_geometry,world_hurt
 
 
 def exercise(api,symbols,reset):
-    out=Path(__file__).resolve().parents[1]/'build/actors';scene=Scene(api,symbols)
+    out=asset_dir();scene=Scene(api,symbols)
     combat=json.loads((out/'combat.json').read_text());reactions=json.loads((out/'reactions.json').read_text());ext=json.loads((out/'extended.json').read_text())
     desired=[0,0];cases=[]
     def raw(n,c=2):return scene.raw(n,c)
@@ -28,7 +29,7 @@ def exercise(api,symbols,reset):
     def guard(p):
         desired[p]=2048;pair('mk_stance',p,2);pair('mk_movement_step',p,9);pair('mk_movement_done',p,2);pair('mk_button_mode',p,0)
     def normal(kind,strength,protected,p,mirror):
-        t=setup(1,p,mirror);r=combat['fighters'][0]['normals'][kind];health(t,strength);guard(t);pair('mk_damage_scale',t,2 if protected else 0)
+        t=setup(1,p,mirror);r=combat['fighters'][0]['normals'][kind];health(t,strength);guard(t);pair('mk_damage_scale',t,1 if protected else 0)
         pair('mk_action',p,5 if kind==4 else 7 if kind==7 else 2);pair('mk_strike_kind',p,kind);pair('mk_action_tick',p,r['startup_ticks']);pair('mk_button_mode',p,0)
         field();blocked=block_survives(strength,r['chip']);points=damage_points(r['chip'] if blocked else r['damage'],protected)
         assert word('mk_blocks',t)==int(blocked) and word('mk_hits',p)==int(not blocked),(kind,strength,protected,p,'raw chip guard threshold')
@@ -43,7 +44,7 @@ def exercise(api,symbols,reset):
             for p,mirror in ((0,False),(1,True)):normal(kind,strength,protected,p,mirror)
     print('Native minimum damage and raw chip guard thresholds passed',flush=True)
     def ice(p=0,mirror=False,strength=166,blocked=False,protected=False,air=0,fraction=0,wall=None):
-        t=setup(2,p,mirror);health(t,strength);pair('mk_damage_scale',t,2 if protected else 0)
+        t=setup(2,p,mirror);health(t,strength);pair('mk_damage_scale',t,1 if protected else 0)
         cam=scene.camera()>>16
         if wall:
             limits=scene.limits();scene.set_camera(limits[wall]<<16);cam=scene.camera()>>16
@@ -79,7 +80,7 @@ def exercise(api,symbols,reset):
             field();expected=scene.integrate(expected+(freeze_offset(age)-freeze_offset(age-1))*65536,0)
             assert scene.q16(t)==expected,(p,mirror,air,age,wall,'native integer shake/subpixels',scene.q16(t),expected)
             assert val('mk_action',t)==14 and val('mk_stun',t)==FREEZE_FIELDS-age
-            assert val('mk_no_block',t)==1 and val('mk_damage_scale',t)==2 and val('mk_combo_hits',t)==2
+            assert val('mk_no_block',t)==1 and val('mk_damage_scale',t)==1 and val('mk_combo_hits',t)==2
             assert word('frozen_pose',t)==pose and val('attack_facing',t)==facing
         field();assert val('mk_action',t)!=14
         if air:
@@ -87,7 +88,7 @@ def exercise(api,symbols,reset):
             for _ in range(120):
                 field()
                 if not val('mk_no_block',t):break
-                assert val('mk_combo_hits',t)==2 and val('mk_damage_scale',t)==2
+                assert val('mk_combo_hits',t)==2 and val('mk_damage_scale',t)==1
             else:raise AssertionError('air thaw never cleared flags at getup')
         assert not val('mk_damage_scale',t) and not val('mk_combo_hits',t) and not val('mk_react_blocks',t) and not val('mk_no_block',t),'back_to_normal did not clear thaw protection/counters'
         cases.append(dict(test='all 156 freeze fields, integer shake, retained fraction/pose/facing and thaw flags',player=p,mirror=mirror,air=air,fraction=fraction,wall=wall))

@@ -172,7 +172,8 @@ def interactions(api,symbols,reset):
                 animation=26 if age>=end or direction>0 else 27
                 frame=0 if age>=end or age<=3 else 1+((age-4)//3)%7
             else:animation,frame=22,0 if age>=end+3 else 1 if age>=end else 2 if age>=5 else 1
-            assert val('mk_psx_animation')==animation and val('mk_psx_frame')==frame,(direction,age,val('mk_psx_animation'),val('mk_psx_frame'),animation,frame)
+            sequence=Pictures().animation(1,animation);expected=sequence[min(frame,len(sequence)-1)]
+            assert Pictures.shown(scene)==expected,(direction,age,Pictures.shown(scene),expected,animation,frame)
             samples+=1
         # The compositor may catch up six simulation fields per presentation.
         assert samples>=6,(direction,samples,"insufficient rendered samples")

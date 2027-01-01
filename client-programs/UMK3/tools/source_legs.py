@@ -129,7 +129,7 @@ def export(out,data,fighters,maps,allocate,zoom=None):
             p,flip,x,y,flags=r;owner_pose=hit[min(n,len(hit)-1)]['pose']
             records.append(struct.pack('<HHihHB',actor[owner_pose],maps[j][p]|flip<<15,x*65536,y,fraction,flags))
         address=allocate(b''.join(records))
-        targets.append((address,t['velocity'],t['owner_end'],t['land'],t['getup'],t['victim_end'],t['length'],35,t['release']))
+        targets.append((address,t['velocity'],t['owner_end'],t['land'],t['getup'],t['victim_end'],0,35,t['release']))
     # RX0d is wait_forever until the paired takeover supersedes it.
     strike_record=struct.pack('<hhb7B',*strike_geometry((115,34,72,77),2,13,0),0,0)
     def block(strike_record,targets,rules):

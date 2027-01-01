@@ -1,11 +1,12 @@
 """MKUTIL back_to_normal / MKFX fx_combo: trigger, numbers, path and pixels."""
 import json
 from pathlib import Path
+from native_picture import asset_dir
 import numpy as np
 from PIL import Image
 from native_fixture import Scene
 
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+OUT=asset_dir()
 
 
 def screen(scene):

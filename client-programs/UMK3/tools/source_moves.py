@@ -63,6 +63,7 @@ def recover(executable):
             # robo2_lk_close and robo2_block: back back LK, forward down block.
             ('cyrax-net',0x8009c168,64,32,[8,8],0x8002cb24),
             ('cyrax-teleport',0x8009c1bc,8,24,[7,9],0x8002c6ec),
+            ('cyrax-air-grab',0x8009c1d8,8,24,[9,7],0x8002c6ec),
             # robo2_hk_close: HK closes with LK held over 0x10 ticks; not
             # after two hits, nor on a netted opponent.
             ('cyrax-bomb-full',0x8009c1a0,96,24,[9,9],0x8002c804),
@@ -118,7 +119,7 @@ def runtime_programs(commands):
         [motion('sonya-bike',1,12|128,1|4),motion('sonya-ring',1024,11),custom('sonya-leg-grab',12|64,8),motion('sonya-square',256,12)],
         [liu_charge,motion('liu-fireball',256,11,128),motion('liu-low-fireball',1024,11|128),motion('liu-flying-kick',1|2048,12)],
         [motion('sektor-homing-rocket',256,11,1),motion('sektor-rocket',1024,11),motion('sektor-teleport',2048,12,2|128)],
-        [motion('cyrax-net',2048,11),motion('cyrax-teleport',512,12),motion('cyrax-bomb-full',1,11,2),motion('cyrax-bomb-mid',1,11,2)],
+        [motion('cyrax-net',2048,11),motion('cyrax-teleport',512,12),motion('cyrax-bomb-full',1,11,2),motion('cyrax-bomb-mid',1,11,2),motion('cyrax-air-grab',512,12)],
         [motion('stryker-baton-trip',1024,12),motion('stryker-low-grenade',1024,11),motion('stryker-high-grenade',256,11),motion('stryker-baton-toss',1,12|64)],
         [motion('smoke-spear',1024,11),motion('smoke-teleport',2048,12,2|128),motion('smoke-inviso',32768,12)]]
     assert all((r['result']&~63)==0 for n in (0,2,4) for r in programs[n] if (r['result']&63)==11), 'Only Sub-Zero and Liu cast producers own variant bits'
@@ -145,6 +146,7 @@ def runtime_programs(commands):
             # Cyrax's bombs: strike kinds 13 (mid) and 14 (full) pick bomb3's cast.
             if row['name']=='cyrax-bomb-full':kinds=[14,14]
             if row['name']=='cyrax-bomb-mid':kinds=[13,13]
+            if row['name']=='cyrax-air-grab':kinds=[20,20]
             # Stryker's grenades share his own bomb33 cast; kind 1 picks the
             # high flight (13 and up would pick Cyrax's bomb cast).
             if row['name']=='stryker-low-grenade':kinds=[0,0]

@@ -1,7 +1,8 @@
 """All reachable Liu flying-kick distance indices through linked AVR instructions."""
 import hashlib,json,sys
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'build/actors'
+from native_picture import asset_dir
+ROOT=Path(__file__).resolve().parents[1];OUT=asset_dir()
 sys.path.insert(0,str(ROOT.parent/'MortalKombat/tools'))
 import audio_avr_model as avr
 avr.artifact=lambda profile,suffix:OUT/('MK'+suffix)
@@ -11,9 +12,11 @@ class CPU(CStack,avr.AVR):
     def io_write(self,p,v):self.mem[32+p]=v
 cpu=CPU('primitives');rom=(OUT/'MK.bin').read_bytes();uze=(OUT/'UMK3.UZE').read_bytes();assert uze[512:512+len(rom)]==rom;cpu.flash[:len(rom)]=rom
 sym={a[-1].split('.lto_priv.')[0]:int(a[0],16)&65535 for l in (OUT/'MK.sym').read_text().splitlines() if len(a:=l.split()) in (3,4)}
+from check_model_rules import seed
+seed(cpu,sym,OUT)
 def put(n,p,v,size=1):at=sym[n]+p*size;cpu.mem[at:at+size]=(v&((1<<(size*8))-1)).to_bytes(size,'little')
 def regs(p):
-    cpu.r[:]=[0]*32;cpu.r[24]=p;cpu.stack=[];cpu.calls=[];cpu.mem[0x5d:0x5f]=bytes([255,15]);cpu.c=cpu.z=cpu.t=cpu.s=0
+    cpu.r[:]=[0]*32;cpu.r[24]=p;cpu.stack=[];cpu.calls=[];cpu.mem[0x5d:0x5f]=bytes([255,16]);cpu.c=cpu.z=cpu.t=cpu.s=0
 count=0
 for p in (0,1):
     for sign in (-1,1):

@@ -3,13 +3,14 @@
 Adapted from ../MortalKombat/tools/check_audio_stream.py; reuses its AVR model.
 """
 from pathlib import Path
+from native_picture import asset_dir
 import argparse,hashlib,json,random,re,sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'MortalKombat/tools'))
 from pathlib import Path
 import audio_avr_model as avr
 from audio_codec import decode_precedent,decode_adpcm4_fast16
-R=Path(__file__).resolve().parents[1];O=R/'build/actors'
-parser=argparse.ArgumentParser();parser.add_argument('--sfx',type=int,nargs=2,default=[7,37]);parser.add_argument('--report',type=Path);parser.add_argument('--sfx-bytes',type=int,default=400);options=parser.parse_args()
+R=Path(__file__).resolve().parents[1];O=asset_dir()
+parser=argparse.ArgumentParser();parser.add_argument('--all-sync',action='store_true');parser.add_argument('--sfx',type=int,nargs=2,default=[7,37]);parser.add_argument('--report',type=Path);parser.add_argument('--sfx-bytes',type=int,default=400);options=parser.parse_args()
 avr.artifact=lambda profile,suffix:O/('MK'+suffix)
 sym={p[-1]:int(p[0],16)&65535 for l in (O/'MK.sym').read_text().splitlines() if len(p:=l.split()) in (3,4)}
 rng=random.Random(45)
@@ -50,7 +51,7 @@ for line in range(max(1700,max(map(len,data))*4+100)):
     cpu.mem[sym['audio_'+lane+'_ring']+slot*size+head]=data[i][pos[i]];pos[i]+=1;free-=1;head=(head+1)%size
     cpu.mem[sym['audio_'+lane+'_head']+slot]=head
    if pos[i]==len(data[i]):cpu.mem[sym['audio_'+lane+'_eof']+slot]=1
- cpu.r[30]=2;cpu.run(sym['update_sound'],-1)
+ cpu.r[30]=(2 if line%262<253 else 1 if line%262<256 or line%262>=259 else 4) if options.all_sync else 2;cpu.run(sym['update_sound'],-1)
  for i,(lane,slot,_,_) in enumerate(lanes):
   if lane=='music':started[i]|=bool(cpu.mem[sym['spiram_adpcm_music_boundary_pending']])
   else:started[i]|=cpu.mem[sym['spiram_adpcm_sfx_active']+slot]==1
@@ -58,5 +59,5 @@ for i,(lane,slot,_,_) in enumerate(lanes):
  assert actual[i]==expected[i],(lane,slot,len(actual[i]),len(expected[i]),next(((j,a,b) for j,(a,b) in enumerate(zip(actual[i],expected[i])) if a!=b),None))
  assert cpu.mem[sym['spiram_adpcm_'+lane+'_active']+slot]==0
  assert cpu.mem[sym['audio_'+lane+'_underruns']+slot]==0
-report=dict(passed=True,rom_sha256=hashlib.sha256((O/'UMK3.UZE').read_bytes()).hexdigest(),decoded_samples=list(map(len,actual)),sfx_clips=options.sfx,music_segment_reset=True,ring_wrap=True,independent_start=True,exact_eof=True,spi_accesses=0)
+report=dict(passed=True,uze_sha256=hashlib.sha256((O/'UMK3.UZE').read_bytes()).hexdigest(),rom_sha256=hashlib.sha256((O/'UMK3.UZE').read_bytes()).hexdigest(),decoded_samples=list(map(len,actual)),sfx_clips=options.sfx,music_segment_reset=True,ring_wrap=True,independent_start=True,exact_eof=True,spi_accesses=0,all_sync_slots=options.all_sync)
 (options.report or O/'audio-stream-checks.json').write_text(json.dumps(report,indent=2));print(report)

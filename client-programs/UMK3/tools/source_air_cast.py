@@ -60,7 +60,10 @@ def export(out,data,source,mapping,allocate):
         rows.append(struct.pack('<HihHhHH',0x8000|mapping[p['fields'][-1]['pose']],0,0,0,0,0,0))
         rules.append((allocate(b''.join(rows)),len(rows),p['landing'],p['flags'],66))
     directory=allocate(b''.join(struct.pack('<IBBBB',*r) for r in rules))
-    frames=allocate(b''.join(struct.pack('<H',mapping[r['pose']]) for r in data['programs'][0]['fields']))
+    body=[mapping[r['pose']] for r in data['programs'][0]['fields']]
+    assert len(body)<=255
+    body+=[body[-1]]*(255-len(body))
+    frames=allocate(struct.pack('<255H',*body))
     (out/'psx_air_cast_assets.h').write_text('#pragma once\n'+f'#define PSX_AIR_CAST_RULES {directory}UL\n')
     out_frames=frames
     (out/'air-cast.json').write_text(json.dumps(dict(verify(source.executable),rules=rules,drop=data['drop'],pose_count=len(data['poses'])),indent=2)+'\n')

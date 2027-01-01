@@ -1,11 +1,12 @@
 """UMK3 Kano roll cooldown and native sweep action-versus-SD boundaries."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 
 
 def exercise(api,symbols,reset):
-    s=Scene(api,symbols);cases=[];out=Path(__file__).resolve().parents[1]/'build/actors'
+    s=Scene(api,symbols);cases=[];out=asset_dir()
     cast=json.loads((out/'casts.json').read_text())['fighters'][0]
     sweep=json.loads((out/'combat.json').read_text())['fighters'][0]['normals'][10]
     start=sweep['startup_ticks'];stamp_at=cast['umk3_zap_timestamp_field']

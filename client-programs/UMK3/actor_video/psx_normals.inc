@@ -2,7 +2,7 @@
  * PS1 processes become offline data; no scheduler or PS1 renderer is needed.
  */
 #include "psx_normal_assets.h"
-volatile u8 mk_psx_fraction[2]={83,83}; /* FULL_STRENGTH 166 -> inherited 100-point HUD. */
+u8 mk_psx_fraction[2]={83,83}; /* Foreground FULL_STRENGTH166 -> inherited100-point HUD. */
 static inline __attribute__((always_inline)) u8 PsxAboveUppercut(u8);
 /* Table slots follow the roster: Kano, Sub-Zero, Sonya, Liu, Sektor, Cyrax (4). */
 static __attribute__((noinline)) u8 PsxOwnSlot(u8 i){return FighterByte(i,FIGHTER(slot));}
@@ -18,7 +18,7 @@ static u8 PsxNormalAction(u8 a){return a==1||a==2||a==ACT_UPPER||a==ACT_LOW||a==
 static u8 PsxNormalKind(u8 i){
     return PsxNormalAction(mk_action[i])?mk_strike_kind[i]:255;
 }
-static u8 PsxNormalStrikeKind(u8 i){return mk_strike_kind[i]==1&&(mk_punch_variant[i]&2)?0:mk_strike_kind[i];}
+static u8 PsxNormalStrikeKind(u8 i){return !CpuRapidOwns(i)&&mk_strike_kind[i]==1&&(mk_punch_variant[i]&2)?0:mk_strike_kind[i];}
 #define mk_normal_rule ((PsxNormal *)(row+60))
 _Static_assert(sizeof(PsxNormal)==20,"Native normal rule ABI");
 static __attribute__((noinline)) const PsxNormal *PsxNormalRule(u8 i){
@@ -33,17 +33,19 @@ static void PsxPunchFinish(u8 i){
     }
 }
 static u8 PsxNormalOutcome(u8 i){return mk_strike_kind[i]<2?0:mk_skill_step[i];}
+/* Every caller has just loaded this same immutable rule into the row tail. */
 static u8 PsxNormalAge(u8 i,u8 age){
-    if(PsxNormalOutcome(i)&&age>=mk_skill_tick[i])age=age-mk_skill_tick[i]+PsxNormalRule(i)->start;
+    if(PsxNormalOutcome(i)&&age>=mk_skill_tick[i])age=age-mk_skill_tick[i]+mk_normal_rule->start;
     /* JOY_DUCK_KICKL holds ten fields against a drone, six against a human. */
     if(!i&&!mk_game_mode&&mk_strike_kind[i]==7){
-        u8 retract=PsxNormalRule(i)->end+7;
+        u8 retract=mk_normal_rule->end+7;
         if(age>=retract)age=age<retract+4?retract-1:age-4;
     }
     return age;
 }
 static u16 PsxNormalFrame(u8 i,u8 age,s8 *dx){
     if(mk_strike_kind[i]<2){
+        if(CpuRapidOwns(i))age=CpuRapidFrame();
         u16 pose;u8 length=PsxPunchLength(i);if(age>=length)age=length-1;
         PsxOwnRead(psx_punch_directories,i,(u16)mk_punch_variant[i]*36+(u16)age*2,&pose,2);
         if(dx)*dx=0;return pose;
@@ -74,6 +76,7 @@ static void PsxNormalMove(u8 i){
     if(dx)MoveForward(i,dx);
 }
 static u16 PsxNormalAdvance(u8 i){
+    if(CpuRapidOwns(i))return 0; /* drone_rfp owns sleeps; no JOY voice/repeat. */
     const PsxNormal *rule=PsxNormalRule(i);u8 age=mk_action_tick[i]+1;
     if(mk_strike_kind[i]<2){
         if(mk_action_tick[i]>=10&&mk_action_tick[i]<=14&&mk_punch_pending[i]){
@@ -89,13 +92,14 @@ static u16 PsxNormalAdvance(u8 i){
                 mk_hit_latched[i]=mk_skill_step[i]=mk_skill_tick[i]=0;age=1;
             }else age=15; /* This field's final strike precedes retraction. */
         }
-        mk_action_tick[i]=age;
-        return 0;
+        goto normal_advance_done;
     }
     if(!mk_no_combos&&mk_combo_phase[i]!=4&&((mk_strike_kind[i]==8&&mk_skill_step[i]&&mk_action_tick[i]==mk_skill_tick[i])||
         (mk_strike_kind[i]==9&&mk_action_tick[i]>=rule->start))){
         PsxComboBegin(i,mk_strike_kind[i]==9);return 0;
     }
+normal_advance_done:
+    if(age==1&&rule->voice!=255)audio_sfx_request=rule->voice+(mk_game_ticks&1);
     mk_action_tick[i]=age;
     return 0;
 }
@@ -105,15 +109,19 @@ static void PsxNormalContact(u8 i,u8 blocked){
     mk_skill_step[i]=blocked?2:1;mk_skill_tick[i]=mk_action_tick[i];
 }
 static u8 PsxDamagePoints(u8 target,u8 points){
-    if(mk_damage_scale[target])points>>=2;
+    /* Store the protection shift: 0 normal, 1 half, 2 quarter. The
+       incomplete C checkout accidentally shifts both object flags by two;
+       the supplied retail reducer's half flag shifts by one. */
+    points>>=mk_damage_scale[target];
     return points?points:1; /* MKJOY bar_reducer also clamps raw zero to one. */
 }
-static u8 PsxPointDamage(u8 target,u8 points){
+static u8 PsxApplyDamage(u8 target,u8 points,u8 combo){
     points=PsxDamagePoints(target,points);
-    mk_combo_damage[target]+=points; /* MKUTIL add_combo_damage, after bar_reducer. */
+    if(combo)mk_combo_damage[target]+=points; /* MKUTIL add_combo_damage, after bar_reducer. */
     u16 scaled=(u16)points*100+mk_psx_fraction[target];
     mk_psx_fraction[target]=scaled%166;return scaled/166;
 }
+#define PsxPointDamage(target,points) PsxApplyDamage(target,points,1)
 static u8 PsxChipSurvives(u8 target,u8 points){
     /* strike_check tests raw chip before bar_reducer applies protection. */
     u16 chip=(u16)points*100;

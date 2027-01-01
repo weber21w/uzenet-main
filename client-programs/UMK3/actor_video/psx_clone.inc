@@ -4,7 +4,7 @@ static void CloneStart(u8 i){
     mk_clone_stamp[i]=mk_input_clock;
     AudioHit(MK_CLONE_BURST_SFX,i);
     if(PsxDistance()<4)return;
-    volatile MkClone *c=&mk_clone[i];
+    MkClone *c=&mk_clone[i];
     c->x=NativeX(i)+(48L<<16);
     c->y=(s32)prop_origin[i]*65536L+prop_fraction[i];
     clone_first=c->y<=mk_clone[1-i].y?i:1-i;
@@ -12,7 +12,7 @@ static void CloneStart(u8 i){
     c->death=0;c->age=1;
 }
 static void CloneStep(u8 i){
-    volatile MkClone *c=&mk_clone[i];if(!c->age)return;
+    MkClone *c=&mk_clone[i];if(!c->age)return;
     if(c->death){if(!--c->death)c->age=0;return;}
     u8 age=c->age-1,end=10+((1-i)&&!mk_game_mode?32:42),hit=0;
     if(age<10)c->x+=(c->picture&0x8000?3L:-3L)*65536L;
@@ -24,7 +24,7 @@ static void CloneStep(u8 i){
             PsxBox b=PsxImageBox(1,c->picture);
             s16 w=b.right-b.left,h=b.bottom-b.top;
             s16 sx=(w>>3)+(w>>2),sy=(h>>3)+(h>>2);
-            s16 x=c->x>>16,y=(s16)(c->y>>16)-pgm_read_byte(psx_ground+1);
+            s16 x=c->x>>16,y=(s16)(c->y>>16)-PSX_SUBZERO_GROUND;
             b.left+=sx+x;b.right+=x-sx;b.top+=sy+y;b.bottom+=y-sy;
             hit=PsxOverlap(b,PsxHurt(target,128));
             if(hit){react_pending[target]=254;mk_button_mode[target]=0;}

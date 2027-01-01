@@ -8,6 +8,35 @@ ANGLE_VELOCITY = 0x33333  # MKJOY do_flip: SCX(0x40000), superjumps disabled
 RUN_VELOCITY = 0x66666
 WALK_Q12 = (0x2ccc, 0x2999, 0x2666, 0x2800, 0x2999, 0x2999, 0x2666, 0x2999)  # Kano, Sub-Zero, Sonya, Liu, Sektor, Cyrax, Stryker, Smoke
 BACK_Q12 = 0x1ccc
+JUMP_VOICE_BASE = 86
+
+
+def jump_audio():
+    from source_run import voice_group
+    from source_object_flags import function
+    for file,name in (('MKJOY.C','do_flip'),('MKSTAT.C','do_jump_up')):
+        body=function(file,name)
+        assert body.index('group_sound(1);')<body.index('flight_call('),name
+    rule=voice_group('gs_jump')
+    assert [i for i,v in enumerate(rule['voices']) if v is None]==[5], 'Audit silent jump groups before changing the AVR gate'
+    return dict(**rule,silent_group=5,base=JUMP_VOICE_BASE)
+
+
+def landing_audio(executable):
+    from source_combat import check_executable
+    from source_object_flags import function
+    check_executable(executable)
+    for name in ('jump_up_land_jsrp','angle_jump_land_jsrp'):
+        assert 'tsound(0x18);' in function('MKSTAT.C',name)
+    pattern=struct.pack('<8H',348,349,346,353,354,403,0x8194,0x8195)
+    assert executable.count(pattern)==1
+    offset=executable.index(pattern)
+    assert offset-2048+0x80010000==0x800974e0
+    assert struct.unpack_from('<H',executable,offset+24*2)[0]==0x8086
+    return dict(source_call='tsound(0x18)',triple_table='0x800974e0',sequence=134,
+        event='RSND_FS3',clip=84,source_label='TS_FEET_LAND (undefined in supplied header)',
+        authority='MKSTAT landing routines and supplied executable triple_sndtab entry24',
+        routing='Existing general-effects lane; protects the announcer, mono mixer')
 
 
 def flight(initial_fraction=0):
@@ -53,6 +82,8 @@ def export(out, executable):
         landing_fields=dict(up=6,angle=3),post_landing_stance_entry_fields=1,angle_entry='one native forward/backward walking field before angle_scan from standing',angle_velocity=ANGLE_VELOCITY,run_velocity=RUN_VELOCITY,
         walk_velocity=[v<<4 for v in WALK_Q12],back_velocity=BACK_Q12<<4,
         coordinate_conversion='native 16.16 x / 2 to logical Q4, retaining the low 13 bits',
-        limitations='Jump sound scheduling, other process ordering and native clock rollover details are unfinished. Native signed stage bounds/camera, body repell and reaction subpixels are implemented.')
+        jump_audio=jump_audio(),
+        landing_audio=landing_audio(executable),
+        limitations='Jump entry voices, source-script poses and ordinary/controlled soft landing callbacks are scheduled. Human directional-jump whooshes use the original player-specific samples and source callback wakes, with idle-lane priority. Other process ordering and native clock rollover details require audit. Native signed stage bounds/camera, body repell and reaction subpixels are implemented.')
     (out/'movement.json').write_text(json.dumps(report,indent=2)+'\n')
     return report

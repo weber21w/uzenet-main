@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 from psx_assets import Disc,Fighter
-from psx_title import Title
+from psx_title import Title,source_logo
 from source_victory import recipe
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -20,6 +20,13 @@ class TitleVictoryTests(unittest.TestCase):
         self.assertEqual(image.size,(320,240))
         self.assertEqual(image.getbbox(),(25,24,279,225))
         self.assertEqual(image.getpixel((0,0)),(0,0,0))
+
+    def test_source_logo_decodes_cmyk_composite_without_wrapped_rows(self):
+        image=source_logo()
+        self.assertEqual(image.size,(1333,1000))
+        self.assertEqual(image.getbbox(),(72,87,1273,908))
+        self.assertEqual(image.getpixel((0,0)),(0,0,0))
+        self.assertEqual(image.getpixel((333,500)),(144,144,144))
 
     def test_native_victory_parts_and_per_fighter_sleeps(self):
         for name,slot,count,ticks in [('KANO',1,10,[4]*10),('SUBZERO',2,4,[5]*4),

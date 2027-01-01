@@ -8,7 +8,7 @@ SOURCE=Path(__file__).resolve().parents[1]/'build/reference/umk3/src'
 
 def function(file,name):
     text=(SOURCE/file).read_text()
-    m=re.search(r'\b(?:void|WORD)\s+'+name+r'\([^;]*?\)\s*\{',text)
+    m=re.search(r'\b(?:void|WORD|LONG)\s+'+name+r'\([^;]*?\)\s*\{',text)
     assert m,(file,name)
     depth=1;end=m.end()
     while depth:

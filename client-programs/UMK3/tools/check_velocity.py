@@ -7,12 +7,13 @@ operations, rather than deriving expectations from runtime movement records.
 """
 import struct,json
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 
 
 def exercise(api,symbols,reset):
     scene=Scene(api,symbols);cases=[];fighters=(1,2,3,5)
-    reactions=json.loads((Path(__file__).resolve().parents[1]/'build/actors/reactions.json').read_text())['fighters']
+    reactions=json.loads((asset_dir()/'reactions.json').read_text())['fighters']
     def raw(n,c=2):return scene.raw(n,c)
     def val(n,p=0):return raw(n)[p]
     def word(n,p=0):return struct.unpack('<HH',raw(n,4))[p]

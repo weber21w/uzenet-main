@@ -178,15 +178,16 @@ def main():
     # What each slot stands for in the fighters' art: the stages' palettes
     # keep their tuned slots near these means (export_psx_world.py).
     slot_sum, slot_count = np.zeros((16, 3)), np.zeros(16)
-    def quantize(im):
+    def quantize(im,track=True):
         a = np.asarray(im.convert('RGBA'))
         # Index zero is transparency; the inherited arena/HUD palette stays fixed.
         delta = a[:, :, None, :3].astype(np.int32)-colors[None, None, 1:, :]
         result = (np.sum(delta*delta, axis=-1).argmin(axis=-1)+1).astype(np.uint8)
         result[a[:, :, 3] == 0] = 0
         shown = a[:, :, 3] != 0
-        np.add.at(slot_sum, result[shown], a[:, :, :3][shown])
-        slot_count[:] += np.bincount(result[shown], minlength=16)
+        if track:
+            np.add.at(slot_sum, result[shown], a[:, :, :3][shown])
+            slot_count[:] += np.bincount(result[shown], minlength=16)
         return result
     start = cursor = 30976
     table, previews, provenance = [], [], []
@@ -209,7 +210,7 @@ def main():
         address=cursor;blob[cursor:cursor+len(payload)]=payload;cursor+=len(payload)
         allocations.append((address,cursor))
         return address
-    def shot_record(fighter,projectile,shot_palette,slot,rate,velocity,**extra):
+    def shot_record(fighter,projectile,shot_palette,slot,rate,velocity,track_palette=True,**extra):
         images, origins, native_bounds = [], [], []
         for frame in projectile:
             im = fighter.image(frame, shot_palette)
@@ -222,8 +223,8 @@ def main():
         pictures=[];root_values=[]
         for im,(left,up),bounds in zip(images,origins,native_bounds):
             width=(im.width+1)&~1;height=im.height
-            canvas=Image.new('RGBA',(width,height));canvas.paste(im,(0,0));a=quantize(canvas)
-            address=allocate(pack(a)+pack(a[:,::-1]));origin=(left,up*2//3)
+            canvas=Image.new('RGBA',(width,height));canvas.paste(im,(0,0));a=quantize(canvas,track_palette)
+            address=allocate(pack(a));origin=(left,up*2//3)
             root_values.append(origin)
             pictures.append(dict(offset=address,width=width,height=height,origin=origin,bound_left=bounds[0]))
         roots=allocate(b''.join(struct.pack('<IBBhbh',p['offset'],p['width'],p['height'],*p['origin'],p['bound_left']) for p in pictures))
@@ -232,10 +233,14 @@ def main():
         return dict(offset=address,width=width,height=height,frames=len(images),roots=roots,
             root_values=root_values,pictures=pictures,engine_slot=slot,raw_bounds=native_bounds,
             initial=projectile[0],animation_rate=rate,velocity=velocity,raw_frames=projectile,
-            palette_sha256=hashlib.sha256(struct.pack('<%dH'%len(shot_palette),*shot_palette)).hexdigest(),**extra)
+            palette_sha256=hashlib.sha256(struct.pack('<%dH'%len(shot_palette),*shot_palette)).hexdigest(),stored_orientations=1,**extra)
     for (filename, name, slot), fighter, normal_set, reaction_set,action_set in zip(ROSTER, sources, combat,reactions,actions):
         data = disc.get(f'{filename}/{filename}.BIN')
         unique, descriptors, animations, clipped = {}, [], [], []
+        # MKANI callback7 selects sbENG before the first ring-cast image;
+        # callback5 restores the normal fighter palette at field12.
+        energized=set(fighter.animation(36)[:4]) if slot==3 else set()
+        energized_palette=fighter.frame_palette(fighter.animation(36)[0]) if energized else None
         for animation in range(48+len(normal_set['normals'])+(slot==1)):
             if animation < 40:
                 raw = 62 if animation == 39 else (26, 67, 68, 68, 68, 65, 67, 68)[len(table)] if animation == 38 else 0 if animation == 35 else animation
@@ -276,10 +281,13 @@ def main():
             else:
                 frames=fighter.animation(53)+fighter.animation(53,part=1)
                 if slot==1:frames+=fighter.animation(65)
+                if animation==59+(slot==1):
+                    frames+=fighter.animation(57)
+                    if slot==4:frames+=fighter.animation(71)+fighter.animation(71,part=1)
             sequence = []
             for frame in frames:
                 if frame not in unique:
-                    im = fighter.image(frame)
+                    im = fighter.image(frame,energized_palette if frame in energized else None)
                     l, t, r, b = im.getbbox()
                     root_y = 114-fighter.ground/1.5
                     assert 0 <= 48+(l-256)/2 and 48+(r-256)/2 <= 112
@@ -293,7 +301,13 @@ def main():
                         # inherited compositor's last actor row.
                         clipped.append(str(frame) if isinstance(frame,tuple) else hex(frame))
                         canvas.paste((0,0,0,0),(0,124,112,128))
-                    indices = quantize(canvas)
+                    if frame in energized:
+                        # Retain the established fighter/arena slot statistics.
+                        # This actor-only palette callback must not retrain stage colors.
+                        normal_canvas=fighter.image(frame).transform((112,128),Image.Transform.AFFINE,
+                            (2,0,160,0,1.5,256-(114-fighter.ground/1.5)*1.5),Image.Resampling.NEAREST)
+                        quantize(normal_canvas)
+                    indices = quantize(canvas,track=frame not in energized)
                     occupied = np.argwhere(indices)
                     if not len(occupied):
                         raise ValueError(f'Empty pose: {name}/{animation}')
@@ -344,14 +358,17 @@ def main():
         reaction_rules=[];reaction_cache={}
         for reaction in reaction_set:
             if reaction is None:
-                reaction_rules.append((0,0,0,0,0));continue
+                reaction_rules.append((0,0,0,0,255));continue
             stream=[(KEEP_POSE if p==KEEP_POSE else unique[p],dx,h) for p,dx,h in reaction['stream']]
             payload=b''.join(struct.pack('<Hii',event[0] if write else KEEP_POSE,*motion) for event,motion,write in zip(stream,reaction['motion'],reaction['writes']))
             if payload not in reaction_cache:
                 reaction_cache[payload]=allocate(payload)
-            reaction_rules.append((reaction_cache[payload],len(stream),reaction['landing'],reaction['getup'],reaction['animation']))
+            from source_reactions import descent_age
+            reaction['descent_age']=descent_age(reaction)
+            reaction_rules.append((reaction_cache[payload],len(stream),reaction['landing'],reaction['getup'],reaction['descent_age']))
             reaction['stream']=stream
-        reaction_tables.append(allocate(b''.join(struct.pack('<IBBBB',*r) for r in reaction_rules)))
+        from source_reaction_policy import record as reaction_record
+        reaction_tables.append(allocate(b''.join(reaction_record(*r,kind=n//2) for n,r in enumerate(reaction_rules))))
         reaction_report.append(dict(engine_slot=slot,ground=fighter.ground,frames=list(unique),bounds=native_bounds,
             hurt_directory=hurt_tables[-1],reaction_directory=reaction_tables[-1],animations=animations[:40],reactions=reaction_set))
         normal_rules,normal_cache = [],{}
@@ -385,7 +402,9 @@ def main():
             normal['active_end'] = startup+normal['active']-1
             normal['lengths'] = lengths
             normal['streams'] = streams
-            normal_rules.append((offsets,lengths,startup,normal['active_end'],normal['animation'],normal['damage'],normal['chip']))
+            from source_quick_audio import voice_base
+            normal['voice_base']=voice_base(slot,kind)
+            normal_rules.append((offsets,lengths,startup,normal['active_end'],normal['voice_base'],normal['damage'],normal['chip']))
         normal_tables.append(normal_rules)
         punch_slots=[bytes(36) for _ in range(12)]
         for program in punches['fighters'][len(punch_tables)]['programs']:
@@ -397,9 +416,12 @@ def main():
         cast['frames']=[unique[p] for p in cast['poses']]
         cast_tables.append((allocate(struct.pack('<%dH'%len(cast['frames']),*cast['frames'])),cast['length'],cast['release']))
         if slot==4:
-            # bomb3: the net's chest opening, sitting duck 0x12, then closing.
+            # UMK3 bomb3: eight opening sleeps, successful sitting duck22,
+            # then eight closing sleeps. The runtime skips four hold fields
+            # when the producer takes the native18-field dud branch.
             poses=cast['poses'];assert len(poses)==43
-            bomb_cast=[unique[p] for p in poses[:8]+[poses[7]]*0x12+poses[-8:]]
+            from source_bomb import HOLD as bomb_hold
+            bomb_cast=[unique[p] for p in poses[:8]+[poses[7]]*bomb_hold+poses[-8:]]
             bomb_cast=(allocate(struct.pack('<%dH'%len(bomb_cast),*bomb_cast)),len(bomb_cast),8)
         if slot==5:
             low=casts['liu_low'];low['frames']=[unique[p] for p in low['poses']]
@@ -493,7 +515,9 @@ def main():
             sha256=hashlib.sha256(data).hexdigest(), native_frames=len(descriptors),
             animations=[len(s) for s in animations[:40]], directory=directory,bounds_orientations=1,
             clipped_sweep_retract_frames=clipped))
-    sky_frames=allocate(b''.join(struct.pack('<H',throw_maps[1][p]) for p in sky['actor_fields']))
+    from source_forming import program as forming_program
+    sky_matches=forming_program(sources[1],'sky')['match_fields']
+    sky_frames=allocate(b''.join(struct.pack('<H',throw_maps[1][p]|(0x8000 if age in sky_matches else 0)) for age,p in enumerate(sky['actor_fields'])))
     shots.append(shot_record(sources[1],sources[1].animation(65,3),sources[1].frame_palette(0x2280),4,3,0,
         vertical=True,source='MKZAP sky_ice_proc'))
     # Impact art plays after the collision object is gone. Engine slot 6+fighter.
@@ -530,7 +554,7 @@ def main():
     bomb=dict(export_bomb(OUT,cyrax,allocate),instructions=verify_bomb(exe))
     (OUT/'bomb.json').write_text(json.dumps(bomb,indent=2)+'\n')
     from source_grenade import verify as verify_grenade,export as export_grenade
-    grenade=dict(export_grenade(OUT,sources[6],allocate,bomb['path']+bomb['fields']*2),instructions=verify_grenade(exe))
+    grenade=dict(export_grenade(OUT,sources[6],allocate,bomb['thresholds']+bomb['path_count']*2),instructions=verify_grenade(exe))
     (OUT/'grenade.json').write_text(json.dumps(grenade,indent=2)+'\n')
     from source_combo_message import export as export_combo_message
     combo_message=export_combo_message(OUT,disc,exe,allocate,pack)
@@ -539,7 +563,7 @@ def main():
     sky_initial=[a.ceiling-a.ground+3-367 for a in sky_arenas]
     assert all(y>>8==-3 for y in sky_initial)
     (OUT/'psx_sky_assets.h').write_text('#pragma once\n#define PSX_SKY_FRAMES %dUL\nstatic const u8 psx_sky_initial_low[11] PROGMEM={%s};\n'%(sky_frames,','.join(str(y&255) for y in sky_initial)))
-    (OUT/'sky-ice.json').write_text(json.dumps(dict(sky,runtime_enabled=True,frames_offset=sky_frames,initial_y=sky_initial,projectile=next(q for q in shots if q['engine_slot']==4)),indent=2)+'\n')
+    (OUT/'sky-ice.json').write_text(json.dumps(dict(sky,runtime_enabled=True,frames_offset=sky_frames,slave_match_bit=0x8000,slave_match_fields=sky_matches,initial_y=sky_initial,projectile=next(q for q in shots if q['engine_slot']==4)),indent=2)+'\n')
     ch=['/* MKCOMBO graphs from the supplied executable. Field streams are SPI data. */','#pragma once',
         'typedef struct __attribute__((packed)){u32 frames[3];u8 length[3],start,next,alternate,time,button,requirement,strike,animation;} PsxComboNode;',
         'static const u8 psx_combo_starts['+str(len(sources))+'] PROGMEM={'+','.join(map(str,combo_tables))+'};',
@@ -554,9 +578,17 @@ def main():
         rules=[]
         for j,t in enumerate(row):
             stream=[(throw_maps[i][ap]|(af<<15),(THROW_KEEP if vp==THROW_KEEP else throw_maps[j][vp])|(vf<<15),x,y,fl) for ap,af,vp,vf,x,y,fl in t['stream']]
+            # Object-facing changes are commands, not absolute values to
+            # reapply after an independent victim process changes its flip.
+            prior=1
+            for n,r in enumerate(stream[:t['release']]):
+                if r[-1]&16:
+                    flip=r[1]>>15
+                    if flip!=prior:stream[n]=(*r[:-1],r[-1]|128)
+                    prior=flip
             payload=b''.join(struct.pack('<HHihHB',r[0],r[1],motion[0],r[3],motion[1],r[4]) for r,motion in zip(stream,t['motion']))
             address=allocate(payload)
-            rules.append((address,t['flight'][0],t['owner_end'],t['land'],t['getup'],t['victim_end'],t['length'],t['damage'],t['release']))
+            rules.append((address,t['flight'][0]&0xffffffff,t['owner_end'],t['land'],t['getup'],t['victim_end'],t.get('owner_flags',0),t['damage'],t['release']))
             t['stream']=stream
         throw_tables.append(rules)
     export_bike(OUT,bike,sources,throw_maps,allocate)
@@ -571,8 +603,11 @@ def main():
     export_air_slam(OUT,sources,throw_maps,allocate)
     throw_rules=allocate(b''.join(struct.pack('<II7B',*r) for rules in throw_tables for r in rules))
     th=['/* MKSLAM paired animations and native victim motion in SPI RAM. */','#pragma once',
-        'typedef struct __attribute__((packed)){u32 offset,velocity;u8 owner_end,land,getup,victim_end,length,damage,release;} PsxThrow;',
-        f'#define PSX_THROW_TABLE {throw_rules}UL']
+        'typedef struct __attribute__((packed)){u32 offset,velocity;u8 owner_end,land,getup,victim_end,owner_flags,damage,release;} PsxThrow;',
+        f'#define PSX_THROW_TABLE {throw_rules}UL',
+        '#define PSX_CYRAX_BODY 4']
+    from source_cyrax_body import verify as verify_cyrax_body
+    (OUT/'cyrax-body.json').write_text(json.dumps(verify_cyrax_body(exe),indent=2)+'\n')
     (OUT/'psx_throw_assets.h').write_text('\n'.join(th)+'\n')
     throw_report.update(fighters=throws,executable_sha256=hashlib.sha256(exe).hexdigest())
     (OUT/'throws.json').write_text(json.dumps(throw_report,indent=2)+'\n')
@@ -618,7 +653,7 @@ def main():
     swipe['frames']=[throw_maps[0][p] for p in swipe['poses']]
     swipe['collision_frame']=throw_maps[0][swipe['collision_pose']]
     swipe['offset']=allocate(b''.join(struct.pack('<Hb',p,0) for p in swipe['frames']))
-    swipe['rule_address']=allocate(struct.pack('<3I8B',*[swipe['offset']]*3,*[46]*3,6,6,65,26,3))
+    swipe['rule_address']=allocate(struct.pack('<3I8B',*[swipe['offset']]*3,*[46]*3,6,6,255,26,3))
     swipe['strike_address']=allocate(struct.pack('<hhb5B',*strike_geometry(swipe['box'],1,53,1)))
     swipe['executable_sha256']=hashlib.sha256(exe).hexdigest()
     (OUT/'swipe.json').write_text(json.dumps(swipe,indent=2)+'\n')
@@ -663,7 +698,6 @@ def main():
     # grab or Stryker's baton toss (PSX_OWN_PAIRED).
     paired_rules={2:leg_rules,6:zoom_rules}  # blocks: strike, targets, rules
     own_address=allocate(b''.join(struct.pack('<16I',*(c[n] for c in own_columns),ground_directories[n],*action_tables[n],paired_rules.get(n,0)) for n in range(len(sources))))
-    shot_roots_address=allocate(struct.pack('<18I',*(next((q['roots'] for q in shots if q['engine_slot']==i),0) for i in range(18))))
     from source_movement import flight
     jump_address=allocate(b''.join(struct.pack('<i',y) for y in flight()))
     # Cast programs: each fighter's own, then sky ice, Liu's air and low
@@ -672,13 +706,39 @@ def main():
     low=casts['liu_low']
     assert len(cast_tables)==len(sources)==8
     cast_records=cast_tables+[(sky_frames,48,21),(air_cast_frames,255,20),(low['offset'],low['length'],low['release']),bomb_cast]
-    cast_address=allocate(b''.join(struct.pack('<IBB',*r) for r in cast_records)+bytes(2))
+    from forming_assets import export as export_forming,shot_phases,FIELDS as FORMING_FIELDS
+    forming_roots=export_forming(OUT,sources,cast_records,shots,shot_record,allocate)
+    cast_address=allocate(b''.join(struct.pack('<IBB',address|((18+i)<<24) if forming_roots[i] else address,length,release)
+                                  for i,(address,length,release) in enumerate(cast_records))+bytes(2))
+    shot_roots_address=allocate(struct.pack('<30I',*[next((q['roots'] for q in shots if q['engine_slot']==i),0) for i in range(18)],*forming_roots))
+    phase_data,packed_shots=shot_phases(shots);shot_phases_address=allocate(phase_data)
+    cast_check_address=allocate(bytes(v&255 for r in casts['prechecks'] for v in r['box']))
+    reaction_gravity=[]
+    for kind in range(62):
+        values={r['reactions'][kind*2+short]['flight'][2] if r['reactions'][kind*2+short] and r['reactions'][kind*2+short]['flight'] else 0 for r in reaction_report for short in (0,1)}
+        assert len(values)==1,(kind,values)
+        gravity=values.pop();assert 0<=gravity<65536
+        reaction_gravity.append(gravity)
+    gravity_address=allocate(struct.pack('<62H',*reaction_gravity))
+    from source_run import audio as run_audio,fields as run_fields,RUN_FIELDS,FOOTSTEP_BASE
+    run_sounds=run_audio()
+    run_rows=[run_fields(r,rate,group) for r,rate,group in zip(run_scripts,RUN_RATES,run_sounds['groups'])]
+    assert all(0<=pose<0x8000 for rows in run_rows for pose,_ in rows)
+    run_address=allocate(b''.join(struct.pack('<H',pose|(0x8000 if sound==FOOTSTEP_BASE else 0)) for rows in run_rows for pose,sound in rows))
+    from hud_bar_assets import export as export_hud_bars
+    export_hud_bars(OUT,allocate)
+    from timer_bits import export as export_timer_bits
+    export_timer_bits(OUT,allocate)
+    from source_jump import export as export_jump_poses,FIELDS as JUMP_POSE_FIELDS
+    jump_poses_address=export_jump_poses(OUT,exe,sources,throw_maps,allocate)
     assets=OUT/'assets.h'
     assets.write_text(re.sub(r'(#define MK_ASSET_BYTES )\d+UL',r'\g<1>'+str(len(blob))+'UL',assets.read_text()))
     (OUT/'MK.DAT').write_bytes(blob)
     header = ['/* Generated from supplied PS1 disc. SPI tables, not flash image data. */', '#pragma once',
         'typedef struct __attribute__((packed)){u32 offset;u8 count;} PsxAnimation;',
         f'#define PSX_OWN_TABLE {own_address}UL',f'#define PSX_JUMP_TABLE {jump_address}UL',
+        f'#define PSX_RUN_TABLE {run_address}UL',f'#define PSX_RUN_FIELDS {RUN_FIELDS}',
+        f'#define PSX_JUMP_POSES {jump_poses_address}UL',f'#define PSX_JUMP_POSE_FIELDS {JUMP_POSE_FIELDS}',
         '#define psx_directories 0','#define psx_animation_directories 1','#define psx_victory_ticks 2',
         '#define psx_punch_directories 3','#define psx_hurt_directories 4','#define psx_reaction_directories 5','#define psx_air_frames 6',
         '#define PSX_OWN_PAIRED 15']
@@ -688,19 +748,19 @@ def main():
         # Once his victim is in, Smoke's chest closes (its last six fields).
         f'#define PSX_SPEAR_CLOSE {casts["fighters"][7]["length"]-6}']
     header += [f'#define PSX_SONYA_RUN_FIRST_PASS {len(sonya_run["frames"])}',f'#define PSX_SONYA_RUN_LOOP_FRAMES {len(sonya_run["frames"])-sonya_run["loop_start"]}']
-    (OUT/'run.json').write_text(json.dumps(dict(source=['MKJOY.C WALKWAKE/JOY_RUN/run_setup/reduce_turbo_bar','MKINIT.C update_bar_common after process_dispatch','MKANI.C init_anirate/next_anirate and ANIM_RUN commands from supplied disc'],executable_sha256=hashlib.sha256(exe).hexdigest(),fighters=run_scripts,limitations='Run voice and per-cursor footstep audio calls are not yet scheduled; other process/velocity persistence still requires audit.'),indent=2)+'\n')
+    (OUT/'run.json').write_text(json.dumps(dict(source=['MKJOY.C WALKWAKE/JOY_RUN/run_setup/reduce_turbo_bar','MKINIT.C update_bar_common after process_dispatch','MKANI.C init_anirate/next_anirate and ANIM_RUN commands from supplied disc','MKSOUND.C group_sound(7)/gs_run/ochar_voice_groups/rsnd_footstep'],executable_sha256=hashlib.sha256(exe).hexdigest(),fighters=run_scripts,audio=run_sounds,table=dict(offset=run_address,fields=RUN_FIELDS,record_bytes=2,footstep_bit=32768),limitations='Four footstep samples selected using the port clock; footsteps yield when both SFX lanes are occupied. Two effect lanes replace PS1 polyphony; other process/velocity persistence still requires audit.'),indent=2)+'\n')
     (OUT/'psx_assets.h').write_text('\n'.join(header)+'\n')
     (OUT/'fighter_slots.json').write_text(json.dumps(dict(sum=slot_sum.tolist(),count=slot_count.tolist())))
     (OUT/'victory.json').write_text(json.dumps(dict(source='MKCANNED.C:victory_animation/mframew',fighters=victories),indent=2)+'\n')
     cast_header=['/* MKZAP caster frame programs; frames live in the embedded SPI bank. */','#pragma once',
-        f'#define PSX_CAST_TABLE {cast_address}UL']
+        f'#define PSX_CAST_TABLE {cast_address}UL',f'#define PSX_FORMING_FIELDS {FORMING_FIELDS}']
     cast_header.append('#define PSX_KANO_ZAP_STAMP '+str(casts['fighters'][0]['umk3_zap_timestamp_field'])+'u')
-    cast_header.append('static const u8 psx_cast_checks[9][4] PROGMEM={'+','.join('{'+','.join(map(str,r['box']))+'}' for r in casts['prechecks'])+'};')
+    cast_header.append(f'#define PSX_CAST_CHECKS {cast_check_address}UL')
     (OUT/'psx_cast_assets.h').write_text('\n'.join(cast_header)+'\n')
     casts['executable_sha256']=hashlib.sha256(exe).hexdigest()
     (OUT/'casts.json').write_text(json.dumps(casts,indent=2)+'\n')
     normal_header = ['/* Native STRKTBL process rules in the resident embedded bank. */','#pragma once',
-        'typedef struct __attribute__((packed)){u32 offset[3];u8 length[3],start,end,animation,damage,chip;} PsxNormal;',
+        'typedef struct __attribute__((packed)){u32 offset[3];u8 length[3],start,end,voice,damage,chip;} PsxNormal;',
         f'#define PSX_NORMAL_TABLE {normal_table_address}UL',
         f'#define PSX_KANO_SWIPE_RULE {swipe["rule_address"]}UL',
         f'#define PSX_KANO_SWIPE_COLLISION_POSE {swipe["collision_frame"]}']
@@ -709,6 +769,7 @@ def main():
     (OUT/'punches.json').write_text(json.dumps(punches,indent=2)+'\n')
     geometry=['/* MKANI multipart bounds and source-scaled STRKTBL records. */','#pragma once',
         'typedef struct __attribute__((packed)){s16 left[2];s8 top;u8 width,height,flags,hit,block;} PsxStrike;',
+        '#define PSX_SUBZERO_GROUND '+str(sources[1].ground),
         'static const u8 psx_ground['+str(len(sources))+'] PROGMEM={'+','.join(str(f.ground) for f in sources)+'};',
         f'#define PSX_NORMAL_STRIKES {normal_strike_address}UL',
         f'#define PSX_KANO_SWIPE_STRIKE {swipe["strike_address"]}UL']
@@ -717,6 +778,7 @@ def main():
         f'#define PSX_COMBO_STRIKE_BASE {combo_start}',f'#define PSX_SKY_STRIKE {len(strike_records)-1}',
         '#define PSX_FREEZE_FIELDS %d'%extended['freeze_ticks']]
     extended['strike_storage']=dict(offset=extended_strike_address,records=len(strike_records),record_bytes=12,combo_start=combo_start,preflight=preflight_address,runtime_scratch=60)
+    geometry.append(f'#define PSX_REACTION_GRAVITY {gravity_address}UL')
     (OUT/'psx_collision_assets.h').write_text('\n'.join(geometry)+'\n')
     teleport_above=actions[4]['programs'][1]['above']
     action_header=['/* Native MKPROP paths and MKSTAT air_strike. SPI field programs. */','#pragma once',
@@ -758,12 +820,15 @@ def main():
         fighters=combat,limitations='Native normal collision and victim paths are in reactions.json. Air/rush steps are in actions.json; base jumps are in movement.json. Body repell and signed stage/camera space are native. Corner takeover/terminal exits and human block-loop returns follow the source; additional specials remain unfinished and defensive AI is adapted.'),indent=2)+'\n')
     special = ['/* Generated PS1 flight images; indexed by inherited fighter slot. */', '#pragma once']
     special.append(f'#define PSX_SHOT_ROOTS {shot_roots_address}UL')
-    for field, ctype in [('frames','u8'),('animation_rate','u8')]:
-        values = [next((q[field] for q in shots if q['engine_slot']==i),0) for i in range(18)]
-        special.append('static const '+ctype+' psx_shot_'+field+'[18] PROGMEM={'+','.join(str(x) for x in values)+'};')
+    special.append(f'#define PSX_SHOT_PHASES {shot_phases_address}UL')
+    special.append('#define PSX_SHOT_ORIENTATIONS 1')
+    special.append('static const u8 psx_shot_meta[18] PROGMEM={'+','.join(map(str,packed_shots))+'};')
     special += [f'#define PSX_BOMB_PATH {bomb["path"]}UL',f'#define PSX_BOMB_FIELDS {bomb["fields"]}',
+        f'#define PSX_BOMB_THRESHOLDS {bomb["thresholds"]}UL',f'#define PSX_BOMB_PATH_COUNT {bomb["path_count"]}',
+        f'#define PSX_BOMB_CLASS_LOOKUP {bomb["class_lookup"]}UL',
+        f'#define PSX_BOMB_CLASS_PAGES {bomb["class_pages"]}UL',
         f'#define PSX_BOMB_STRIKES {bomb["strikes"]}',f'#define PSX_BOMB_EXPLOSION_DROP {bomb["explosion_drop"]}',
-        f'#define PSX_GRENADE_ROW {bomb["fields"]}',f'#define PSX_GRENADE_STRIDE {grenade["rows"]}',f'#define PSX_GRENADE_SPEED {grenade["speed"]}L']
+        f'#define PSX_GRENADE_ROW {(grenade["path"]-bomb["path"])//2}',f'#define PSX_GRENADE_STRIDE {grenade["rows"]}',f'#define PSX_GRENADE_SPEED {grenade["speed"]}L']
     (OUT/'psx_special_assets.h').write_text('\n'.join(special)+'\n')
     from source_moves import recover
     command_header = ['/* Generated from the supplied executable SMOVE/scom records. */', '#pragma once',f'#define PSX_COMMAND_PROGRAMS {command_address}UL']
@@ -780,6 +845,7 @@ def main():
     command_header.append('#define PSX_COMMAND_MAX_WINDOW '+str(max(c['window_ticks'] for c in commands))+'u')
     (OUT/'psx_commands.h').write_text('\n'.join(command_header)+'\n')
     (OUT/'specials.json').write_text(json.dumps(dict(executable_sha256=hashlib.sha256(exe).hexdigest(),
+        runtime_programs_reference='command-programs.json',recovered_commands_do_not_imply_runtime_support=True,
         commands=commands, projectiles=[q for q in shots if not q.get('impact')], impacts=[q for q in shots if q.get('impact')],combo_message=combo_message, preflight=preflight,raw_rush_animations=[26,67,68,68,68], raw_run_animation=62,
         run=dict(source_velocity="SCX(0x80000)",native_velocity=0x66666,full_stamina=48,recovery_delay=40,animation_ticks=RUN_RATES),
         button_timestamp_rate=55,process_rate=60,kano_charge_timestamp_ticks=80,
@@ -800,7 +866,11 @@ def main():
     title_palette=len(front);title_pixels=title_palette+16
     front+=title
     select_previews=len(front);front+=panels
-    assert len(front)<start,'Frontend must fit the inherited menu scratch prefix'
+    from runtime_rules import export as export_runtime_rules
+    front+=export_runtime_rules(OUT,oil_ink,len(front))
+    # LoadPlanGet restores exactly MK_FRONT_BYTES when retaining the resident
+    # fighter bank, so menus may temporarily cover more than the old prefix.
+    assert len(front)<=len(blob),'Frontend exceeds the resident bank restored after selection'
     (OUT/'FRONT.DAT').write_bytes(front)
     (OUT/'front_assets.h').write_text('#pragma once\n#define MK_FRONT_BYTES %dUL\n#define MK_TITLE_PALETTE %dUL\n#define MK_TITLE_PIXELS %dUL\n#define MK_SELECT_PREVIEWS %dUL\n'%(len(front),title_palette,title_pixels,select_previews))
     (OUT/'title.json').write_text(json.dumps(title_report,indent=2)+'\n')

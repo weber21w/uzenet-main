@@ -19,10 +19,11 @@ variable must match. TRACE_PAIRS='1v2,3v5' runs only those pairings.
 """
 import hashlib,json,os,random,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+OUT=asset_dir()
 FIELDS=420
-DRAWING={'back','flip','mk_shown','mk_psx_frame','mk_psx_animation','mk_shot_draw','blood_scene','mk_draw_air','mk_banner_shown',
+DRAWING={'back','flip','mk_shown','mk_shot_draw','blood_scene','mk_draw_air','mk_banner_shown',
          'mk_slide_shown','mk_stage_shown','clone_stamps','input_irq_tick','line','row_end','full','valid','bounds','current_bounds','effects_dirty','shot_dirty','shot_bounds','banner_dirty','render_tick','mk_deadline_work','mk_presentations','mk_front_presentations','mk_row_scratch'}
 # Timing, rendering, audio, disk and input-plumbing state may differ with code
 # speed or layout; none of it feeds the simulation.

@@ -1,8 +1,9 @@
 """Check real input against recovered startup, contact, and recovery timelines."""
 import json
 from pathlib import Path
+from native_picture import asset_dir
 
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+OUT=asset_dir()
 
 
 def exercise(api,symbols,reset,edges_only=False):

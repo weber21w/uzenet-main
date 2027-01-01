@@ -1,11 +1,12 @@
 """Final-field contacts and fastxfer ownership of terminal wakes on AVR."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 
 
 def exercise(api,symbols,reset,wake=False):
-    out=Path(__file__).resolve().parents[1]/'build/actors';scene=Scene(api,symbols);cases=[]
+    out=asset_dir();scene=Scene(api,symbols);cases=[]
     combat=json.loads((out/'combat.json').read_text())['fighters'];casts=json.loads((out/'casts.json').read_text())['fighters'];combos=json.loads((out/'combos.json').read_text())['fighters']
     def raw(n,c=2):return scene.raw(n,c)
     def val(n,p=0):return raw(n)[p]

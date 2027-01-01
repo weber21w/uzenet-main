@@ -1,13 +1,14 @@
 """Native finish_him_sequence retains the winner; dizzy_dude cannot block."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 from source_damage_freeze import display_damage
 from source_geometry import strike_geometry
 
 
 def exercise(api,symbols,reset):
-    out=Path(__file__).resolve().parents[1]/'build/actors'
+    out=asset_dir()
     casts=json.loads((out/'casts.json').read_text())['fighters']
     strikes=json.loads((out/'extended.json').read_text())['fighters']
     pictures=json.loads((out/'reactions.json').read_text())['fighters']

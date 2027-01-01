@@ -6,8 +6,9 @@ grenade's height per field must follow the exported swat_bomb_proc path
 """
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+OUT=asset_dir()
 STRYKER=7
 LP,HP,LK,HK,DOWN,BLOCK=1,2,256,512,32,2048
 OPPONENTS=(1,2,3,4,5,6,7,8)

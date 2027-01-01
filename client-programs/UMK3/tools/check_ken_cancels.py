@@ -6,12 +6,13 @@ Ordinary buttons remain disabled; the independent special gate is retained.
 """
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 
 
 def exercise(api,symbols,reset):
     scene=Scene(api,symbols);cases=[];fighters=(1,2,3,5)
-    rules=json.loads((Path(__file__).resolve().parents[1]/'build/actors/reactions.json').read_text())['fighters']
+    rules=json.loads((asset_dir()/'reactions.json').read_text())['fighters']
     def raw(n,c=2):return scene.raw(n,c)
     def val(n,p=0):return raw(n)[p]
     def word(n,p=0):return struct.unpack('<HH',raw(n,4))[p]

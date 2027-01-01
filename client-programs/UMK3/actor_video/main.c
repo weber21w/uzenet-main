@@ -6,6 +6,8 @@
 #include <avr/pgmspace.h>
 #include <spiram.h>
 #include <petitfatfs/pff.h>
+/* Local bounded read; general pf_read remains available in Petit FAT. */
+extern FRESULT pf_read_sector(void *,UINT,UINT *);
 /* Per-function GCC passes that build these functions smaller than the
    global -Os set in tools/build.py (measured with the linked ROM). */
 #define SIZE_TUNED(passes) __attribute__((optimize(passes)))
@@ -16,12 +18,22 @@
 #else
 #define NORMAL_ROM(...) __VA_ARGS__
 #endif
+#ifndef MK_NATIVE_CPU
+#define MK_NATIVE_CPU 0
+#endif
+#if MK_NATIVE_CPU
+__asm__(".global mk_native_cpu_enabled\n.set mk_native_cpu_enabled,1");
+#else
+__asm__(".global mk_native_cpu_enabled\n.set mk_native_cpu_enabled,0");
+#endif
 #include "assets.h"
 #include "world_assets.h"
 #include "psx_world_assets.h"
 #include "fatality_assets.h"
 #include "boss_assets.h"
 #include "boss_timing.h"
+#include "runtime_assets.h"
+u8 runtime_rules[MK_RUNTIME_BYTES];
 #include "throw_victim_assets.h"
 extern u8 walk_palette[],walk_cache[];
 extern volatile u8 sync_phase,sync_pulse;
@@ -40,7 +52,9 @@ typedef struct {
     u8 invisible[2],shot_skip[2]; /* Smoke's invisibility; the rope's pixels hidden behind him */
 } FightRam;
 _Static_assert(sizeof(FightRam)<=20,"Fight state must fit the loading raster");
-#define fight ((volatile FightRam *)mk_load_bitmap)
+/* IRQ scanout reads the volatile loading raster. During a fight these
+   bytes belong exclusively to the main simulation/render thread. */
+#define fight ((FightRam *)mk_load_bitmap)
 #define mk_shake (fight->shake)
 #define mk_shake_left (fight->shake_left)
 #define shake_shown (fight->shake_shown)
@@ -58,8 +72,11 @@ _Static_assert(sizeof(FightRam)<=20,"Fight state must fit the loading raster");
 #define cpu_special_cooldown (fight->cpu_special_cooldown)
 s16 mk_x[2]={16,96};
 u8 mk_fighter[2]={1,2},mk_stage=1;
-volatile u8 mk_roster[2];
-volatile u8 mk_ladder_match;
+/* No supported fighter morphs or changes character during a match. Keep
+   the inherited debugger name as an alias, without a redundant snapshot. */
+extern u8 mk_roster[2] __attribute__((alias("mk_fighter"),used,externally_visible));
+#define mk_roster mk_fighter
+u8 mk_ladder_match;
 static u8 boss_music_overwritten,boss_motion[2]={255,255},boss_tick[2];
 static u8 victim_art_loaded=255;
 volatile u16 mk_stage_shown;
@@ -74,9 +91,10 @@ static __attribute__((noinline)) s16 StageLeft(void){return (s16)pgm_read_word(&
 static __attribute__((noinline)) s16 StageRight(void){return (s16)pgm_read_word(&psx_world[mk_stage].right);}
 static s16 draw_camera;
 static s16 ScreenX(s16 world){return world-draw_camera;}
-volatile u8 mk_front_player; /* MKJOY FRONT_Z/BACK_Z; player1 starts in front. */
-volatile u8 mk_motion[2]; /* 0 idle, 1 backward, 2 forward */
-extern volatile u8 mk_reaction[2];
+static __attribute__((noinline)) u8 ScreenClip(s16 n){return n<0?0:n>160?160:n;}
+u8 mk_front_player; /* MKJOY FRONT_Z/BACK_Z; player1 starts in front. */
+u8 mk_motion[2]; /* 0 idle, 1 backward, 2 forward */
+extern u8 mk_reaction[2];
 volatile u16 mk_presentations;
 volatile u8 mk_shown[9]; /* stage,x0,x1, low pose bytes, flips, fighters; full identities: draw_stamps */
 volatile u8 walk_front=61;
@@ -86,7 +104,11 @@ static s16 x[2];
 u8 row[80] __asm__("mk_row_scratch") __attribute__((externally_visible));
 /* A draw may span two video fields while the queued process clock advances. */
 static u8 draw_front,draw_frozen,draw_timer,draw_stamina[2],draw_shown[9];
+/* Scanout field of the last publication, modulo256. */
 static u8 render_tick;
+/* AVR is little endian: the display gate needs only the paused IRQ clock
+ * low byte. Take it together with the raster phase under ATOMIC_BLOCK. */
+#define RENDER_CLOCK_LOW (*(volatile u8 *)&input_irq_tick)
 static u32 draw_address[2];
 static s16 draw_x[2];
 static u8 draw_width[2],draw_y[2];
@@ -94,21 +116,37 @@ static u8 draw_height[2];
 static u8 valid[2],buffer_stage[2]={255,255},full,effects_dirty;
 /* Exact sprite identity per framebuffer. The unused cache tail ends at the
  * input FIFO; frozen remapping/loader scratch occupy only its low prefix. */
-typedef struct __attribute__((packed)){u16 picture;s16 x;u8 y,height;} DrawStamp;
-_Static_assert(sizeof(DrawStamp)==6,"Framebuffer identity cache layout");
-#define draw_stamps ((DrawStamp *)(walk_cache+168))
+typedef struct __attribute__((packed)){u16 picture;s16 x;u8 y,height,width;u32 bounds;} DrawStamp;
+_Static_assert(sizeof(DrawStamp)==11,"Framebuffer shape identity cache layout");
+DrawStamp draw_stamps[4] __asm__("mk_draw_stamps");
+__asm__(".global mk_draw_stamp_bytes\n.set mk_draw_stamp_bytes,11");
 #define buffer_stamina ((u8 (*)[2])(walk_cache+24))
 static __attribute__((noinline)) u8 StampUpdate(void *previous,const void *current){
     u8 changed=memcmp(previous,current,6)!=0;
     memcpy(previous,current,6);return changed;
 }
 /* HUD rows 2..14 never contain actors; keep history only for rows 15..125. */
-static u8 bounds[2][2][111][2],current_bounds[2][124][2];
+/* Keep the source silhouette spans for transparent blitting; dirty history
+ * needs only each picture's rectangle. Loading borrows this sector buffer. */
+enum { ACTOR_SPAN_BYTES=111*2, PROJECTILE_HISTORY_OFFSET=2*ACTOR_SPAN_BYTES };
+/* Visible fighter rows are clipped to 15..125 before their extents are read.
+ * Loading reuses all 512 bytes; the optional commercial needs 14 more. */
+static u8 bounds[MK_SKIP_INTRO?512:526];
+
+static u8 dirty_actor[2][111][2];
 static u8 direction[2]={0,1},sample[2],mk_idle_age[2],oldfighter[2]={255,255};
 static u8 oldmotion[2];
 static u16 previous[2],previous2[2];
 void AudioBusWait(u16 n);
-static __attribute__((noinline)) void Read(u32 a,void *dst,u16 n){
+/* The SPI hardware consumes a bank byte and a16-bit offset. Keep the
+ * portable C form; AVR avoids passing/calculating the unused fourth byte. */
+#ifdef __AVR__
+typedef __uint24 SpiAddress;
+__asm__(".global mk_spi_address_bytes\n.set mk_spi_address_bytes,3");
+#else
+typedef u32 SpiAddress;
+#endif
+static __attribute__((noinline)) void Read(SpiAddress a,void *dst,u16 n){
     /* The inherited SPI primitive treats zero as a 65536-byte transfer. */
     if(!n){__asm__ __volatile__(".global mk_empty_read\nmk_empty_read:" ::: "memory");return;}
     /* Native gameplay tables also share SPI with scanout. Reuse SFA2's
@@ -116,9 +154,9 @@ static __attribute__((noinline)) void Read(u32 a,void *dst,u16 n){
     u8 busy=walk_busy;if(!busy)AudioBusWait(n);walk_busy=busy?busy:1;
     SpiRamReadInto(a>>16,(u16)a,dst,n);walk_busy=busy;
 }
-static u16 LegacyWord(u32 address){u16 p;Read(address,&p,2);return p;}
+static u16 LegacyWord(SpiAddress address){u16 p;Read(address,&p,2);return p;}
 /* Entry n of a u32 table in SPI. */
-static __attribute__((noinline)) u32 SpiLong(u32 table,u16 n){u32 v;Read(table+n*4,&v,4);return v;}
+static __attribute__((noinline)) u32 SpiLong(SpiAddress table,u16 n){u32 v;Read(table+n*4,&v,4);return v;}
 #include "audio.inc"
 #include "controls.inc"
 /* MKFX shake_a11/es_sub. The world is displaced for three fields, put back
@@ -140,6 +178,23 @@ static void BloodHit(u8 target,u8 flip,u8 heavy,u8 low);
 static void BloodStep(void);
 static void BloodReset(void);
 #include "fighters.inc"
+#if MK_NETWORK || !MK_NATIVE_CPU
+#define CpuOwns(i) 0
+#define CpuGroundOwns(i) 0
+#define CpuRapidOwns(i) 0
+#define CpuRapidCheck(i) 0
+#define CpuRapidContact(i) ((void)0)
+#define CpuRapidFrame() 0
+#else
+static u8 CpuOwns(u8 i);
+static u8 CpuGroundOwns(u8 i);
+#include "../tools/reference/cpu_rapid.c"
+static Umk3CpuRapid cpu_native_rapid;
+static u8 CpuRapidOwns(u8 i){return i&&!mk_game_mode&&cpu_native_rapid.phase;}
+static u8 CpuRapidCheck(u8 i){return CpuRapidOwns(i)&&cpu_native_rapid.phase==UMK3_RAPID_START&&cpu_native_rapid.age==9;}
+static u8 CpuRapidFrame(void){return umk3_cpu_rapid_frame(&cpu_native_rapid);}
+static void CpuRapidContact(u8 i);
+#endif
 #include "combat.inc"
 #include "sequence.inc"
 static void WorldRow(u8 lo,u8 hi);
@@ -148,8 +203,10 @@ static void WorldRow(u8 lo,u8 hi);
 #include "blood.inc"
 #if MK_NETWORK
 #include "network.inc"
-#else
+#elif MK_NATIVE_CPU
 #include "cpu.inc"
+#else
+#include "cpu_playable.inc"
 #endif
 #include "world.inc"
 static void PauseRows(u8 bank);
@@ -160,8 +217,9 @@ static void PauseRows(u8 bank);
 #if MK_ASSET_BYTES > MK_AUDIO_BASE || MK_FRONT_BYTES > MK_AUDIO_BASE
 #error Graphics must not overlap the resident audio bank
 #endif
-/* SFA2 CopyDiskBank: one sector read, then raster-safe 128-byte SPI writes.
- * The compositor's inactive bounds scratch holds the sector, not extra SRAM. */
+/* SFA2 sector buffer, borrowed from the inactive compositor. Loading uses
+ * its RAM-only raster, so SPI transfers may span up to a sector while the
+ * unchanged HSync/audio IRQs continue. Never cross an address-bank boundary. */
 static u8 graphics_loaded;
 _Static_assert(sizeof(bounds)>=512,"sector buffer exceeds inactive compositor scratch");
 static void LoadProgress(u16 n,u16 step){
@@ -177,14 +235,14 @@ SIZE_TUNED("tree-loop-im") static __attribute__((noinline)) u8 CopyDiskBank(u32 
     while(bytes){
         u16 amount=512-(((FATFS *)walk_cache)->fptr&511);UINT got;
         if(bytes<amount)amount=bytes;
-        if(pf_read(buffer,amount,&got)!=FR_OK||got!=amount)return 5;
-        u8 *next=buffer;
-        while(amount){
-            u8 n=amount>128?128:amount;
-            SpiRamWriteFrom(address>>16,(u16)address,next,n);
-            address+=n;bytes-=n;amount-=n;next+=n;LoadProgress(n,step);
-            __asm__ __volatile__(".global mk_loading_progress\nmk_loading_progress:" ::: "memory");
-        }
+        /* Reissue the SPI address at each64KiB boundary, including when
+           the SD sector and destination have different alignments. */
+        u16 bank_left=-(u16)address;
+        if(bank_left&&amount>bank_left)amount=bank_left;
+        if(pf_read_sector(buffer,amount,&got)!=FR_OK||got!=amount)return 5;
+        SpiRamWriteFrom(address>>16,(u16)address,buffer,amount);
+        address+=amount;bytes-=amount;LoadProgress(amount,step);
+        __asm__ __volatile__(".global mk_loading_progress\nmk_loading_progress:" ::: "memory");
     }
     return 0;
 }
@@ -202,8 +260,8 @@ SIZE_TUNED("no-split-wide-types") static __attribute__((noinline)) void LoadPlan
     }else if(bank==2){
         u8 music=mk_stage%3;
         p->address=MK_MUSIC_SLOT;
-        p->source+=pgm_read_dword(&mk_audio_disk_offsets[music]);
-        p->bytes=frontend==1||mk_loaded_music==music?0:pgm_read_dword(&mk_audio_lengths[music]);
+        p->source+=MK_AUDIO_RESIDENT_BYTES+(u32)music*MK_FIGHT_MUSIC_BYTES;
+        p->bytes=frontend==1||mk_loaded_music==music?0:MK_FIGHT_MUSIC_BYTES;
     }else{
         u8 arena=mk_stage;
         p->address=MK_WORLD_SLOT;
@@ -243,10 +301,18 @@ static u8 Load(u8 frontend){
 static void FighterPose(u8 i,s8 movement){
         if(mk_native_jump[i])mk_movement_step[i]++;
         if(mk_reaction[i]){mk_motion[i]=mk_action[i]==3?5:20;return;}
-        if(mk_timeout&&mk_round_state&&i!=mk_round_winner){mk_ending_done[i]=1;mk_motion[i]=12;return;}
-        if(mk_round_state==5&&i!=mk_round_winner){mk_motion[i]=12;return;}
+#if !MK_NETWORK && MK_NATIVE_CPU
+        /* Source-owned entry sleeps keep their pictures until returning or
+         * being taken over; a global winner flag is not an animation call. */
+        if(CpuGroundOwns(i)){
+            mk_motion[i]=cpu_native_entry==CPU_BACKOFF?1:mk_stance[i]?7+mk_stance[i]:0;
+            return;
+        }
+#endif
+        if(mk_timeout&&mk_round_state&&i!=mk_round_winner&&!CpuOwns(i)){mk_ending_done[i]=1;mk_motion[i]=12;return;}
+        if(mk_round_state==5&&i!=mk_round_winner&&!CpuOwns(i)){mk_motion[i]=12;return;}
         if(ThrowPose(i))return;
-        if((mk_round_state==1||mk_round_state==2||mk_round_state==6||mk_round_state==7)&&(mk_damage[i]>=100||mk_round_state!=1)){
+        if((mk_round_state==1||mk_round_state==2||mk_round_state==6||mk_round_state==7)&&(mk_damage[i]>=100||mk_round_state!=1)&&!CpuOwns(i)){
             
             if(mk_damage[i]>=100){PsxReactionStart(i,55);mk_motion[i]=6;}
             else{PsxVictoryStep(i);mk_motion[i]=7;}
@@ -265,7 +331,7 @@ static void FighterPose(u8 i,s8 movement){
             if(!action&&oldmotion[i]!=255)NativeIdleEnter(i);
             mk_idle_age[i]=0;oldfighter[i]=mk_fighter[i];oldmotion[i]=action;
         }else if(!action){
-            if(++mk_idle_age[i]>pgm_read_byte(psx_idle_fields+PsxOwnSlot(i)))mk_idle_age[i]=1;
+            if(++mk_idle_age[i]>psx_idle_fields[PsxOwnSlot(i)])mk_idle_age[i]=1;
         }
         mk_motion[i]=action;
 }
@@ -281,7 +347,8 @@ static void Simulation(void){
     for(u8 i=0;i<2;i++)PsxObjectPicture(i,0);
     BloodStep();BannerStep();
     BossControls();
-#if !MK_NETWORK
+#if !MK_NETWORK && !MK_NATIVE_CPU
+    /* The adapted controller emits pad edges, before this field's snapshot. */
     CpuStep();
 #endif
     u16 keys[2]={CombatKeys(0),CombatKeys(1)};
@@ -310,21 +377,28 @@ static void Simulation(void){
         if(!mk_action[i])mk_air_chain[i]=0;
         u8 entering=PsxReactionDispatch(i);if(!entering)PsxReactionStep(i,keys[i]);
         ThrowCleanup();
+#if !MK_NETWORK && MK_NATIVE_CPU
+        /* Native AI emits direct process entries, never pad edges. Visit it
+           after pending reaction transfer, in the fighter's dispatch order. */
+        if(i)CpuStep();
+#endif
         MovementInput(i,keys[i],close[i]);
         /* react_xfer_him cancels the earlier switch transfer, even when
            ccp3 immediately returns into a non-reacting block loop. */
         if(!entering)CombatInput(i,close[i],input_mode[i]);
         ThrowVisit(i);
-        MechanicsStep(i,entering);PsxObjectPicture(i,1);ExtendedContacts(i,0);PsxCornerTransfer();
-        RunStep(i,keys[i]);
+        MechanicsStep(i,entering);PsxObjectPicture(i,1);ExtendedContacts(i,0);CpuRapidContact(i);PsxCornerTransfer();
+        if(!CpuOwns(i))RunStep(i,keys[i]);
         if((mk_button_mode[i]&64)&&CanControl(i)&&!mk_action[i]&&!mk_reaction[i]&&!mk_native_jump[i])NativeGroundEntry(i,keys[i]);
         previous2[i]=previous[i];previous[i]=keys[i];
-        if(!CanControl(i)||(mk_action[i]&&!AirAttack(i))){
+        if((!CanControl(i)&&!CpuOwns(i))||(mk_action[i]&&!AirAttack(i))){
             /* Attack/reaction locks movement until native recovery completes. */
         }else if(mk_native_jump[i]){
             /* flight_call's requested velocity persists through its sleeps. */
         }else if(mk_stance[i]){
             /* Ground transition sleeps own their movement lock. */
+        }else if(CpuOwns(i)){
+            movement[i]=native_velocity[i]<0?-1:native_velocity[i]>0?1:0;
         }else if(mk_movement_done[i]==3){
             /* A process just returned to JOY_ENTRY: wait for its first wake. */
         }else if(mk_running[i]){
@@ -338,7 +412,7 @@ static void Simulation(void){
         }
 
         FighterPose(i,movement[i]);PsxObjectPicture(i,0);
-        CloneStep(i);ProjectileStep(i);ExtendedContacts(i,1);PsxCornerTransfer();
+        CloneStep(i);ChildVisits(i);PsxCornerTransfer();
         AudioService(); /* Keep the 25 ms decoder rings fed during catch-up. */
     }
     if((!mk_round_state||(mk_round_state==5&&dispatch_hit))&&(mk_damage[0]>=100||mk_damage[1]>=100))ResolveRound();
@@ -347,7 +421,7 @@ static void Simulation(void){
     /* The nop keeps this marker off the input loop's own exit test. */
     __asm__ __volatile__(".global mk_simulated\nmk_simulated: nop" ::: "memory");
  }
-NORMAL_ROM(SIZE_TUNED("no-tree-sink")) static void ConsumeInput(void){
+NORMAL_ROM(SIZE_TUNED("no-tree-sink,no-tree-ter")) static void ConsumeInput(void){
     walk_busy=0;
     /* Consume the samples already published; later ISR samples wait. */
     u8 stop=input_queue.head;
@@ -383,88 +457,88 @@ NORMAL_ROM(SIZE_TUNED("no-tree-sink")) static void ConsumeInput(void){
 #endif
     }
 }
-SIZE_TUNED("no-tree-vrp") static void Prepare(void){
+/* Native alpha spans are shared by dirty history and row blitting. The
+ * SD sector buffer is free during fights: read two clipped silhouettes there
+ * instead of retaining four full copies between displayed frames. */
+static __attribute__((noinline)) u16 ShapeSpan(const u8 *edge,const DrawStamp *picture){
+    u8 left=edge[0],right=edge[1];
+    if(left==right)return 0;
+    /* Exported row bounds are within the picture width. Mirror them in
+       that byte coordinate space, then add the signed screen position. */
+    if(picture->picture&512){u8 first=left;left=picture->width-right;right=picture->width-first;}
+    s16 x=picture->x;
+    u8 l=ScreenClip(x+left),r=ScreenClip(x+right);
+    return l|((u16)r<<8);
+}
+static void ActorDirty(u8 i,const DrawStamp *old,const DrawStamp *current){
+    memset(dirty_actor[i],0,222);
+    u8 changed=memcmp(old,current,6)!=0;
+    u8 *old_image=dirty_actor[i][old->y>=15?old->y-15:0];
+    if(changed&&old->height)Read(old->bounds,old_image,(u16)old->height*2);
+    for(u8 n=0;n<2;n++){
+        if(!changed&&!n)continue;
+        const DrawStamp *p=n?current:old;u8 *image=n?bounds+i*ACTOR_SPAN_BYTES:old_image;
+        for(u8 row=0;row<p->height;row++){
+            u16 span=ShapeSpan(image+row*2,p);
+            if(n)memcpy(image+row*2,&span,2);
+            u8 y=p->y+row;if(!changed||y<15||y>=126)continue;
+            u8 left=span,right=span>>8,*b=dirty_actor[i][y-15];
+            if(!n){if(left==right)span=0;memcpy(b,&span,2);continue;}
+            if(left==right)continue;
+            if(b[0]==b[1]||left<b[0])b[0]=left;
+            if(right>b[1])b[1]=right;
+        }
+    }
+}
+SIZE_TUNED("no-tree-vrp,no-tree-ter") static void Prepare(void){
     draw_camera=mk_camera>>17;draw_front=mk_front_player;draw_frozen=0;
     draw_timer=mk_timer;memcpy(draw_stamina,(const void *)mk_stamina,2);
     WorldPrepare();AudioMusic(stage%3);
     /* Only Read owns the SPI bus here. Bounds/pose preparation may outlast
        blanking; scanout can run between its individually guarded transfers. */
-    u8 actor_dirty=0;
     for(u8 i=0;i<2;i++){
         u16 picture=65535;
-        memset(current_bounds[i],0,248);draw_x[i]=x[i];
+        draw_x[i]=x[i];
         MkCombatPose p;picture=PsxPose(i,&p);draw_shown[3+i]=picture;
         draw_height[i]=p.height;
         draw_width[i]=p.width;draw_x[i]+=(flip[i]?48-p.width-p.x:p.x);
         draw_y[i]=38+p.y;
         /* One stored orientation; Span mirrors a flipped fighter. */
         draw_address[i]=p.offset;
-        Read(p.offset+(u16)(p.width/2)*p.height,current_bounds[i]+draw_y[i]-2,(u16)p.height*2);
+        SpiAddress bound_address=p.offset+(u16)(p.width/2)*p.height;
         mk_draw_air[i]=0;
-        s16 h=(PsxControlled(i)||mk_action[i]==ACT_THROWN||mk_air_chain[i]||(mk_reaction[i]&&mk_action[i]==ACT_FALL))?-mk_prop_y[i]*2/3:mk_native_jump[i]?-(s16)mk_native_y[i]*2/3:mk_launch_height[i]?mk_launch_height[i]:mk_jump_height[i];
+        s16 h=PsxUsesPropY(i)?-mk_prop_y[i]*2/3:mk_native_jump[i]?-(s16)mk_native_y[i]*2/3:mk_launch_height[i]?mk_launch_height[i]:mk_jump_height[i];
         /* Positive native Y (including the final collapse body adjustment)
            must reach scanout too. Zero elevation needs no span translation. */
-        if(h){
-            if(h>=124)memset(current_bounds[i],0,248);
-            else if(h>=0){memmove(current_bounds[i],current_bounds[i]+h,248-h*2);memset(current_bounds[i]+124-h,0,h*2);}
-            else{u8 d=-h;memmove(current_bounds[i]+d,current_bounds[i],248-d*2);memset(current_bounds[i],0,d*2);}
+        {
             s16 top=(s16)draw_y[i]-h;
-            if(top<2){u8 clipped=2-top;if(clipped>draw_height[i])clipped=draw_height[i];draw_address[i]+=(u16)clipped*(draw_width[i]/2);draw_height[i]-=clipped;draw_y[i]=2;}
+            if(top<15){u8 clipped=draw_height[i];if(15-top<clipped)clipped=15-top;draw_address[i]+=(u16)clipped*(draw_width[i]/2);bound_address+=(u16)clipped*2;draw_height[i]-=clipped;draw_y[i]=15;}
             else draw_y[i]=top>126?126:top;
             if(draw_y[i]+draw_height[i]>126)draw_height[i]=126-draw_y[i];
             mk_draw_air[i]=h;
         }
         /* Invisible Smoke shows only while he reacts to a hit. */
-        if((mk_invisible[i]&1)&&!mk_reaction[i]){memset(current_bounds[i],0,248);draw_height[i]=0;}
-        /* The status strip overlays even tall victory effects. */
-        memset(current_bounds[i],0,26);
-        /* Store clipped screen-space spans in both current and history slots. */
-        u8 bottom=draw_y[i]+draw_height[i]-2;if(bottom>124)bottom=124;
-        for(u8 y=draw_y[i]<10?8:draw_y[i]-2;y<bottom;y++){
-            u8 *b=current_bounds[i][y];if(b[0]==b[1])continue;
-            u8 left=b[0],right=b[1];
-            if(flip[i]){left=draw_width[i]-b[1];right=draw_width[i]-b[0];}
-            s16 lo=draw_x[i]+left,hi=draw_x[i]+right;
-            lo=lo<0?0:lo>160?160:lo;hi=hi<0?0:hi>160?160:hi;
-            b[0]=lo;b[1]=hi;
-        }
+        if((mk_invisible[i]&1)&&!mk_reaction[i])draw_height[i]=0;
         if(mk_action[i]==ACT_FROZEN){picture|=16384;draw_frozen|=1<<i;}
         if(i!=mk_front_player)picture|=8192;
-        DrawStamp current={picture,draw_x[i],draw_y[i],draw_height[i]};
+        if(draw_height[i])Read(bound_address,bounds+i*ACTOR_SPAN_BYTES,(u16)draw_height[i]*2);
+        DrawStamp current={picture,draw_x[i],draw_y[i],draw_height[i],draw_width[i],bound_address};
         DrawStamp *previous=&draw_stamps[(back-61)*2+i];
-        u8 changed=StampUpdate(previous,&current);
-        if(!valid[back-61]||changed)actor_dirty|=i+1;
+        ActorDirty(i,previous,&current);
+        memcpy(previous,&current,sizeof current);
+
     }
     full=!valid[back-61]||buffer_stage[back-61]!=stage||buffer_camera[back-61]!=(s16)(mk_camera>>17);
-    /* Consume the old actor history once, in place, as dirty unions. Span
-     * still blends both current actors when either overlaps a changed area.
-     * Present restores this storage to the new unmerged history. */
-    if(!full)for(u8 i=0;i<2;i++){
-        u8 *previous=bounds[back-61][i][0],*current=current_bounds[i][13];
-        u8 dirty=actor_dirty&1;actor_dirty>>=1;
-        for(u8 y=0;y<111;y++){
-            u8 lo=160,hi=0;
-            if(dirty){
-                if(current[0]!=current[1]){lo=current[0];hi=current[1];}
-                if(previous[0]!=previous[1]){
-                    if(previous[0]<lo)lo=previous[0];
-                    if(previous[1]>hi)hi=previous[1];
-                }
-            }
-            *previous++=lo;*previous++=hi;current+=2;
-        }
-    }
     hud_dirty=full;
     hud_round=mk_round_wins[0]|(mk_round_wins[1]<<2);
     BannerPrepare();ProjectilePrepare();BloodPrepare();
     draw_shown[0]=stage;
     for(u8 i=0;i<2;i++){draw_shown[1+i]=x[i];draw_shown[5+i]=flip[i];draw_shown[7+i]=mk_fighter[i];}
     if(buffer_round[back-61]!=hud_round||buffer_timer[back-61]!=draw_timer)hud_dirty=1;
-    effects_dirty=full?4:0;
+    effects_dirty=(full?4:0)|(shot_dirty?1:0);
     for(u8 i=0;i<2;i++){
         hud_health[i]=mk_damage[i]>=100?0:100-mk_damage[i];
         if(buffer_health[back-61][i]!=hud_health[i])hud_dirty=1;
-        if(mk_projectile[i]||sky_break[i]||old_shot_height[back-61][i]||(shot_dirty&(4<<i)))effects_dirty|=1;
         if(mk_blood_age[i]||blood_old_active[back-61][i])effects_dirty|=2;
         if(buffer_stamina[back-61][i]!=draw_stamina[i]/2)effects_dirty|=4;
     }
@@ -480,19 +554,22 @@ static void Span(u8 lo,u8 hi){
     ProjectileBlit(lo,hi,1); /* MKPROP clone Z0, behind the fighter objects. */
     if(line>=15&&line<126)for(u8 layer=0;layer<2;layer++){
         u8 i=layer^draw_front^1;
-        u8 *edge=current_bounds[i][line-2];
+        if(line<draw_y[i]||line>=draw_y[i]+draw_height[i])continue;
+        u8 *edge=bounds+i*ACTOR_SPAN_BYTES+(u16)(line-draw_y[i])*2;
         if(edge[0]==edge[1])continue;
-        u8 left=edge[0]>lo?edge[0]:lo,right=edge[1]<hi?edge[1]:hi;
+        u8 left=edge[0]<lo?lo:edge[0],right=edge[1]>hi?hi:edge[1];
         if(right<=left)continue;
         u8 bytes=(right-left)/2,*dst=row+(left-lo)/2,mirror=flip[i];
-        u32 a=draw_address[i]+(u16)(line-draw_y[i])*(draw_width[i]/2)+(mirror?draw_x[i]+draw_width[i]-right:left-draw_x[i])/2;
+        SpiAddress a=draw_address[i]+(u16)(line-draw_y[i])*(draw_width[i]/2)+(mirror?draw_x[i]+draw_width[i]-right:left-draw_x[i])/2;
         if(draw_frozen&(1<<i))FrozenBlit(a,dst,bytes|(mirror<<7));
         else (mirror?WalkSpiBlitMirror:WalkSpiBlit)(a>>16,(u16)a,dst,bytes);
     }
-    ProjectileBlit(lo,hi,0);BloodBlit(lo,hi);BannerBlit(lo,hi);
+    ProjectileBlit(lo,hi,0);
+    if(effects_dirty&2)BloodBlit(lo,hi);
+    BannerBlit(lo,hi);
     SpiRamWriteFrom(back,offset,row,n);
 }
-static void Row(void){
+SIZE_TUNED("no-ssa-phiopt") static void Row(void){
     walk_busy=1;
     /* Own these rows even when clean; animated scenery must never enter here. */
     if(line>=2&&line<=9){
@@ -501,8 +578,10 @@ static void Row(void){
     else if(line>=10&&line<=14){if(effects_dirty&4)HudRunRow();}
     else if(full||(banner_dirty&&line>=52&&line<76))Span(0,160);
     else{
-        u8 *edge=bounds[back-61][0][line-15];
+        u8 *edge=dirty_actor[0][line-15];
         u8 lo[2]={edge[0],edge[222]},hi[2]={edge[1],edge[223]};
+        if(lo[0]==hi[0]){lo[0]=160;hi[0]=0;}
+        if(lo[1]==hi[1]){lo[1]=160;hi[1]=0;}
         if(WorldDirty()){lo[0]=0;hi[0]=160;}
         if(effects_dirty&1)ProjectileBounds(&lo[0],&hi[0]);
         if(effects_dirty&2)BloodBounds(&lo[0],&hi[0]);
@@ -515,8 +594,10 @@ static void Row(void){
 static void Present(void){
     walk_busy=3;
     BloodPresent();
-    memcpy(old_shot_bounds[back-61],shot_bounds,sizeof shot_bounds);
-    for(u8 i=0;i<4;i++){old_shot_y[back-61][i]=shot_draw_y[i];old_shot_height[back-61][i]=ShotHeight(i);}
+    for(u8 i=0;i<SHOT_DRAW_SLOTS;i++){
+        ShotHistory *h=&shot_history[back-61][i];
+        memcpy(h->bounds,shot_bounds[i],2);h->y=shot_draw_y[i];h->height=ShotHeight(i);
+    }
     memcpy(buffer_health[back-61],hud_health,2);
     buffer_round[back-61]=hud_round;buffer_timer[back-61]=draw_timer;
     history_banner[back-61]=draw_banner;history_slide[back-61]=draw_slide;
@@ -524,7 +605,6 @@ static void Present(void){
     valid[back-61]=1;buffer_stage[back-61]=stage;
     buffer_camera[back-61]=draw_camera;
     for(u8 i=0;i<2;i++){
-        memcpy(bounds[back-61][i],current_bounds[i]+13,222);
         buffer_stamina[back-61][i]=draw_stamina[i]/2;
     }
     u8 old=walk_front;walk_front=back;back=old;
@@ -551,6 +631,13 @@ SIZE_TUNED("no-gcse,no-tree-ter") static void Loading(u8 frontend){
     SetRenderingParameters(FIRST_RENDER_LINE+WALK_HEIGHT/2,1);
     __asm__ __volatile__(".global mk_loading_ready\nmk_loading_ready:" ::: "memory");
     u8 result=Load(frontend);
+    if(!result&&frontend==1)Read(MK_RUNTIME_FRONT,runtime_rules,MK_RUNTIME_BYTES);
+    if(!result&&frontend!=1){
+        /* The sector buffer has overwritten history. Redraw both planes;
+         * keep no dirty rectangles from before the SD transition. */
+        memset(shot_history,0,2*SHOT_DRAW_SLOTS*sizeof(ShotHistory));
+        memset(valid,0,sizeof valid);
+    }
     if(!result){memset((void *)mk_load_bitmap,255,20);mk_load_pixel=160;WaitVsync(1);}
     while(sync_phase!=0);
     SetRenderingParameters(FIRST_RENDER_LINE,0);walk_error=result;
@@ -558,7 +645,7 @@ SIZE_TUNED("no-gcse,no-tree-ter") static void Loading(u8 frontend){
     if(walk_error)for(;;)WaitVsync(1);
     memset((void *)mk_load_bitmap,0,20);
 }
-int main(void){
+NORMAL_ROM(SIZE_TUNED("no-tree-sink")) int main(void){
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE){SetUserPostVsyncCallback(CaptureInput);}
 #if MK_SKIP_INTRO
     Loading(1);
@@ -582,19 +669,19 @@ restartmatch:
     mk_front_state=4;
     mk_round_number=0;mk_round_wins[0]=mk_round_wins[1]=mk_match_done=0;
     mk_banner=mk_banner_slide=0;memset(history_banner,0,sizeof history_banner);memset(history_slide,0,sizeof history_slide);RoundBegin();
-    memset(old_shot_bounds,0,sizeof old_shot_bounds);
+    memset(shot_history,0,2*SHOT_DRAW_SLOTS*sizeof(ShotHistory));
     memset(valid,0,sizeof valid);memset(buffer_stage,255,sizeof buffer_stage);
     memset(buffer_pose,255,sizeof buffer_pose);
 #if MK_NETWORK
     mk_input_raw[0]=mk_input_raw[1]=0;mk_net_step=0;
 #endif
     previous[0]=CombatKeys(0);previous[1]=CombatKeys(1);
-    InputStart();ConsumeInput();Prepare();render_tick=input_irq_tick;AudioService();AudioClearUnderflows();
-    while(line<128){Row();if(!(line&15))AudioService();}Present();render_tick=input_irq_tick;
-    while(sync_phase!=0);SetRenderingParameters(FIRST_RENDER_LINE,WALK_HEIGHT);ClearVsyncFlag();walk_ready=1;AudioService();
-    u8 pending=1;
+    InputStart();ConsumeInput();Prepare();AudioService();AudioClearUnderflows();
+    while(line<128){Row();if(!(line&15))AudioService();}Present();
+    while(sync_phase!=0);SetRenderingParameters(FIRST_RENDER_LINE,WALK_HEIGHT);ClearVsyncFlag();walk_ready=1;render_tick=RENDER_CLOCK_LOW;AudioService();
+    line=255; /* No prepared scene; actual row indices stop at128. */
     for(;;){
-        AudioService();u8 presented=0;
+        AudioService();
         while(TimeForRow()){
             if(ShakeRows()!=shake_shown)PauseRows(walk_front);
             if(input_queue.tail!=input_queue.head){
@@ -612,7 +699,7 @@ restartmatch:
                 ConsumeInput();
                 if(!TimeForRow())break;
             }
-            if(pending){
+            if(line==255){
 #if MK_NETWORK
                 /* A failed link returns to the title; a finished match to selection. */
                 /* Close while the fight raster still runs: WaitVsync needs it. */
@@ -632,13 +719,20 @@ restartmatch:
                     Loading(2);AudioMusic(mk_stage%3);AudioService();AudioClearUnderflows();InputStart();
                     SetRenderingParameters(FIRST_RENDER_LINE,WALK_HEIGHT);
                 }
-                Prepare();pending=0;
+                Prepare();
             }
             else if(line==row_end){
-                /* Completed images get at least two raster fields; never
-                 * replace one twice in a blank and discard its scanout. */
-                if(presented||(u8)(input_irq_tick-render_tick)<2)break;
-                Present();render_tick=input_irq_tick;presented=1;pending=1;
+                /* Gate the next visible field, not the IRQ edge inside blanking.
+                 * Bottom hsync blank belongs to the following scanout; vertical
+                 * and top blank belong to the current one. Snapshot both clocks
+                 * together so an IRQ cannot split their field identities. */
+                u8 tick;
+                ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
+                    tick=RENDER_CLOCK_LOW;
+                    if(sync_pulse<=252-FIRST_RENDER_LINE-WALK_HEIGHT)tick+=sync_phase;
+                }
+                if((u8)(tick-render_tick)<2)break;
+                Present();render_tick=tick;line=255;
             }else{Row();if(!(line&15))AudioService();}
         }
         AudioService();

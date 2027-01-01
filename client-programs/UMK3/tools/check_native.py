@@ -1,11 +1,15 @@
 """Exercise native multipart collision and victim recovery on the actual AVR."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from source_geometry import world_hurt,strike_geometry,intersects
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+OUT=asset_dir()
 
 
 def exercise(api,symbols,reset,only_fighter=None,getup_case=None):
+    if only_fighter==-62:
+        from check_paired_projectile import exercise as paired_projectile
+        return paired_projectile(api,symbols,reset,pictures=True,fractions=True)
     if only_fighter==-61:
         from check_paired_projectile import exercise as paired_projectile
         return paired_projectile(api,symbols,reset,pictures=True)
@@ -209,7 +213,9 @@ def exercise(api,symbols,reset,only_fighter=None,getup_case=None):
         p=np.frombuffer(read('walk_palette',16),np.uint8).astype(int)
         rgb=np.stack(((p&7)*255//7,((p>>3)&7)*255//7,(p>>6)*85),axis=-1).astype(np.uint8)
         Image.fromarray(rgb[pixels]).resize((640,512),Image.Resampling.NEAREST).save(OUT/name)
-    for fighter,record,native in zip((1,2,3,5),combat['fighters'],meta['fighters']):
+    assert len(combat['fighters'])==len(meta['fighters']),'combat/reaction roster mismatch'
+    for record,native in zip(combat['fighters'],meta['fighters']):
+        fighter=native['engine_slot']
         if only_fighter is not None and fighter!=only_fighter:continue
         for mirror in (False,True):
             for kind,key in ((0,2),(2,512),(10,(128 if mirror else 64)|256)):

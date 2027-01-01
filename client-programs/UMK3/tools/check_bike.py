@@ -1,15 +1,16 @@
 """Native bicycle command, pictures, fractional motion and capture on AVR."""
 import struct,json
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 from psx_assets import Disc,Fighter
 from source_sonya_bike import miss,capture,blocked
 
 
 def exercise(api,symbols,reset,edges=False):
-    out=Path(__file__).resolve().parents[1]/'build/actors';symbols['mk_motion_third_age']=symbols['walk_cache']+122;scene=Scene(api,symbols);cases=[]
+    out=asset_dir();symbols['mk_motion_third_age']=symbols['walk_cache']+122;scene=Scene(api,symbols);cases=[]
     disc=Disc(next((out.parents[1]/'assets/ps1-data').glob('*Track 01*.bin')));exe=disc.get('MK3.EXE')
-    fighters=[Fighter(disc.get(n+'/'+n+'.BIN'),exe) for n in ('KANO','SUBZERO','SONYA','LKANG','ROBO1','ROBO2')];disc.file.close();sonya=fighters[2]
+    fighters=[Fighter(disc.get(n+'/'+n+'.BIN'),exe) for n in ('KANO','SUBZERO','SONYA','LKANG','ROBO1','ROBO2','SWAT','ROBO3')];disc.file.close();sonya=fighters[2]
     meta=json.loads((out/'reactions.json').read_text())['fighters'];maps=[{(tuple(p) if isinstance(p,list) else p):i for i,p in enumerate(r['frames'])} for r in meta]
     def raw(n,c=2):return scene.raw(n,c)
     def val(n,p=0):return raw(n)[p]
@@ -129,7 +130,7 @@ def exercise(api,symbols,reset,edges=False):
     print('Native bicycle miss trajectories passed',flush=True)
     for p in (0,1):
         for mirror in (False,True):
-            for slot,f in enumerate((1,2,3,5,6,4)):
+            for slot,f in enumerate((1,2,3,5,6,4,7,8)):
                 for first in (p,1-p):
                     setup(p,mirror);t=1-p;scene.write('mk_dispatch_first',[first])
                     for name in ('mk_fighter','mk_roster','oldfighter'):pair(name,t,f)

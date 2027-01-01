@@ -2,11 +2,12 @@
 import json,struct
 import numpy as np
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 
 
 def exercise(api,symbols,reset):
-    out=Path(__file__).resolve().parents[1]/'build/actors';records=json.loads((out/'collapse.json').read_text())['fighters']
+    out=asset_dir();records=json.loads((out/'collapse.json').read_text())['fighters']
     scene=Scene(api,symbols);cases=[]
     def raw(n,c=2):return scene.raw(n,c)
     def val(n,p=0):return raw(n)[p]

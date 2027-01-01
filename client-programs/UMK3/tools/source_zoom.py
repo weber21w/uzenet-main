@@ -222,7 +222,7 @@ def export(data,maps,allocate):
             k=n-CARRY;owner_pose=o['hit'][min(max(k,0),len(o['hit'])-1)]['pose']
             victim_id=0x7fff if p==KEEP else maps[j][p]|flip<<15
             records.append(struct.pack('<HHihHB',actor[owner_pose],victim_id,x*65536,y,fraction,flags))
-        targets.append((allocate(b''.join(records)),t['velocity'],t['owner_end'],t['land'],t['getup'],t['victim_end'],t['length'],t['damage'],t['release']))
+        targets.append((allocate(b''.join(records)),t['velocity'],t['owner_end'],t['land'],t['getup'],t['victim_end'],0,t['damage'],t['release']))
     # STRKTBL 0x15: box (-14,28,40,36), r_zoom, no damage; flags 1.
     strike=struct.pack('<hhb7B',*strike_geometry((-14,28,40,36),1,13,0),0,0)
     return rules,targets,strike

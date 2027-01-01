@@ -55,8 +55,9 @@ def exercise(api,symbols,reset):
                             if not age:continue
                             frame=(age-1)//4;q=r['pictures'][frame];seen.add(frame)
                             actual=screen(scene);width=q['width'];height=q['height']
-                            art=np.frombuffer(bank[q['offset']+face*width*height//2:][:width*height//2],np.uint8).reshape(height,width//2)
+                            art=np.frombuffer(bank[q['offset']:][:width*height//2],np.uint8).reshape(height,width//2)
                             art=np.stack((art>>4,art&15),axis=-1).reshape(height,width)
+                            if face:art=art[:,::-1]
                             dx=-q['origin'][0]-width*2 if face else q['origin'][0]
                             left=((drawn.signed('mk_projectile_x',p)-(drawn.camera()>>16)+dx)>>1)&~1
                             y=drawn.signed('mk_projectile_y',p)*2;top=114+int(y/3)+q['origin'][1]

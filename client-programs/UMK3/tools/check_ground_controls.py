@@ -5,11 +5,12 @@ finish on the following wake; ordinary closes precede that wake's controller.
 """
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 
 
 def exercise(api,symbols,reset):
-    scene=Scene(api,symbols);out=Path(__file__).resolve().parents[1]/'build/actors';data=json.loads((out/'ground.json').read_text());combat=json.loads((out/'combat.json').read_text())['fighters'];cases=[];desired=[0,0]
+    scene=Scene(api,symbols);out=asset_dir();data=json.loads((out/'ground.json').read_text());combat=json.loads((out/'combat.json').read_text())['fighters'];cases=[];desired=[0,0]
     def raw(n,c=1):return scene.raw(n,c)
     def val(n,p=0):return raw(n,2)[p]
     def word(n,p=0):return struct.unpack('<HH',raw(n,4))[p]

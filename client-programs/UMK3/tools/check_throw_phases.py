@@ -6,13 +6,15 @@ It does not use exported flight motion rows for expected X or Y trajectories.
 """
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 
 
 def exercise(api,symbols,reset,smoke=False,release_only=False,only_fighter=None):
-    out=Path(__file__).resolve().parents[1]/'build/actors';scene=Scene(api,symbols)
+    out=asset_dir();scene=Scene(api,symbols)
     throws=json.loads((out/'throws.json').read_text())['fighters'];native=json.loads((out/'reactions.json').read_text())['fighters'];cases=[]
-    fighters=(1,2,3,5,6,4)
+    fighters=tuple(r['engine_slot'] for r in native)
+    assert len(throws)==len(fighters) and all(len(row)==len(fighters) for row in throws),'Throw matrix must cover the exported roster'
     def raw(n,c=2):return scene.raw(n,c)
     def val(n,p=0):return raw(n)[p]
     def word(n,p=0):return struct.unpack('<HH',raw(n,4))[p]
@@ -25,8 +27,12 @@ def exercise(api,symbols,reset,smoke=False,release_only=False,only_fighter=None)
             scene.write('mk_projectile',[0,0]);b=[0,0];b[p]=val('mk_fighter',p)+1;scene.write('mk_projectile',b)
             scene.write('mk_projectile_age',[10,10]);scene.write('mk_projectile_flip',[0,0]);words('mk_projectile_x',p,(scene.camera()>>16)+160);words('mk_projectile_y',p,-1000)
         run('mk_simulated')
+    if not release_only and (only_fighter is None or only_fighter==4):
+        from check_cyrax_body import exercise as cyrax_body
+        result=cyrax_body(api,symbols,reset,smoke=smoke);cases.extend(result['cases'])
     guard=symbols['__bss_end']&4095;api.command(f'WRITE_MEM SRAM {guard} '+' '.join(['165']*16))
     for ai,a in enumerate(() if release_only else fighters):
+        if a==4:continue # Its live velocity-copy process is checked above.
         if only_fighter is not None and a!=only_fighter:continue
         for vi,v in enumerate(fighters):
             for mirror in (False,True):
@@ -55,8 +61,10 @@ def exercise(api,symbols,reset,smoke=False,release_only=False,only_fighter=None)
                             elif active and (pending or victim_age is not None):
                                 if pending:
                                     pending=False;victim_age=r['release'];base=min(y//65536,0)*65536+(y&65535);y=base;flight_age=0;velocity=vx*(-1 if owner_x>x else 1)
-                                    # common_slam: ground_slammed_init puts Sektor's victim on the floor (after this field's probe) and costs the damage now.
-                                    if a==6:base=y&65535;damage=r['damage'];land_field=frame
+                                    # MKSLAM common_slam -> ground_slammed_init:
+                                    # Sektor, Stryker and Smoke ground and damage
+                                    # their victim before the first flight sleep.
+                                    if a in (6,7,8):base=y&65535;damage=r['damage'];land_field=frame
                                     # thrown_by_robo2: damage_to_me before its flight.
                                     if a==4:damage=r['damage'];land_field=frame
                                 age=victim_age
@@ -68,7 +76,7 @@ def exercise(api,symbols,reset,smoke=False,release_only=False,only_fighter=None)
                                         n=flight_age+1;physics=base+n*vy+g*n*(n+1)//2;flight_age+=1
                                     else:
                                         y&=65535;velocity=0
-                                        if age==r['land'] and a not in (4,6):damage=r['damage'];land_field=frame
+                                        if age==r['land'] and a not in (4,6,7,8):damage=r['damage'];land_field=frame
                                     victim_age=age+1
                         jump_age=owner_age-1
                         field(p,True,1 if frame==0 else 0)
@@ -145,11 +153,15 @@ def exercise(api,symbols,reset,smoke=False,release_only=False,only_fighter=None)
             for right in (False,True):
                 p=(slot+right)&1;first=p if right else 1-p;t,r=begin(f,p,first);release_ready(p,r)
                 lo,hi=scene.bounds();edge=hi if right else lo;inside=edge+(-65536 if right else 65536)+63001
-                points=[0,0];points[t]=inside+(48<<16);points[p]=edge+(-80 if right else 80)*65536+(48<<16)+12345;scene.place_roots(points)
+                # thrown_by_robo2 passes -SCX(0x30000) to flight: its
+                # bounce goes toward the attacker. Put that attacker on the
+                # wall so the victim moves into it, rather than into the arena.
+                gap=0 if r['flight'][0]<0 else 80
+                points=[0,0];points[t]=inside+(48<<16);points[p]=edge+(-gap if right else gap)*65536+(48<<16)+12345;scene.place_roots(points)
                 for _ in range(8):
                     field(p,False)
                     if val('throw_edge')&8 and struct.unpack('<ii',raw('mk_object_velocity',8))[t]==0:break
-                else:raise AssertionError((f,right,'native wall did not stop flight'))
+                else:raise AssertionError((f,right,'native wall did not stop flight',dict(edge=edge,position=scene.q16(t),throw_tick=val('mk_throw_tick'),victim_tick=val('mk_throw_victim_tick'),edge_flags=val('throw_edge'),actual=struct.unpack('<ii',raw('mk_object_velocity',8)),requested=struct.unpack('<ii',raw('mk_command_velocity',8)))))
                 assert scene.q16(t)//65536==edge//65536
                 before=edge+(-5 if right else 5)*65536+(scene.q16(t)&65535)
                 points=[scene.q16(i)+(48<<16) for i in (0,1)];points[t]=before+(48<<16);scene.place_roots(points);field(p,False)

@@ -5,11 +5,12 @@ ordinary/special gates and the explicit sleep before the loop's first scan.
 """
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 
 
 def exercise(api,symbols,reset):
-    out=Path(__file__).resolve().parents[1]/'build/actors';scene=Scene(api,symbols);cases=[];fighters=(1,2,3,5)
+    out=asset_dir();scene=Scene(api,symbols);cases=[];fighters=(1,2,3,5)
     native=json.loads((out/'reactions.json').read_text())['fighters'];ground=json.loads((out/'ground.json').read_text())['fighters']
     def raw(n,c=2):return scene.raw(n,c)
     def val(n,p=0):return raw(n)[p]

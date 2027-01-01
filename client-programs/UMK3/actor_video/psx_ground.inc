@@ -81,6 +81,10 @@ SIZE_TUNED("no-ssa-phiopt,no-expensive-optimizations") static u8 NativeInputMode
     u8 pending=react_pending[i];
     if((react_edge[i]&4)&&(!pending||pending==178||pending==142))return (react_edge[i]&8)<<4;
     if(pending)return 128;
+    if(CpuRapidOwns(i))return 128; /* drone_rfp calls init_special, even for LP/HP. */
+    /* PC_ROBO_AIR accepts the LP free_xfer while ordinary buttons remain
+       disabled. A pending hit still supersedes that switch process. */
+    if(PsxRoboGrab(i)&&(mk_prop_ready[i]&64))return 0;
     u8 mode=(mk_native_jump[i]||mk_stance[i]==4)?3:(mk_button_mode[i]&3),locked=0;
     if(mk_reaction[i]){
         mode=0;locked=!(react_rule[i].getup&&mk_react_age[i]>=react_rule[i].getup);

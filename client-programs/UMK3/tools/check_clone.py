@@ -1,13 +1,14 @@
 """Actual AVR clone commands, owner physics and independent MKPROP child wakes."""
 import json,re,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 from psx_assets import Disc,Fighter
 from source_clone import owner,child,KEEP
 
 
 def exercise(api,symbols,reset,edges=False):
-    out=Path(__file__).resolve().parents[1]/'build/actors';s=Scene(api,symbols);bank=(out/'MK.DAT').read_bytes();cases=[]
+    out=asset_dir();s=Scene(api,symbols);bank=(out/'MK.DAT').read_bytes();cases=[]
     d=Disc(next((out.parents[1]/'assets/ps1-data').glob('*Track 01*.bin')))
     f=Fighter(d.get('SUBZERO/SUBZERO.BIN'),d.get('MK3.EXE'));d.file.close()
     # Recover animation-to-atlas mapping once; expected wake timing stays in

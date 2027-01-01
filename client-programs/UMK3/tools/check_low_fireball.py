@@ -1,6 +1,8 @@
 """Low fireball commands, every caster field, native probes and slave roots."""
 import json,re,struct
 from pathlib import Path
+from native_picture import asset_dir
+from native_picture import Pictures
 import numpy as np
 from native_fixture import Scene
 from source_geometry import multipart_bounds,world_hurt
@@ -9,7 +11,7 @@ from source_projectiles import slave_creation,slave_matches_after,initial
 
 
 def exercise(api,symbols,reset):
-    root=Path(__file__).resolve().parents[1];out=root/'build/actors';scene=Scene(api,symbols)
+    root=Path(__file__).resolve().parents[1];out=asset_dir();scene=Scene(api,symbols)
     data=json.loads((out/'casts.json').read_text());low=data['liu_low'];high=data['fighters'][3]
     disc=Disc(next((root/'assets/ps1-data').glob('*Track 01*.bin')));exe=disc.get('MK3.EXE');native=Fighter(disc.get('LKANG/LKANG.BIN'),exe);disc.file.close()
     art=json.loads((out/'psx.json').read_text())['fighters'][3];cases=[];desired=[0,0];pixel_count=0
@@ -46,8 +48,9 @@ def exercise(api,symbols,reset):
         a=np.frombuffer(b,np.uint8).reshape(h,w//2);return np.stack((a>>4,a&15),axis=-1).reshape(h,w)
     def picture(p):
         nonlocal pixel_count
-        drawn=scene.capture();assert drawn.val('mk_action',p)==11 and val('mk_psx_animation',p)==65
+        drawn=scene.capture();assert drawn.val('mk_action',p)==11
         age=drawn.val('mk_action_tick',p)-1;id=low['frames'][age];face=val('attack_facing',p)
+        assert Pictures.shown(scene,p)==id,'native low-fireball caster picture'
         offset,w,left,h,top=struct.unpack('<IBbBb',api.memory('SPIRAM',art['directory']+id*8,8))
         pixels=unpack(api.memory('SPIRAM',offset,w*h//2),w,h)
         if face:pixels=pixels[:,::-1]

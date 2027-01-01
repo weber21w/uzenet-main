@@ -6,11 +6,12 @@ normal suite separately drives commands, active windows and real contacts.
 """
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 
 
 def exercise(api,symbols,reset):
-    out=Path(__file__).resolve().parents[1]/'build/actors';scene=Scene(api,symbols);cases=[]
+    out=asset_dir();scene=Scene(api,symbols);cases=[]
     combat=json.loads((out/'combat.json').read_text())['fighters'];ground=json.loads((out/'ground.json').read_text())['fighters']
     actions=(1,1,2,2,5,16,7,7,1,2,6,7)
     flags=('mk_no_block','mk_unthrowable','native_power','mk_damage_scale','mk_combo_hits','mk_react_blocks')

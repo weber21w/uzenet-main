@@ -5,6 +5,7 @@
  * translate to Run/Block instead. Select debug controls stay physical.
  */
 #include "psx_input.h"
+#include "cpu_difficulty.h"
 #include "input_queue.h"
 #include <util/atomic.h>
 /* SFA2's exact queue, in unused scratch. FrozenBlit uses the first
@@ -37,7 +38,9 @@ volatile u16 mk_psx_buttons[2];
 #define mk_game_mode 1
 volatile u8 mk_difficulty=1,mk_title_choice;
 #else
-volatile u8 mk_game_mode=1,mk_difficulty=1,mk_title_choice;
+u8 mk_game_mode=1,mk_title_choice;
+/* Runtime difficulty is mutable; retain the three internal profiles under LTO. */
+volatile u8 mk_difficulty=1;
 static u16 mk_cpu_keys;
 #endif
 SIZE_TUNED("no-expensive-optimizations") static u16 CombatKeys(u8 player){

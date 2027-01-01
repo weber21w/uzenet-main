@@ -1,11 +1,20 @@
 """Native stance clocks, entry pictures and renderer on the actual AVR."""
-import json,struct
+import json,struct,ctypes
+import os
 from pathlib import Path
 from native_fixture import Scene
+from source_run import image as run_image
+from test_source_stance import NativeStance,Trace
 
 
 def exercise(api,symbols,reset):
-    out=Path(__file__).resolve().parents[1]/'build/actors';ground=json.loads((out/'ground.json').read_text())
+    NativeStance.setUpClass()
+    try:return _exercise(api,symbols,reset)
+    finally:NativeStance.tearDownClass()
+
+
+def _exercise(api,symbols,reset):
+    out=Path(os.environ.get('UMK3_CHECK_ASSETS',Path(__file__).resolve().parents[1]/'build/actors'));ground=json.loads((out/'ground.json').read_text())
     native=json.loads((out/'reactions.json').read_text());punch=json.loads((out/'punches.json').read_text());art=json.loads((out/'psx.json').read_text());data=(out/'MK.DAT').read_bytes()
     scene=Scene(api,symbols);desired=[0,0];cases=[]
     def raw(n,c=1):return scene.raw(n,c)
@@ -24,21 +33,29 @@ def exercise(api,symbols,reset):
             if fn():return
         raise AssertionError(label)
     guard=symbols['__bss_end']&4095;api.command(f'WRITE_MEM SRAM {guard} '+' '.join(['165']*16))
-    for slot,f in enumerate((1,2,3,5)):
+    run_scripts=json.loads((out/'run.json').read_text())['fighters']
+    for slot,f in enumerate((1,2,3,5,6,4,7,8)):
+        if os.environ.get('UMK3_IDLE_FIGHTER') and f!=int(os.environ['UMK3_IDLE_FIGHTER']):continue
         r=ground['fighters'][slot]['states'];stance=r['0'];poses=stance['poses'];rate=stance['rate'];length=len(poses)
         prepare(f);saved=r['2']['poses'][-1];write('native_walk_saved',struct.pack('<HH',saved,saved|32768));field()
         assert raw('mk_idle_age',2)==bytes(2),'stance entry skipped its retained picture'
+        assert [word('mk_dispatch_pose',p) for p in (0,1)]==[saved&32767]*2
+        trace=Trace();heap=ctypes.create_string_buffer(NativeStance.fighters[slot].data)
+        NativeStance.lib.source_stance(heap,ground['fighters'][slot]['character'],0,2*length+3,ctypes.byref(trace))
         for n in range(1,2*length+4):
             field();expected=1+(n-1)%length
             assert raw('mk_idle_age',2)==bytes([expected]*2),(f,n,'stance field clock',list(raw('mk_idle_age',2)),expected)
+            for p in (0,1):
+                actual=native['fighters'][slot]['frames'][word('mk_dispatch_pose',p)]
+                assert actual==trace.poses[n],(f,p,n,'original C stance picture clock',actual,trace.poses[n])
         cases.append(dict(fighter=f,test='two exact native stance cycles and wrap independent of rendering',rate=rate,cycle_fields=length))
         # Force only the animation cursor at the post-simulation boundary;
         # compare the actual sprite address selected by the real compositor.
         for age in (0,1,rate,rate+1,2*rate,length-1,length):
             run('mk_world_clock_ready');write('mk_idle_age',[age,age]);write('mk_motion',[0,0]);write('native_walk_saved',struct.pack('<HH',saved,saved|32768));run('mk_presented')
             expected=saved if not age else poses[age-1]
-            assert raw('mk_psx_animation',2)==bytes(2)
-            assert raw('mk_psx_frame',2)==bytes([expected&255]*2)
+            # The compositor address below observes the actual native image;
+            # duplicate animation/frame labels are no longer in the ROM.
             for p in (0,1):
                 record=struct.unpack_from('<IBbBb',data,art['fighters'][slot]['directory']+expected*8)
                 offset,width,_,height,_=record;face=raw('mk_shown',9)[5+p]
@@ -65,7 +82,7 @@ def exercise(api,symbols,reset):
         cases.append(dict(fighter=f,test='ground posture release captures its actual last picture'))
         prepare(f);desired[0]=128|1024
         for _ in range(8):field()
-        age=val('mk_run_tick');frames=native['fighters'][slot]['animations'][39];expected=frames[(age//(4 if f==5 else 3))%len(frames)]
+        age=val('mk_run_tick');frames=native['fighters'][slot]['animations'][39];expected=run_image(run_scripts[slot],age+1,run_scripts[slot]['rate'])
         desired[0]=0;field()
         assert val('mk_idle_age')==0 and word('native_walk_saved')&32767==expected,(f,'running-to-stance retained picture',age,word('native_walk_saved'),expected)
         cases.append(dict(fighter=f,test='run release retains its actual last picture'))

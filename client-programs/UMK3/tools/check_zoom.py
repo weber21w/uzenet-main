@@ -10,10 +10,11 @@ ZOOM_SKIP_HITS=1 runs only the block, miss and wall cases.
 """
 import json,os,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 from source_damage_freeze import display_damage
 from source_zoom import BLOCK_VY,BLOCK_G
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+OUT=asset_dir()
 STRYKER=7
 HK,BLOCK=512,2048
 OPPONENTS=(1,2,3,4,5,6,7,8)

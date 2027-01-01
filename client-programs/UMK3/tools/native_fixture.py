@@ -8,13 +8,21 @@ this helper entirely and test signed raw fields against MKINIT/MKBKGD rules.
 """
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 
 class Scene:
     def __init__(self,api,symbols):
         self.api=api;self.symbols=symbols
-        self.stages=json.loads((Path(__file__).resolve().parents[1]/'build/actors/world.json').read_text())['stages']
+        self.stages=json.loads((asset_dir()/'world.json').read_text())['stages']
     def raw(self,name,count):return self.api.memory('SRAM',self.symbols[name],count)
     def store(self,name,values):
+        # A manual subtype edit stands in for StartAction's cache reset.
+        # Actual controller-driven gameplay initializes the same cache in C.
+        if name=='mk_strike_kind' and 'cast_rule' in self.symbols:
+            old=self.raw(name,2)
+            for p,v in enumerate(values):
+                if p<2 and v!=old[p]:
+                    self.api.command(f'WRITE_MEM SRAM {(self.symbols["cast_rule"]&4095)+p*6+4} 0')
         self.api.command(f'WRITE_MEM SRAM {self.symbols[name]&4095} '+' '.join(str(v&255) for v in values))
     def capture(self,inject=None):
         """Show the next image; return the logic state it was drawn from.
@@ -108,7 +116,7 @@ class Scene:
     def background(self):
         """Independent unpack/projection of the embedded native arena planes."""
         import numpy as np
-        out=Path(__file__).resolve().parents[1]/'build/actors'
+        out=asset_dir()
         meta=json.loads((out/'world.json').read_text());stage=self.raw('mk_stage',1)[0]%len(meta['stages']);r=meta['stages'][stage]
         data=(out/'WORLD.DAT').read_bytes();shown=int.from_bytes(self.raw('mk_stage_shown',2),'little');planes=[]
         def unpack(b,height):

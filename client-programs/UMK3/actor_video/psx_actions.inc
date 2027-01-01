@@ -5,7 +5,7 @@
 #include "psx_liu_bike_assets.h"
 #include "psx_clone_assets.h"
 #include "psx_air_slam_assets.h"
-static const u32 psx_pair_rules[5] PROGMEM={PSX_BIKE_RULES,PSX_LEG_RULES,PSX_LIU_BIKE_RULES,PSX_CLONE_RULES,PSX_AIR_SLAM_OWNER};
+#define psx_pair_rules ((const u32 *)(runtime_rules+MK_RULE_PAIR_RULES))
 typedef struct __attribute__((packed)){u32 offset;u8 length,landing,flags,animation;} PsxPropRule;
 typedef struct __attribute__((packed)){u16 pose;s32 velocity;s16 y;u16 fraction;s16 post_y;u16 post_fraction,collision;} PsxPropFrame;
 _Static_assert(sizeof(PsxPropFrame)==16,"Native action record layout");
@@ -14,15 +14,18 @@ static PsxPropFrame prop_frame[2];
 static s16 prop_origin[2];
 #define prop_fraction ((u16 *)(walk_cache+252))
 static u16 prop_saved[2],air_saved[2];
-volatile s16 mk_prop_y[2];
-volatile u8 mk_prop_ready[2];
+s16 mk_prop_y[2];
+u8 mk_prop_ready[2];
+static u8 PsxAirborne(u8 i);
+static __attribute__((noinline)) void UnitVector(s32 *d);
 SIZE_TUNED("no-ssa-phiopt") static u8 PsxAirKind(u8 i){return (mk_action[i]==ACT_AIR_KICK)+!!jump_dx[i]*2;}
 static u8 PsxControlled(u8 i){return PsxAirCast(i)||mk_action[i]==ACT_RUSH||(AirAttack(i)&&mk_skill_step[i]==1);}
 static u8 PsxAirEnd(u8 i){u8 k=PsxAirKind(i);return 15+((k^(k>>1))&1);}
 static u8 PsxAirAnimation(u8 i){u8 k=PsxAirKind(i);return k&1?23+(k&2):24;}
 static void PsxPropLoad(u8 i,u8 kind){
     u8 sonya=PsxPairedAction(i);
-    Read((PsxAirCast(i)?PSX_AIR_CAST_RULES:sonya>=18?PSX_AIR_SLAM_FLIGHT_RULES+(u16)PsxOwnSlot(i)*512:sonya>=13&&sonya!=14?pgm_read_dword(psx_pair_rules+sonya-13):PsxOwnAddress(PsxOwnSlot(i),sonya==14?PSX_OWN_PAIRED:PSX_OWN_PROPS))+(u16)kind*8,&prop_rule[i],8);
+    if(sonya==17)kind=PsxOwnSlot(i);
+    Read((PsxAirCast(i)?PSX_AIR_CAST_RULES:sonya>=18?PSX_AIR_SLAM_FLIGHT_RULES+(u16)PsxOwnSlot(i)*512:sonya>=13&&sonya!=14?psx_pair_rules[sonya-13]:PsxOwnAddress(PsxOwnSlot(i),sonya==14?PSX_OWN_PAIRED:PSX_OWN_PROPS))+(u16)kind*8,&prop_rule[i],8);
     mk_prop_ready[i]=1;
 }
 static void PsxFlightOrigin(u8 i){
@@ -35,6 +38,12 @@ static __attribute__((noinline)) u8 PsxTeleport(u8 i){return FighterHas(i,FT_TEL
 /* Smoke's stat_do_inviso: rush kind 12 runs his PSX_INVISO_PROGRAM. */
 static __attribute__((noinline)) u8 PsxInviso(u8 i){return mk_action[i]==ACT_RUSH&&mk_strike_kind[i]==12;}
 SIZE_TUNED("no-gcse") static void PsxPropStart(u8 i){
+    if(PsxRoboGrab(i)){
+        mk_prop_y[i]=prop_origin[i];mk_jump_fraction[i]=prop_fraction[i];
+        prop_frame[i].velocity=0;mk_skill_step[i]=6;mk_prop_ready[i]=1;
+        prop_rule[i].flags=66;prop_rule[i].landing=255;
+        return;
+    }
     u8 kind=0;
     if(PsxAirCast(i))kind=!prop_origin[i];
     else if(FighterHas(i,FT_RANGED_FLIGHT)&&PsxPairedAction(i)<13){
@@ -53,8 +62,7 @@ SIZE_TUNED("no-tree-forwprop") static void PsxPropY(u8 i,s16 y,u16 low){
     mk_jump_fraction[i]=fraction;
     mk_prop_y[i]=y+prop_origin[i]+(fraction>>16);
     if(mk_prop_ready[i]&128)mk_prop_y[i]=0;
-    u16 h=mk_prop_y[i]<0?-mk_prop_y[i]*2/3:0;
-    mk_jump_height[i]=h>255?255:h;mk_launch_height[i]=0;
+    mk_jump_height[i]=PsxDrawHeight(mk_prop_y[i]);mk_launch_height[i]=0;
 }
 SIZE_TUNED("no-code-hoisting") static void PsxPropRead(u8 i){
     /* FighterPose advances the next wake tick before global physics. Retain
@@ -79,6 +87,13 @@ SIZE_TUNED("no-code-hoisting") static void PsxPropRead(u8 i){
     }
 }
 static u8 PsxNoCol(u8 i){return native_power[i]&1;}
+static void PsxCopiedReactionY(u8 i){
+    /* Capture position before updating the actual vertical speed. Body-slam
+       copies retain recipient gravity; bicycle copies explicitly set it zero. */
+    s32 y=PsxFullY(i),velocity=prop_frame[i].velocity;
+    if(react_edge[i]&32){velocity+=prop_frame[i].post_fraction;prop_frame[i].velocity=velocity;}
+    PsxReactionY(i,y+velocity);
+}
 SIZE_TUNED("tree-tail-merge") static void PsxPropVelocity(u8 i){
     u8 face=attack_facing[i];
     if((prop_rule[i].flags&32)&&mk_skill_step[i])face=mk_skill_step[i]>>1;
@@ -86,7 +101,35 @@ SIZE_TUNED("tree-tail-merge") static void PsxPropVelocity(u8 i){
     NativeMove(i,face?-velocity:velocity);
 }
 static void PsxPropPhysics(void){
-    for(u8 i=0;i<2;i++)if(PsxControlled(i)&&!(react_edge[i]&16))PsxPropY(i,prop_frame[i].post_y,prop_frame[i].post_fraction);
+    for(u8 i=0;i<2;i++)if(PsxControlled(i)&&!(react_edge[i]&16)){
+        if(PsxRoboGrab(i)){
+            if(mk_strike_kind[i]==21)prop_frame[i].velocity+=0x6ccc;
+            prop_frame[i].collision=(prop_frame[i].collision&0x7fff)|(prop_frame[i].velocity?0x8000:0);
+            PsxCopiedReactionY(i);
+        }else PsxPropY(i,prop_frame[i].post_y,prop_frame[i].post_fraction);
+    }
+}
+/* MKPROP prop_do_robo_air_grab. Input sees PC_ROBO_AIR only after
+   the initial three sleeps. Six close pursuit wakes precede the cancel;
+   integer-root steering divides before multiplying, as in the PS1 code. */
+static __attribute__((noinline)) void CyraxGrabStep(u8 i){
+    u8 age=mk_action_tick[i],kind=mk_strike_kind[i],frame=3;
+    if(kind==20){
+        if(age>=3)mk_prop_ready[i]|=64;
+        if(age>=4){
+            s32 d[2]={(s32)(PsxRootX(1-i)-PsxRootX(i))*65536L,(s32)(PsxRootY(1-i)-PsxRootY(i))*65536L};
+            UnitVector(d);
+            NativeMove(i,d[0]*12);prop_frame[i].velocity=d[1]*12;
+            if(!PsxAirborne(1-i)||(PsxDistance()<=55&&!--mk_skill_step[i])){
+                mk_strike_kind[i]=21;mk_action_tick[i]=age=0;mk_prop_ready[i]=1;
+                if(mk_prop_y[i]>0)mk_prop_y[i]=0;
+            }
+        }
+        if(mk_strike_kind[i]==20){frame=age/4;if(frame>2)frame=2;}
+    }
+    Read(PSX_ROBO_GRAB_FRAMES+frame*2,&prop_frame[i].pose,2);
+    prop_frame[i].collision=prop_frame[i].pose|(prop_frame[i].velocity?0x8000:0);
+    if(frame==3&&age)prop_frame[i].pose|=0x2000;
 }
 SIZE_TUNED("no-tree-forwprop") static __attribute__((noinline)) void PsxTeleportRise(u8 i){
     /* match_me_with_him takes his facing too, so the 51 pixels (less one
@@ -117,6 +160,7 @@ static void PsxPropFinish(u8 i){
 static void PsxPropStep(u8 i){
     if(!PsxControlled(i))return;
     if(!mk_prop_ready[i])PsxPropStart(i);
+    if(PsxRoboGrab(i)){CyraxGrabStep(i);goto landing;}
     u8 waiting=!!(prop_frame[i].pose&0x4000);
     if(prop_rule[i].landing&&mk_action_tick[i]==prop_rule[i].landing){prop_origin[i]=0;prop_fraction[i]=mk_jump_fraction[i];}
     PsxPropRead(i);
@@ -129,6 +173,7 @@ static void PsxPropStep(u8 i){
     }
     PsxPropVelocity(i);
     if((prop_frame[i].pose&0x9000)==0x8000){PsxPropFinish(i);return;}
+landing:
     if((prop_frame[i].pose&0x2000)&&mk_prop_y[i]>=0&&((prop_rule[i].flags&64)||mk_action_tick[i]<prop_rule[i].landing)){
         if(prop_rule[i].flags&128){AirSlamLand(i);return;}
         /* Dynamic landing controllers enter now; fixed programs retain their native tail. */
@@ -139,6 +184,7 @@ static void PsxPropStep(u8 i){
     if((prop_rule[i].flags&6)&&mk_action_tick[i]>=prop_rule[i].landing){
         /* MKSTAT allow_moves: reuse the existing six/three-field landing
            controller instead of locking inputs through the SPI tail. */
+        AudioEffect(MK_FOOTSTEP_BASE+2);
         u8 angle=prop_rule[i].flags&4;
         PsxPropFinish(i);mk_native_jump[i]=1;mk_native_y[i]=mk_stance[i]=0;
         mk_jump_fields[i]=mk_movement_step[i]=40;jump_dx[i]=!!angle;
@@ -185,7 +231,9 @@ static void PsxActionContact(u8 i,u8 action,u8 blocked){
 static u16 PsxActionAdvance(u8 i){
     if(PsxControlled(i)){
         if(prop_frame[i].pose&0x8000){PsxPropFinish(i);return 0;}
-        if(!(prop_frame[i].pose&0x4000))mk_action_tick[i]++;
+        /* The native pursuit loop has no time limit. Keep its final lunge
+           picture and PC sleep when the shared byte clock reaches255. */
+        if(!(prop_frame[i].pose&0x4000)&&!(mk_strike_kind[i]==20&&mk_action_tick[i]==255))mk_action_tick[i]++;
     }else mk_action_tick[i]++;
     return 0;
 }

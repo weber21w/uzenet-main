@@ -1,15 +1,18 @@
 """Real pad input, source run speed/stamina and independent HUD pixel checks."""
+import os
 from pathlib import Path
 import numpy as np
 from PIL import Image
 
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+OUT=Path(os.environ.get('UMK3_CHECK_ASSETS',Path(__file__).resolve().parents[1]/'build/actors'))
 
 
 def exercise(api,symbols,reset):
     cases=[]
     from native_fixture import Scene
+    from native_picture import Pictures
     scene=Scene(api,symbols)
+    pictures=Pictures(OUT)
     def read(name,n=1):return scene.read(name,n)
     def value(name,player=0):return read(name,2)[player]
     def write(name,values):scene.write(name,values)
@@ -52,14 +55,15 @@ def exercise(api,symbols,reset):
         colors=np.stack(((p&7)*255//7,((p>>3)&7)*255//7,(p>>6)*85),axis=-1).astype(np.uint8)
         Image.fromarray(colors[image]).resize((640,512),Image.Resampling.NEAREST).save(OUT/f'run-{fighter}.png')
     # Physical diamond positions, with the user's exact PS1-to-SNES mapping.
-    # Expected native animation IDs distinguish all four face-button actions.
+    # Native action/strike IDs distinguish all four face-button actions.
     for player in (0,1):
         for raw,ps1,animation in ((2,0x80,14),(512,0x10,17),(256,0x20,18),(1,0x40,15)):
             clean(1,player)
             input_(player,raw)
             until(lambda:pad(player)==ps1,('pad sample',player,raw))
             scene.capture()  # An already captured earlier picture may present first.
-            assert value('mk_psx_animation',player)==animation,(player,raw,'face-button action',{k:list(read(k,4 if k in ('mk_x','previous','previous2') else 2)) for k in ('mk_action','mk_action_tick','mk_strike_kind','mk_stance','mk_button_mode','mk_psx_animation','mk_movement_done','oldmotion','attack_facing','previous','previous2')})
+            kind={14:0,15:1,17:2,18:3}[animation]
+            assert value('mk_strike_kind',player)==kind and value('mk_action',player)==(1 if kind<2 else 2),(player,raw,'native face-button action/strike',value('mk_action',player),value('mk_strike_kind',player))
         for raw,ps1,stance in ((1024,0x0a,0),(2048,0x05,2),(3072,0x0f,2)):
             clean(1,player)
             input_(player,raw)
@@ -68,7 +72,7 @@ def exercise(api,symbols,reset):
             assert value('mk_stance',player)==stance and value('mk_running',player)==0
         cases.append(dict(player=player,test='Square=Y Triangle=X Circle=A Cross=B; L Run R Block'))
     print('Both pad mappings and shoulder roles passed',flush=True)
-    for fighter in (1,2,3,5):
+    for fighter in (1,2,3,5,6,4,7,8):
         for mirror in (False,True):
             player=int(mirror)  # Exercise both pads and both facing directions.
             clean(fighter,player,mirror)
@@ -83,7 +87,7 @@ def exercise(api,symbols,reset):
             assert delta==expected,(fighter,mirror,delta,expected,'native run velocity')
             assert value('mk_stamina',player)==stamina-6
             drawn=scene.capture()
-            assert value('mk_psx_animation',player)==39
+            assert pictures.shown(scene,player) in pictures.animation(fighter,39),'native run picture'
             meter(drawn)
             if not mirror:picture(fighter)
             # Source JOY_RUN stays active when Run is released but Forward stays held.
@@ -132,6 +136,11 @@ def exercise(api,symbols,reset):
     assert value('mk_running')==0
     # Enter a real round reset through RoundStep/RoundAdvance, not by replacing bars.
     input_(0,0);input_(1,0)
+    # This fixture jumps directly past the victory delay. Stop the actual
+    # streams as well as its diagnostic: a still-playing Run voice otherwise
+    # correctly keeps MK_SFX_IDLE false after AudioService recomputes it.
+    write('spiram_adpcm_sfx_active',[0,0]);write('spiram_adpcm_sfx_volume',[0,0])
+    write('sfx_left',[0]*4);write('queued_name',[255])
     write('mk_stamina',[3,7]);write('mk_run_delay',[30,30]);write('mk_running',[1,1])
     write('mk_round_state',[2]);write('mk_round_tick',[120,0]);write('mk_sfx',[255])
     write('mk_ending_done',[1,1]);write('mk_round_wins',[0,0]);write('mk_round_winner',[0]);write('mk_flawless',[0])

@@ -1,6 +1,8 @@
-/* Three independent SRAM-fed decoders: ADPCM4 music + two ADPCM2 voices.
+/* Bit-exact portable reference: tools/reference/audio_mixer.c.
+ * Three independent SRAM-fed decoders: ADPCM4 music + two ADPCM2 voices.
  * One packed-byte fetch per line: music, fighter 0, music, fighter 1.
- * No SPI access or foreground decoder work. VSYNC retains the stock ABI. */
+ * No SPI access or foreground decoder work. Every full line decodes a sample,
+ * including VSYNC. r19 retains the kernel sync-mode bits through prefetch. */
 #include <avr/io.h>
 #include <defines.h>
 #if AUDIO_OUT_HSYNC_CYCLES != 240 || AUDIO_OUT_VSYNC_CYCLES != 62
@@ -40,7 +42,7 @@ update_sound_buffer_2:
  nop
  .endr
 .endm
-.macro DECODE NAME, STATE, ACC, DEST, PACK, BITS, SRAM=0, DEFER=0
+.macro DECODE NAME, STATE, ACC, DEST, PACK, BITS, SRAM=0, DEFER=0, EARLY=0
  .if \SRAM
  lds r16,\PACK
  .else
@@ -80,6 +82,11 @@ update_sound_buffer_2:
  subi ZH,-2
  .endif
  lpm r18,Z
+ .if \EARLY
+ /* Equalization edge at cycle60 from entry, as in the inherited mixer. */
+ sbrc r19,0
+ sbi SYNC,SYNC_PIN
+ .endif
  sts \STATE,r18
  lds \DEST,\ACC
  .if !\DEFER
@@ -89,7 +96,7 @@ update_sound_buffer_2:
 .endm
 .macro DECODE_ALL
  DECODE music,spiram_adpcm_music_adpcm_state,spiram_adpcm_music_accumulator,r20,MUSIC,4
- DECODE aux,spiram_adpcm_sfx_adpcm_state,spiram_adpcm_sfx_accumulator,r21,SFX0,2
+ DECODE aux,spiram_adpcm_sfx_adpcm_state,spiram_adpcm_sfx_accumulator,r21,SFX0,2,0,0,1
  DECODE aux,spiram_adpcm_sfx_adpcm_state+1,spiram_adpcm_sfx_accumulator+1,r22,audio_sfx_packed1,2,1,1
 .endm
 /* T marks an empty ring; ZL preserves the tail, r17 the next packed byte.
@@ -109,7 +116,10 @@ update_sound_buffer_2:
 .Lempty\@:
  set
  clr r17
- PAD 6
+ /* Six cycles without clobbering the retained sync-mode register. */
+ .word 0xc000 /* Fixed two-cycle RJMP to the next instruction. */
+ .word 0xc000 /* Fixed two-cycle RJMP to the next instruction. */
+ .word 0xc000 /* Fixed two-cycle RJMP to the next instruction. */
 .Lprefetched\@:
  mov ZL,r18
 .endm
@@ -257,7 +267,11 @@ audio_commit_sfx1: SFX_COMMIT 1,audio_sfx_packed1,1
 .endm
 .macro PHASE_BODY HEAD,TAIL,RING,WORKER
  PREFETCH \HEAD,\TAIL,\RING
- PAD 3
+ /* Balance all modes; serration needs the extra cycle before mixing. */
+ nop
+ sbrc r19,2
+ .word 0xc000 /* Fixed two-cycle RJMP to the next instruction. */
+ sbrc r19,1
  sbi SYNC,SYNC_PIN
  add r22,r0
  sts spiram_adpcm_sfx_accumulator+1,r22
@@ -282,10 +296,7 @@ update_sound:
  push r20
  push r21
  clr r1
- sbrc ZL,0
- rjmp .Leq
- sbrs ZL,1
- rjmp .Ldouble
+ mov r19,ZL
  push r22
  /* All phases decode the same three lanes. Move this before dispatch rather
   * than emitting three copies; instruction count and sync-edge timing match. */
@@ -300,16 +311,4 @@ update_sound:
  add ZL,r16
  adc ZH,r1
  ijmp
-.Leq:
- PAD 44
- sbi SYNC,SYNC_PIN
-.Ldouble:
- clr r1
- pop r21
- pop r20
- pop r19
- pop r18
- pop r17
- pop r16
- ret
 #include "generated/three_luts.inc"

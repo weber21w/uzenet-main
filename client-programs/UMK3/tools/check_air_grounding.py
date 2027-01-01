@@ -6,11 +6,12 @@ Separate field-four probes test the original is_he_airborn Y-or-velocity gate.
 """
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 import numpy as np
 from PIL import Image
 from native_fixture import Scene
 
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+OUT=asset_dir()
 FIGHTERS=(1,2,3,5)
 
 
@@ -59,7 +60,7 @@ class CapScene(Scene):
             # The persistent process-picture snapshot retains the real ID.
             frame=drawn.word('mk_dispatch_pose',p)
             offset,w,left,h,top=struct.unpack_from('<IBbBb',self.data,self.graphics[slot]['directory']+frame*8)
-            assert self.val('mk_draw_air',p)==0 and self.val('draw_y',p)==38+top,(label,bank,'cap picture was shifted away from its own floor',frame,top,self.val('mk_draw_air',p),self.val('draw_y',p),list(self.raw('mk_action',2)),list(self.raw('mk_prop_y',4)),list(self.raw('mk_air_chain',2)),list(self.raw('mk_psx_animation',2)))
+            assert self.val('mk_draw_air',p)==0 and self.val('draw_y',p)==38+top,(label,bank,'cap picture was shifted away from its own floor',frame,top,self.val('mk_draw_air',p),self.val('draw_y',p),list(self.raw('mk_action',2)),list(self.raw('mk_prop_y',4)),list(self.raw('mk_air_chain',2)))
             assert struct.unpack('<II',self.raw('draw_address',8))[p]==offset,'rendered cap bitmap address differs from its native process picture'
             expected=self.background().copy();xs=struct.unpack('<hh',self.raw('draw_x',4));ys=self.raw('draw_y',2);ws=self.raw('draw_width',2);hs=self.raw('draw_height',2);addresses=struct.unpack('<II',self.raw('draw_address',8))
             for q in self.draw_order():

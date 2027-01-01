@@ -6,12 +6,13 @@ from a generated Run timeline or the runtime's RunStep implementation.
 """
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 from source_run import image as run_image
 
 
 def exercise(api,symbols,reset):
-    out=Path(__file__).resolve().parents[1]/'build/actors';scene=Scene(api,symbols)
+    out=asset_dir();scene=Scene(api,symbols)
     native=json.loads((out/'reactions.json').read_text())['fighters'];run_data=json.loads((out/'run.json').read_text())['fighters'];ground_data=json.loads((out/'ground.json').read_text())['fighters'];cases=[]
     def raw(n,c=2):return scene.raw(n,c)
     def val(n,p=0):return raw(n)[p]
@@ -23,7 +24,7 @@ def exercise(api,symbols,reset):
     def field(p=0,key=0,probe=False):
         run('mk_input_ready');keys=[0,0];keys[p]=key;scene.write('mk_input_raw',struct.pack('<HH',*keys))
         if probe:
-            t=1-p;pair('mk_projectile',t,val('mk_fighter',t)+1);pair('mk_projectile_age',t,10);pair('mk_projectile_flip',t,0)
+            t=1-p;pair('mk_projectile',t,{1:2,2:3,3:4,4:15,5:6,6:7,7:17,8:18}[val('mk_fighter',t)]);pair('mk_projectile_age',t,10);pair('mk_projectile_flip',t,0)
             words('mk_projectile_x',t,(scene.camera()>>16)+160);words('mk_projectile_y',t,-1000)
         run('mk_simulated')
     def setup(f,p,mirror,first=0,gap=180,air=True):
@@ -32,8 +33,8 @@ def exercise(api,symbols,reset):
         pair('mk_action',1-p,14);pair('mk_stun',1-p,250);words('mk_prop_y',1-p,-180 if air else 0)
         return 64 if mirror else 128
     guard=symbols['__bss_end']&4095;api.command(f'WRITE_MEM SRAM {guard} '+' '.join(['165']*16))
-    for slot,f in enumerate((1,2,3,5)):
-        frames=native[slot]['animations'][39];rate=4 if f==5 else 3
+    for slot,f in enumerate((1,2,3,5,6,4,7,8)):
+        frames=native[slot]['animations'][39];rate=run_data[slot]['rate']
         for p in (0,1):
             for mirror in (False,True):
                 for stamina,delay in [(48,0),(20,0),(20,3)]:
@@ -64,7 +65,7 @@ def exercise(api,symbols,reset):
                     assert scene.q16(p)==x,'stance first wake did not enter new Run'
                     cases.append(dict(test='Run setup/wake/release/return picture, velocity and turbo ordering',fighter=f,player=p,mirror=mirror,initial_stamina=stamina,initial_delay=delay))
         print(f'Native Run process and post-dispatch turbo fields passed for fighter {f}',flush=True)
-    for slot,f in enumerate((1,2,3,5)):
+    for slot,f in enumerate((1,2,3,5,6,4,7,8)):
         for mirror in (False,True):
             p=int(mirror);forward=setup(f,p,mirror,1-p);field(p,forward|1024)
             held=word('native_walk_saved',p)&32767;x=scene.q16(p);v=velocity(p)

@@ -6,13 +6,14 @@ checks dispatch age, both faces/players, block outcome and the remaining sleep.
 """
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 from psx_assets import Disc,Fighter
 from source_geometry import multipart_bounds,world_hurt,intersects
 
 
 def exercise(api,symbols,reset):
-    root=Path(__file__).resolve().parents[1];out=root/'build/actors';scene=Scene(api,symbols)
+    root=Path(__file__).resolve().parents[1];out=asset_dir();scene=Scene(api,symbols)
     data=json.loads((out/'casts.json').read_text());casts={r['character']:r for r in data['fighters']}
     disc=Disc(next((root/'assets/ps1-data').glob('*Track 01*.bin')));exe=disc.get('MK3.EXE')
     fighters={f:Fighter(disc.get(n+'/'+n+'.BIN'),exe) for f,n in ((2,'SUBZERO'),(5,'LKANG'))};disc.file.close()

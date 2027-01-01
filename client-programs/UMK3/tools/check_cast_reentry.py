@@ -1,6 +1,7 @@
 """Native unguarded cast startup while the previous free projectile advances."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 from source_movement import flight
 
@@ -19,7 +20,7 @@ def exercise(api,symbols,reset):
     # fighter, variant, history, raw button, slave-creation field, X/Y offset
     variants=[(1,0,0x23,2,3,0,0),(2,0,0x21,1,9,38,47),(3,0,0x21,1,12,0,0),
         (5,0,0x11,2,12,0,0),(5,12,0x11,1,12,23,40),(5,16,0x11,2,8,32,-34)]
-    out=Path(__file__).resolve().parents[1]/'build/actors';grounds={x['engine_slot']:x['ground'] for x in json.loads((out/'reactions.json').read_text())['fighters']}
+    out=asset_dir();grounds={x['engine_slot']:x['ground'] for x in json.loads((out/'reactions.json').read_text())['fighters']}
     guard=symbols['__bss_end']&4095;api.command(f'WRITE_MEM SRAM {guard} '+' '.join(['165']*16))
     for p in (0,1):
         for f,variant,history,button,creation,dx,dy in variants:

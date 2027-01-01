@@ -20,8 +20,9 @@ static u8 blood_old_active[2][2];
 static void BloodReset(void){memset((void *)mk_blood_age,0,2);}
 SIZE_TUNED("no-tree-ter") static void BloodHit(u8 target,u8 flip,u8 heavy,u8 low){
     mk_blood_age[target]=1;mk_blood_heavy[target]=heavy;mk_blood_flip[target]=flip;
-    mk_blood_x[target]=mk_x[target]&~1;
-    mk_blood_y[target]=(low?62:36)-mk_jump_height[target];
+    /* Keep world X intact; bounds/blitting align after subtracting camera. */
+    mk_blood_x[target]=mk_x[target];
+    mk_blood_y[target]=(low?62:36)-(mk_launch_height[target]?mk_launch_height[target]:mk_jump_height[target]);
 }
 static void BloodStep(void){
     for(u8 i=0;i<2;i++)if(mk_blood_age[i]){
@@ -31,7 +32,7 @@ static void BloodStep(void){
 static void BloodPrepare(void){memcpy(&blood_scene,&blood_state,sizeof blood_scene);}
 /* Columns of the 48-wide spray picture that hold paint: light, heavy, and
    the same two mirrored. */
-static const u8 blood_spans[4][2] PROGMEM={{24,42},{0,42},{6,24},{6,48}};
+#define blood_spans ((const u8 (*)[2])(runtime_rules+MK_RULE_BLOOD_SPANS))
 static void BloodBounds(u8 *lo,u8 *hi){
     for(u8 i=0;i<2;i++)for(u8 old=0;old<2;old++){
         if(!(old?blood_old_active[back-61][i]:draw_blood_age[i]))continue;
@@ -41,12 +42,12 @@ static void BloodBounds(u8 *lo,u8 *hi){
         u8 heavy=flags&2,flip=flags&4;
         if((s16)line<y||(s16)line>=y+(heavy?62:43))continue;
         const u8 *span=blood_spans[(flip?2:0)+(heavy?1:0)];
-        s16 l=x+pgm_read_byte(span),r=x+pgm_read_byte(span+1);if(l<0)l=0;if(r>160)r=160;
+        s16 l=x+span[0],r=x+span[1];if(l<0)l=0;if(r>160)r=160;
         if(l<*lo)*lo=l;if(r>*hi)*hi=r;
     }
 }
 /* The screen nibbles a 2-bit spray pair covers; a mirrored spray swaps them. */
-static const u8 blood_nibbles[2][4] PROGMEM={{0,0x0f,0xf0,0xff},{0,0xf0,0x0f,0xff}};
+#define blood_nibbles ((const u8 (*)[4])(runtime_rules+MK_RULE_BLOOD_NIBBLES))
 static __attribute__((noinline)) void BloodBlit(u8 lo,u8 hi){
     for(u8 i=0;i<2;i++)if(draw_blood_age[i]){
         s16 y=(s16)line-draw_blood_y[i];if(y<0||y>=(draw_blood_heavy[i]?62:43))continue;
@@ -54,14 +55,14 @@ static __attribute__((noinline)) void BloodBlit(u8 lo,u8 hi){
         Read(a,bits,6);
         s16 screen=ScreenX(draw_blood_x[i])&~1;s16 l=lo-screen,r=hi-screen;
         const u8 *span=blood_spans[(draw_blood_flip[i]?2:0)+draw_blood_heavy[i]];
-        u8 left=pgm_read_byte(span),right=pgm_read_byte(span+1);
+        u8 left=span[0],right=span[1];
         if(l<left)l=left;if(r>right)r=right;
         if(!(bits[0]|bits[1]|bits[2]|bits[3]|bits[4]|bits[5]))continue;
         u8 *dst=row+(screen+l-lo)/2,ink=FighterByte(i,FIGHTER(blood)),flip=!!draw_blood_flip[i];
         for(u8 p=l;p<r;p+=2){
             u8 src=flip?46-p:p;
             u8 mask=(bits[src>>3]>>(6-(src&7)))&3;
-            u8 m=pgm_read_byte(&blood_nibbles[flip][mask]);
+            u8 m=blood_nibbles[flip][mask];
             *dst=(*dst&~m)|(ink&m);
             dst++;
         }

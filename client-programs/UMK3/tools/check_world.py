@@ -1,10 +1,11 @@
 """Real single-UZE arena loading, stage selection, camera pixels and erasure."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 import numpy as np
 from PIL import Image
 
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+OUT=asset_dir()
 
 
 def exercise(api,symbols,reset):
@@ -118,6 +119,8 @@ def exercise(api,symbols,reset):
         palette=np.frombuffer(read('walk_palette',16),np.uint8).astype(int)
         colors=np.stack(((palette&7)*255//7,((palette>>3)&7)*255//7,(palette>>6)*85),axis=-1).astype(np.uint8)
         Image.fromarray(colors[raster()]).resize((640,512),Image.Resampling.NEAREST).save(OUT/(r['name']+'-emulator.png'))
+        underflows=[val('mk_audio_underflows'),val('audio_music_underruns'),*read('audio_sfx_underruns',2)]
+        assert underflows==[0,0,0,0],('arena audio underflow',stage,underflows)
         print(f'Native arena load and camera pixels passed: {r["title"]}',flush=True)
     assert val('mk_stage')==initial,'stage cycle did not wrap'
     api.command('SET_INPUT 0 8 120');api.frames(6);api.command('CLEAR_INPUT 0');api.frames(3)

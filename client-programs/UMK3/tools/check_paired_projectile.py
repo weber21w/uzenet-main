@@ -1,13 +1,14 @@
 """Independent older projectiles must transfer a captured victim's process."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 
 
-def exercise(api,symbols,reset,pictures=False):
-    out=Path(__file__).resolve().parents[1]/'build/actors';s=Scene(api,symbols);cases=[]
-    mismatches=[];displaced=[]
-    if pictures:
+def exercise(api,symbols,reset,pictures=False,fractions=False):
+    out=asset_dir();s=Scene(api,symbols);cases=[]
+    mismatches=[];displaced=[];offset_writes=[];release_fields=[]
+    if pictures or fractions:
         from psx_assets import Disc,Fighter
         from source_air_slam import pair as source_pair
         d=Disc(next((out.parents[1]/'assets/ps1-data').glob('*Track 01*.bin')));e=d.get('MK3.EXE')
@@ -55,7 +56,19 @@ def exercise(api,symbols,reset,pictures=False):
             assert word('mk_hits',p)==before+1,'consumed projectile hit again on its next visit'
             if pictures:
                 for age in range(3,12):
-                    field()
+                    if fractions and age in (8,10):
+                        run('mk_input_ready');s.store('mk_input_raw',[0,0,0,0]);run('PairedForce')
+                        before_x=s.q16(t);before_y=(word('mk_prop_y',t,True)<<16)+word('mk_jump_fraction',t)
+                        origin=int.from_bytes(raw('react_origin',8)[t*4:t*4+4],'little',signed=True)
+                        row=pair_rows[age];face=val('attack_facing',t)
+                        expected_x=(((s.q16(p)>>16)+(row['x'] if face else -row['x']))<<16)+(before_x&65535)
+                        expected_y=((word('mk_prop_y',p,True)+drop+row['y'])<<16)+(before_y&65535)
+                        api.command('STEP_OUT');api.wait()
+                        actual_y=(word('mk_prop_y',t,True)<<16)+word('mk_jump_fraction',t)
+                        actual_origin=int.from_bytes(raw('react_origin',8)[t*4:t*4+4],'little',signed=True)
+                        offset_writes.append(dict(player=p,mirror=mirror,owner_first=owner_first,field=age,before_x=before_x,before_y=before_y,expected_x=expected_x,actual_x=s.q16(t),expected_y=expected_y,actual_y=actual_y,expected_origin=origin+expected_y-before_y,actual_origin=actual_origin))
+                        run('mk_simulated')
+                    else:field()
                     if age>=8:
                         expected=atlas[hex(pair_rows[age]['victim'])];actual=word('mk_dispatch_pose',t)
                         row=pair_rows[age]
@@ -67,9 +80,21 @@ def exercise(api,symbols,reset,pictures=False):
                             dx=(s.q16(t)-s.q16(p))/65536-side*row['x'];dy=word('mk_prop_y',t,True)-word('mk_prop_y',p,True)-drop-row['y']
                             displaced.append((age,round(dx,2),dy))
                         if actual!=expected:mismatches.append(dict(**observed,field=age,expected=expected,actual=actual,x=s.q16(t),y=word('mk_prop_y',t,True),face=val('mk_dispatch_face',t)))
+                # MKSLAM xfer_to_thrown stops the existing victim process.
+                # If it has already run, old reaction physics must not move
+                # it again before the queued air-slam flight starts.
+                before_release=(word('mk_prop_y',t,True)<<16)+word('mk_jump_fraction',t)
+                for age in (12,13):
+                    field()
+                    n=age-11 if owner_first else age-12
+                    expected_y=before_release+n*0x28ccc+0x6ccc*n*(n+1)//2
+                    actual_y=(word('mk_prop_y',t,True)<<16)+word('mk_jump_fraction',t)
+                    release_fields.append(dict(player=p,mirror=mirror,owner_first=owner_first,field=age,expected_y=expected_y,actual_y=actual_y))
+                    assert actual_y==expected_y,('queued release retained old reaction physics',p,mirror,owner_first,age,actual_y,expected_y)
     # Save all order/face observations even when the regression assertion fails.
-    (out/('paired-picture-observations.json' if pictures else 'paired-projectile-observations.json')).write_text(json.dumps(dict(uze_sha256=__import__('hashlib').sha256((out/'UMK3.UZE').read_bytes()).hexdigest(),cases=cases,picture_mismatches=mismatches,forced_offsets=displaced),indent=2)+'\n')
+    (out/('paired-fraction-observations.json' if fractions else 'paired-picture-observations.json' if pictures else 'paired-projectile-observations.json')).write_text(json.dumps(dict(**__import__('check_artifact_binding').identify(out,diagnostic=(out/'diagnostic-inputs.json').exists()),cases=cases,picture_mismatches=mismatches,forced_offsets=displaced,offset_writes=offset_writes,release_fields=release_fields),indent=2)+'\n')
     assert all(c['reaction'] or c['pending'] for c in cases),('older projectile failed to fastxfer captured victim',cases)
     assert not mismatches,('paired native animation writes/picture holds diverged after projectile reaction',mismatches)
     assert all(abs(dx)<=8 and abs(dy)<=10 for _,dx,dy in displaced),('paired native offset writes diverged after projectile reaction',displaced)
-    return dict(passed=True,cases=cases)
+    assert all(r['expected_x']==r['actual_x'] and r['expected_y']==r['actual_y'] and r['expected_origin']==r['actual_origin'] for r in offset_writes),('ANI_OFFSET_XY lost victim fractions or reaction origin',offset_writes)
+    return dict(passed=True,cases=cases,offset_writes=offset_writes,release_fields=release_fields)

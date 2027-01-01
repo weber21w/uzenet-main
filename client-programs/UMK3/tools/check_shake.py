@@ -7,6 +7,7 @@ alone. Landings restart a six-pixel shake and play a ground thud.
 """
 import json,re,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -31,7 +32,7 @@ def shakes():
 
 def exercise(api,symbols,reset):
     scene=Scene(api,symbols);native=shakes();cases=[]
-    reactions=json.loads((ROOT/'build/actors/reactions.json').read_text())['fighters']
+    reactions=json.loads((asset_dir()/'reactions.json').read_text())['fighters']
     def val(n,p=0):return scene.raw(n,p+1)[p]
     def run(n):api.command('STEP_INTO');api.command(f'RUN_TO {symbols[n]//2}');api.wait()
     def field():

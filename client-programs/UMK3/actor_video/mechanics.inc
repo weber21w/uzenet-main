@@ -16,27 +16,20 @@ s16 mk_cast_x[2],mk_cast_y[2];
 u16 mk_cast_fraction[2];
 enum { ACT_FALL=4,ACT_UPPER,ACT_SWEEP,ACT_LOW,ACT_AIR_PUNCH,ACT_AIR_KICK,
        ACT_THROW,ACT_SHOT,ACT_RUSH,ACT_EXTRA,ACT_FROZEN,ACT_SPEARED,ACT_ROUNDHOUSE,ACT_THROWN,ACT_PULL,ACT_COMBO };
-static u8 sky_break[2];
 u8 mk_strike_kind[2]; /* HP, LP, HK, LK, uppercut, roundhouse, crouch HK/LK */
 /* Cast producers assign canonical subtypes; this helper is used by shots. */
 static u8 PsxSkyCast(u8 i){return mk_strike_kind[i]>=17;}
 /* Bit2 is native p_power4; bit0 retains object M_NOCOL across takeovers.
  * Only Kano sets p_power4 and only Sonya writes M_NOCOL in this roster.
  * Source reaction chores/back_to_normal clear both together. */
-volatile u8 native_power[2];
-static u8 punch_low[2];
-volatile u8 mk_punch_variant[2],mk_punch_pending[2];
-volatile u8 mk_skill_step[2],mk_skill_tick[2],mk_stun[2];
 /* Persistent shot identity: 1..7 normal fighters, 8 Goro, 9 Shang. */
-u8 mk_projectile[2],mk_projectile_age[2],mk_projectile_flip[2];
+u8 mk_projectile_flip[2];
 s16 mk_projectile_x[2];
 s16 mk_projectile_y[2];
 u8 mk_timer=99,mk_timeout;
-static u16 motion_history[2];
-static u8 clock_fraction,motion_age[2];
-volatile u16 mk_lk_stamp[2],mk_zap_stamp[2];
+static u8 clock_fraction;
+u16 mk_lk_stamp[2],mk_zap_stamp[2];
 static __attribute__((noinline)) u16 PsxElapsed(u16 stamp){return stamp?mk_input_clock-stamp:0x780;}
-static u8 motion_total[2],motion_last_age[2];
 /* Oldest of the last three accepted direction closes, in native55Hz ticks.
  * Clear of FATFS/frozen shading and the projectile drawing cache. */
 _Static_assert(sizeof(FATFS)+80<=122,"Third command age overlaps frozen shading");
@@ -45,13 +38,22 @@ __asm__(".global mk_motion_third_age\n.set mk_motion_third_age, walk_cache+122")
 volatile u8 mk_input_phase,mk_input_tick;
 typedef struct __attribute__((packed)){u32 offset;u8 width,height;} PsxShotDraw;
 /* FATFS and its frozen-pixel scratch end before this resident drawing cache. */
-PsxShotDraw shot_draw[4] __asm__("mk_shot_draw");
+enum { SHOT_DRAW_SLOTS=5 };
+__asm__(".global mk_shot_slots\n.set mk_shot_slots,5");
+PsxShotDraw shot_draw[SHOT_DRAW_SLOTS] __asm__("mk_shot_draw");
 /* Independent frozen copies do not consume either free-projectile slot.
  * X is the full translated native root; Y is relative to Sub-Zero's floor. */
 typedef struct __attribute__((packed)){s32 x,y;u16 picture;u8 age,death;} MkClone;
-volatile MkClone mk_clone[2];
+MkClone mk_clone[2];
 static u8 clone_first; /* Z0 ties: newest equal-Y object is behind the older. */
 _Static_assert(sizeof(MkClone)==12,"Independent clone state ABI");
+/* Bomb x speeds are exact multiples of 1/256 pixel, including both
+   bounces. Keep their fractional roots independently of the normal net. */
+typedef struct __attribute__((packed)){s16 x,y;u16 fraction,speed;u8 age,flags,path;} MkBomb;
+MkBomb mk_bomb[2]; /* flags: facing bit0, owner bit1, spent collision bit2 */
+_Static_assert(sizeof(MkBomb)==11,"Independent bomb state ABI");
+static u8 BombLive(const MkBomb *b){return b->age&&b->age<=PSX_BOMB_FIELDS+1+PSX_BOMB_STRIKES&&!(b->flags&4);}
+static u8 PsxBombCast(u8 i){return mk_fighter[i]==4&&mk_strike_kind[i]>=13;}
 static u8 ShotWidth(u8 i){return shot_draw[i].width;}
 static u8 ShotHeight(u8 i){return shot_draw[i].height;}
 /* Once a shot is gone, sky_break times its impact picture. Records 7..9 hold
@@ -62,14 +64,12 @@ static u8 RocketPicture(u8 i);
    grenade follow as 14, 15 and 16. */
 static u8 ShotKind(u8 i){return mk_projectile[i]?mk_projectile[i]-1:sky_break[i]?6+mk_fighter[i]:255;}
 static __attribute__((noinline)) u8 ShotPhase(u8 i){
-    u8 kind=ShotKind(i),age=mk_projectile_age[i];
-    if(kind>6&&kind!=16)return (sky_break[i]-1)/4;
-    if(kind==4)return sky_break[i]?1+((sky_break[i]&127)-1)/3:0;
+    u8 kind=ShotKind(i);
     if(kind==6)return RocketPicture(i);
-    if(age<2)return 0;
-    u8 n=(age-2)/pgm_read_byte(psx_shot_animation_rate+kind),count=pgm_read_byte(psx_shot_frames+kind)-1;
-    if(kind==2)return n<count?n+1:count;
-    return 1+n%count;
+    u8 age=mk_projectile_age[i];
+    if(!mk_projectile[i]){kind=18;age=sky_break[i];}
+    else if(kind==4)age=sky_break[i];
+    u8 phase;Read(PSX_SHOT_PHASES+((u16)kind<<8)+age,&phase,1);return phase;
 }
 static u16 ClockField(void){
     /* The kernel reads two bytes without masking interrupts. Retry a torn read
@@ -84,17 +84,21 @@ static u8 PsxOwnSlot(u8 i);
  * Frozen shading starts after FATFS and runs only after pose preparation. */
 _Static_assert(sizeof(PsxComboNode)==23,"Native combo rule ABI");
 static __attribute__((noinline)) const PsxComboNode *PsxComboAt(u8 i,u8 node){
-    Read(PSX_COMBO_TABLE+((u16)pgm_read_byte(psx_combo_starts+PsxOwnSlot(i))+node)*23,walk_cache,23);
+    Read(PSX_COMBO_TABLE+((u16)psx_combo_starts[PsxOwnSlot(i)]+node)*23,walk_cache,23);
     return (PsxComboNode *)walk_cache;
 }
-volatile u8 mk_no_combos,mk_combo_phase[2],mk_combo_outcome[2],mk_combo_buttons[2],mk_combo_last[2],mk_combo_node[2];
-volatile u8 mk_combo_hits[2],mk_damage_scale[2];
-volatile u8 mk_no_block[2],mk_air_chain[2];
+/* Emulator-controlled rule override; real matches leave this zero. */
+volatile u8 mk_no_combos;
+u8 mk_combo_last[2],mk_combo_node[2];
 #define mk_clone_stamp ((u16 *)(walk_cache+130))
+/* Sub-Zero alone uses the clone timer. Cyrax/Stryker use their otherwise
+   unused seats for l_block_fk; Cyrax also shares Kano's unused zap timer. */
+#define mk_block_fk_stamp mk_clone_stamp
+#define mk_net_stamp mk_zap_stamp
 #define special_kind (walk_cache+128) /* Exported variant chosen before process visits. */
 #define special_choice (walk_cache+166) /* Switch-process choices before fighter visits. */
 #define mk_unthrowable (walk_cache+156) /* Native M_NOFLIP, distinct from image facing. */
-volatile u16 mk_combo_pose[2];
+u16 mk_combo_pose[2];
 static void PsxComboBegin(u8 i,u8 knee);
 static u8 ThrowGetup(u8 i);
 static u8 NativeInputMode(u8 i);
@@ -106,7 +110,8 @@ static __attribute__((noinline)) u8 PsxPairedAction(u8 i){return mk_action[i]==A
 #define PsxBike(i) (PsxPairedAction(i)==13)
 #define PsxLiuBike(i) (PsxPairedAction(i)==15)
 #define PsxAirThrow(i) (PsxPairedAction(i)==17)
-#define PsxAirSlamFlight(i) (PsxPairedAction(i)>=18)
+#define PsxAirSlamFlight(i) ((u8)(PsxPairedAction(i)-18)<2)
+static __attribute__((noinline)) u8 PsxRoboGrab(u8 i){return (u8)(PsxPairedAction(i)-20)<2;}
 static void AirSlamLand(u8 i);
 static void StartAction(u8 i,u8 action);
 #define PsxClone(i) (PsxPairedAction(i)==16)
@@ -158,9 +163,15 @@ static void PsxGetupExit(u8 i,u16 keys,u8 entry){
         else NativeGroundBegin(i,1);
     }else{FaceOther(i);NativeJumpStart(i,keys);}
 }
+/* Group0 is shared by ordinary ground and air attacks. Reuse the Run voice
+   group's cached index and existing quick samples; no new asset table. */
+static __attribute__((noinline)) void AirQuickVoice(u8 i){
+    u8 group=FighterByte(i,FIGHTER(run_sfx))-MK_RUN_VOICE_BASE;
+    if(group!=MK_JUMP_SILENT_GROUP)audio_sfx_request=MK_QUICK_VOICE_BASE+group*2+(mk_game_ticks&1);
+}
 static void StartAction(u8 i,u8 action){
     if((action==ACT_SHOT&&mk_strike_kind[i]==16)||(action==ACT_RUSH&&(mk_strike_kind[i]>=16||FighterHas(i,FT_TELEPORT_PUNCH))))PsxFlightOrigin(i);
-    if(action==ACT_AIR_PUNCH||action==ACT_AIR_KICK)air_saved[i]=dispatch_pose[i];
+    if(action==ACT_AIR_PUNCH||action==ACT_AIR_KICK){air_saved[i]=dispatch_pose[i];AirQuickVoice(i);}
     if(action==ACT_RUSH)prop_saved[i]=dispatch_pose[i];
     PsxReactionCancel(i);
     /* MOVES init_special sets M_NOBLOCK; JOY ordinary punches and MKSTAT
@@ -174,6 +185,7 @@ static void StartAction(u8 i,u8 action){
     attack_facing[i]=action==1&&mk_strike_kind[i]<2?dispatch_face[i]:!NativeOtherRight(i);
     if(!AirAttack(i)){if(action!=ACT_THROWN)mk_front_player=i;mk_native_jump[i]=mk_stance[i]=mk_jump_height[i]=0;NativeStop(i);}
     mk_prop_ready[i]=0;
+    if(action==ACT_SHOT)cast_rule[i].length=0;
     if(action==ACT_RUSH){
         PsxPropStart(i);
         if(PsxAirThrow(i)){PsxPropRead(i);PairedContact(i,0);}
@@ -195,10 +207,25 @@ static u8 PsxAirborne(u8 i);
 static u8 PsxAirborne(u8 i){
     /* MKUTIL is_he_airborn tests integer Y OR nonzero vertical velocity. */
     if(PsxLift(i))return 1;
+    if(react_edge[i]&32)return !!prop_frame[i].velocity;
+    if(mk_action[i]==ACT_THROW&&(throw_rule.owner_flags&PSX_CYRAX_BODY)&&mk_throw_tick==14)return 1;
     if(mk_native_jump[i])return mk_movement_step[i]<=mk_jump_fields[i];
     if(PsxControlled(i))return !!(prop_frame[i].collision&0x8000);
     if(mk_reaction[i])return react_rule[i].landing&&mk_react_age[i]<react_rule[i].landing;
     return mk_throw_owner&&i!=mk_throw_owner-1&&(((throw_edge&32)&&!FighterHas(mk_throw_owner-1,FT_BIKE_CARRY))||((throw_edge&8)&&throw_victim_tick<=throw_rule.land));
+}
+/* Cyrax's low-descending-target guard reads object velocity, not height
+   alone. Base jumps and reaction flights have source-derived apex clocks. */
+static __attribute__((noinline)) u8 PsxDescending(u8 i){
+    if(react_edge[i]&16)return 0;
+    if(react_edge[i]&32)return prop_frame[i].velocity>0;
+    if(mk_native_jump[i])return mk_movement_step[i]>=21;
+    if(PsxRoboGrab(i))return prop_frame[i].velocity>0;
+    if(PsxControlled(i))return prop_frame[i].post_y>prop_frame[i].y||(prop_frame[i].post_y==prop_frame[i].y&&prop_frame[i].post_fraction>prop_frame[i].fraction);
+    if(mk_reaction[i])return mk_react_age[i]>=react_rule[i].descent;
+    /* With two fighters, a controllable Cyrax can only be pursuing his
+       own released body/air-slam victim: their positive-vy wakes are21/13. */
+    return mk_action[i]==ACT_THROWN&&(throw_edge&8)&&throw_victim_tick>=throw_rule.release+((throw_rule.owner_flags&1)?13:21);
 }
 #include "psx_clone.inc"
 #include "psx_combos.inc"
@@ -220,8 +247,8 @@ static void MotionInput(u8 i,u16 keys,u16 close){
     /* queue_and_jump queues accepted direction closes during reactions too.
        MKSONY pushes bits low-to-high, MKINIT pops high-to-low, and MKOS
        inserts new processes after the current one: Up, Right, Down, Left. */
-    static const u8 directions[4] PROGMEM={BTN_UP,BTN_RIGHT,BTN_DOWN,BTN_LEFT};
-    for(u8 n=0;n<4;n++)if(close&pgm_read_byte(directions+n)){
+    const u8 *directions=runtime_rules+MK_RULE_DIRECTIONS;
+    for(u8 n=0;n<4;n++)if(close&directions[n]){
         u8 d=n==0?4:n==2?2:n==3?3:1;
         motion_third_age[i]=motion_total[i];
         motion_total[i]=motion_history[i]?motion_last_age[i]:0;motion_last_age[i]=0;
@@ -232,11 +259,16 @@ static void MotionInput(u8 i,u16 keys,u16 close){
 typedef struct __attribute__((packed)){u16 history,mask,legal,trigger;u8 window,result,flags,kind[2];} PsxCommand;
 _Static_assert(sizeof(PsxCommand)==13,"Native command record layout");
 SIZE_TUNED("no-ipa-cp") static __attribute__((noinline)) u8 SpecialInput(u8 i,u16 keys,u16 edge){
+    if(PsxRoboGrab(i)){
+        if((mk_prop_ready[i]&64)&&(edge&BTN_SL)&&PsxDistance()<=64&&(u16)(PsxRootY(i)-PsxRootY(1-i)+40)<=80){special_kind[i]=17;return ACT_RUSH;}
+        return 0;
+    }
     u8 released=!(keys&BTN_SR)&&(previous[i]&BTN_SR);
     if(!(edge&(BTN_A|BTN_SL|BTN_B|BTN_SR|BTN_X|MK_KEY_RUN))&&!released)return 0; /* Run triggers Smoke's invisibility. */
     if(FighterHas(i,FT_AIR_GRAB)&&(edge&BTN_X)){
         s16 own=PsxRootY(i),other=PsxRootY(1-i);
-        if(own<=PSX_GLOBAL_GROUND_Y-136&&other<PSX_GLOBAL_GROUND_Y-156&&(u16)(own-other+68)<=136&&PsxDistance()<=64&&mk_reaction[1-i]!=38){special_kind[i]=17;return ACT_RUSH;}
+        u8 smoke=FighterSmoke(i),range=68+smoke*6;
+        if(own<=PSX_GLOBAL_GROUND_Y-136&&other<PSX_GLOBAL_GROUND_Y-156+smoke&&(u16)(own-other+range)<=range*2&&PsxDistance()<=64+smoke*6&&mk_reaction[1-i]!=38){special_kind[i]=17;return ACT_RUSH;}
     }
     u8 airborne=PsxAirborne(i);
     u16 m=motion_history[i],buttons=keys&(BTN_A|BTN_SL|BTN_B|BTN_SR|BTN_X|MK_KEY_RUN);
@@ -263,9 +295,17 @@ SIZE_TUNED("no-ipa-cp") static __attribute__((noinline)) u8 SpecialInput(u8 i,u1
             if(kind==16&&(mk_combo_hits[1-i]||PsxElapsed(mk_clone_stamp[i])<256||mk_action[1-i]==ACT_FROZEN))continue;
         }
         if(FighterHas(i,FT_HOMING)&&(c.result==ACT_SHOT?mk_projectile[i]:mk_reaction[1-i]==59))continue;
-        /* One Cyrax shot at a time. robo2_hk_close: LK held over 0x10 ticks,
-           and no bomb on a netted opponent. */
-        if(FighterHas(i,FT_BOMB)&&(mk_projectile[i]||(c.trigger==BTN_B&&(!(keys&BTN_SR)||PsxElapsed(mk_lk_stamp[i])<=16||mk_reaction[1-i]==60))))continue;
+        /* Bombs have their own PID_ROBO_BOMB children. The bomb producer
+           tests the global limit after opening, and still plays a dud cast. */
+        if(FighterHas(i,FT_BOMB)&&(c.result&63)==ACT_SHOT){
+            u8 caught=PsxCaughtNet(1-i);
+            if(c.trigger==BTN_B&&(!(keys&BTN_SR)||PsxElapsed(mk_lk_stamp[i])<=16||caught))continue;
+            /* UMK3 MOVES q_robo_net: raw native55Hz cooldowns, three-hit
+               ceiling and no second net on ACT_CAUGHT_NET. */
+            if(!kind&&(mk_projectile[i]||mk_combo_hits[1-i]>=3||caught||PsxElapsed(mk_net_stamp[i])<80||PsxElapsed(mk_block_fk_stamp[i])<48))continue;
+        }
+        if(ZoomOwner(i)&&kind==14&&PsxElapsed(mk_block_fk_stamp[i])<32)continue;
+        if(kind==20&&(!PsxAirborne(1-i)||((u16)(PsxLift(1-i)+39)<79&&PsxDescending(1-i))))continue;
         special_kind[i]=kind;
         return c.result|((airborne&&(c.flags&128))?64:0);
     }
@@ -293,23 +333,29 @@ SIZE_TUNED("no-tree-forwprop") static __attribute__((noinline)) void ExtendedInp
     if(!action){
         u8 ordinary=mode&3;if(!ordinary)return;
         /* MKINIT remapped close order: LP, LK, HK, HP, Block, Run. */
-        u16 button=edge&BTN_SL?BTN_SL:edge&BTN_SR?BTN_SR:edge&BTN_B?BTN_B:edge&BTN_A?BTN_A:edge&BTN_X?BTN_X:0;
-        if(!button)return;
+        u8 button=edge&BTN_SL?0:edge&BTN_SR?1:edge&BTN_B?2:edge&BTN_A?3:edge&BTN_X?4:5;
+        if(button==5)return;
         u8 air=ordinary==3&&mk_stance[i]==4;
         u8 duck=ordinary==2||(ordinary==3&&(keys&BTN_DOWN));
         if(air){
             if(mk_native_jump[i]&&jump_dx[i]&&mk_movement_step[i]>=20&&mk_native_y[i]>-20)return;
-            if(button&(BTN_B|BTN_SR))action=ACT_AIR_KICK;
-            else if(button&(BTN_A|BTN_SL))action=ACT_AIR_PUNCH;
-        }else if(button==BTN_X){NativeGroundBegin(i,duck?3:2);return;}
-        else if(button&(BTN_B|BTN_SR)){
-            u8 high=button==BTN_B;mk_strike_kind[i]=high?2:3;
-            if(duck){action=ACT_LOW;mk_strike_kind[i]=high?6:7;}
-            else if(BackHeld(i,keys)){action=high?ACT_ROUNDHOUSE:ACT_SWEEP;mk_strike_kind[i]=high?5:10;}
-            else action=2;
-        }else{
-            punch_low[i]=button==BTN_SL;mk_strike_kind[i]=punch_low[i]?1:0;action=1;
-            if(duck){action=punch_low[i]?ACT_LOW:ACT_UPPER;mk_strike_kind[i]=punch_low[i]?11:4;}
+            if((u8)(button-1)<2)action=ACT_AIR_KICK;
+            else if(button==0||button==3)action=ACT_AIR_PUNCH;
+        }else if(button==4){NativeGroundBegin(i,duck?3:2);return;}
+        else{
+            /* LP,LK,HK,HP across forward/neutral, back and duck contexts.
+               Packed native action/kind pairs preserve the close priority. */
+#define INPUT_PAIR(a,k) ((u16)(a)|((u16)(k)<<8))
+            static const u16 normal_inputs[3][4] PROGMEM={
+                {INPUT_PAIR(1,1),INPUT_PAIR(2,3),INPUT_PAIR(2,2),INPUT_PAIR(1,0)},
+                {INPUT_PAIR(1,1),INPUT_PAIR(ACT_SWEEP,10),INPUT_PAIR(ACT_ROUNDHOUSE,5),INPUT_PAIR(1,0)},
+                {INPUT_PAIR(ACT_LOW,11),INPUT_PAIR(ACT_LOW,7),INPUT_PAIR(ACT_LOW,6),INPUT_PAIR(ACT_UPPER,4)}
+            };
+#undef INPUT_PAIR
+            if(button==0||button==3)punch_low[i]=button==0;
+            u8 context=duck?2:BackHeld(i,keys)?1:0;
+            u16 input=pgm_read_word(&normal_inputs[context][button]);
+            action=input;mk_strike_kind[i]=input>>8;
         }
     }
     /* MKJOY elbow_check/knee_check: SCX(0x4a), then 1/2 viewport. */
@@ -334,10 +380,23 @@ static __attribute__((noinline)) u8 SpearPull(u8 i){
     mk_projectile[i]=pull?18:0;mk_projectile_x[i]=PsxRootX(t)+(mk_projectile_flip[i]?56:-56); /* The tip at his front. */
     return pull;
 }
-static void MechanicsStep(u8 i,u8 entering){
+static void BombStart(u8 i){
+    u8 n=0;
+    if(BombLive(&mk_bomb[n]))n=1;
+    if(mk_projectile[i]||BombLive(&mk_bomb[n])){mk_prop_ready[i]=32;cast_rule[i].length-=4;return;}
+    MkBomb *b=&mk_bomb[n];
+    b->x=mk_cast_x[i];b->y=mk_cast_y[i];b->fraction=mk_cast_fraction[i];
+    b->speed=PsxDistance()<<(mk_strike_kind[i]==13?2:3);
+    Read(PSX_BOMB_CLASS_LOOKUP+(mk_jump_fraction[i]>>8),&b->path,1);
+    Read(PSX_BOMB_CLASS_PAGES+((u16)b->path<<8)+(u8)mk_jump_fraction[i],&b->path,1);
+    b->flags=attack_facing[i]|(i<<1);b->age=0;
+    /* Age zero is the creating child's first visit, before its first sleep. */
+    b->age=1;
+}
+static __attribute__((noinline)) void MechanicsStep(u8 i,u8 entering){
     /* Native reactions, paired victims and frozen actors own every live
        launcher height. The standalone MK1 launch process has no producer. */
-    if(mk_round_state&&mk_round_state!=1&&mk_round_state!=5)return;
+    if(mk_round_state&&mk_round_state!=1&&mk_round_state!=5&&!CpuOwns(i))return;
     PsxNormalMove(i);PsxComboMove(i);PsxPropStep(i);
     u8 a=mk_action[i],tick=mk_action_tick[i];
     if(a==ACT_FROZEN&&!entering)PsxFreezeStep(i);
@@ -345,6 +404,10 @@ static void MechanicsStep(u8 i,u8 entering){
         if(FighterHas(i,FT_ZAP_STAMP)&&tick==PSX_KANO_ZAP_STAMP)mk_zap_stamp[i]=mk_input_clock;
         if(tick==(PsxAirCast(i)?8:FighterByte(i,FIGHTER(cast_tick))))PsxCastSlave(i);
         if(tick==PsxCastRelease(i)){
+            if(PsxBombCast(i)){BombStart(i);return;}
+            /* do_proj_robo_net stamps after robo_open_chest, immediately
+               before creating its independent projectile object. */
+            if(FighterHas(i,FT_BOMB)&&!mk_strike_kind[i])mk_net_stamp[i]=mk_input_clock;
             if(PsxSkyCast(i)){
                 s8 dx=mk_strike_kind[i]==17?0:76;
                 if((mk_strike_kind[i]==19)==!!NativeOtherRight(i))dx=-dx;
@@ -353,14 +416,13 @@ static void MechanicsStep(u8 i,u8 entering){
                 mk_cast_fraction[i]=mk_jump_fraction[i];
             }
             mk_projectile_x[i]=mk_cast_x[i];mk_projectile_y[i]=mk_cast_y[i];shot_fraction[i]=mk_cast_fraction[i];mk_projectile_flip[i]=attack_facing[i];
-            mk_projectile[i]=PsxSkyCast(i)?5:FighterByte(i,FIGHTER(shot))+(FighterHas(i,FT_BOMB)&&mk_strike_kind[i]>=13); /* Shot kind 4 is the sky ice. */mk_projectile_age[i]=sky_break[i]=0;
-            if(mk_projectile[i]==16){
-                /* get_bomb_vel: distance<<16/0x20, halved for the mid bomb. */
-                mk_clone[i].x=((u32)PsxDistance()<<16)>>(mk_strike_kind[i]==13?6:5);
-            }
+            mk_projectile[i]=PsxSkyCast(i)?5:FighterByte(i,FIGHTER(shot)); /* Shot kind 4 is the sky ice. */mk_projectile_age[i]=sky_break[i]=0;
             if(mk_projectile[i]==17)mk_clone[i].x=PSX_GRENADE_SPEED; /* swat_bomb_proc: set_proj_vel */
             if(FighterHas(i,FT_HOMING))RocketStart(i);
         }
+        /* Sky SLADD/SLANI rematches the source slave after the child is
+           released too. Bit15 in its body program records those visits. */
+        if(PsxSkyCast(i)&&(PsxCastFrame(i,tick)&0x8000))PsxCastSlave(i);
     }
 }
 /* MKZAP kano_zap_proc/sonya_zap_proc/sz_zap_hit/make_dragon_explode after
@@ -384,35 +446,26 @@ SIZE_TUNED("no-tree-coalesce-vars") static void ShotImpact(u8 i){
    robo_bomb_explode's blast and five bgravb strike checks. Stryker's low
    and high grenade paths (swat_bomb_proc) follow the bomb's rows; a grenade
    that strikes nothing falls until it leaves the screen. */
-static __attribute__((noinline)) void BombStep(u8 i){
-    u8 age=mk_projectile_age[i];u16 n=age-1;
-    if(mk_projectile[i]==17)n+=PSX_GRENADE_ROW+(mk_strike_kind[i]?PSX_GRENADE_STRIDE:0); /* kind 1: high */
-    else if(age>PSX_BOMB_FIELDS){
-        mk_projectile[i]=0;sky_break[i]=1;mk_projectile_y[i]+=PSX_BOMB_EXPLOSION_DROP;
-        mk_clone[i].death=PSX_BOMB_STRIKES;AudioHit(MK_ROCKET_BOOM_SFX,i);return;
-    }
+static __attribute__((noinline)) void PathStep(u8 i,u16 n,s16 *x,s16 *y,u16 *fraction,s32 velocity,u8 face){
     s8 row[2];Read(PSX_BOMB_PATH+n*2,row,2);
-    mk_projectile_y[i]+=row[0];
+    *y+=row[0];
     if(row[1]&16)AudioHit(MK_BOMB_CLANG_SFX+(row[1]>>5),i); /* bomb_gravity klang 1/2 */
     if((row[1]&3)<3){
-        s32 v=mk_clone[i].x>>(row[1]&3),q=(s32)shot_fraction[i]+(mk_projectile_flip[i]?-v:v);
-        mk_projectile_x[i]+=q>>16;shot_fraction[i]=q;
+        s32 v=velocity>>(row[1]&3),q=(s32)*fraction+(face?-v:v);
+        *x+=q>>16;*fraction=q;
     }
-}
-static __attribute__((noinline)) u8 BombBlast(u8 i){
-    if(!FighterHas(i,FT_BOMB)||!mk_clone[i].death)return 0;
-    mk_clone[i].death--;
-    if(!PsxStrikeBox(i,&PsxExtendedRule(i,32+16,1)->box,mk_projectile_x[i],mk_projectile_y[i]-PSX_BOMB_EXPLOSION_DROP,mk_projectile_flip[i]))return 0;
-    mk_clone[i].death=0;return 1;
 }
 static void ProjectileStep(u8 i){
     if(!mk_projectile[i]){
-        if(sky_break[i]&&++sky_break[i]>pgm_read_byte(psx_shot_frames+6+mk_fighter[i])*4)sky_break[i]=0;
+        if(sky_break[i]&&++sky_break[i]>((pgm_read_byte(psx_shot_meta+6+mk_fighter[i])&252)+4))sky_break[i]=0;
         return;
     }
     mk_projectile_age[i]++;
     if(mk_projectile[i]==7){RocketStep(i);return;}
-    if((u8)(mk_projectile[i]-16)<2){BombStep(i);return;} /* Cyrax's bomb, Stryker's grenade */
+    if(mk_projectile[i]==17){
+        u16 n=mk_projectile_age[i]-1+PSX_GRENADE_ROW+(mk_strike_kind[i]?PSX_GRENADE_STRIDE:0);
+        PathStep(i,n,&mk_projectile_x[i],&mk_projectile_y[i],&shot_fraction[i],mk_clone[i].x,mk_projectile_flip[i]);return;
+    }
     if(mk_projectile[i]==5){
         if(sky_break[i]){if((++sky_break[i]&127)>=28)mk_projectile[i]=sky_break[i]=0;}
         else if(mk_projectile_age[i]==9){mk_projectile_y[i]+=217;AudioHit(MK_SKY_DOWN_SFX,i);}
@@ -423,7 +476,7 @@ static void ProjectileStep(u8 i){
 }
 SIZE_TUNED("no-tree-vrp,no-gcse") static void ProjectilePhysics(void){
     for(u8 i=0;i<2;i++)if(ShotKind(i)!=255){
-        if((u8)(mk_projectile[i]-16)<2)continue; /* BombStep moves the bomb and the grenade. */
+        if(mk_projectile[i]==17)continue; /* GrenadeStep moves the grenade. */
         u8 sky=mk_projectile[i]==5,rocket=mk_projectile[i]==7;
         if(rocket)RocketClimb(i);
         s32 v=rocket?mk_clone[i].x:!mk_projectile[i]?(FighterHas(i,FT_RING_DRIFT)?0x19999L:0):sky?(sky_break[i]&128?0x36666L:sky_break[i]||mk_projectile_age[i]<9?0:0x95999L):mk_projectile[i]==3||mk_projectile[i]==18?0x80000L:mk_projectile[i]==15?0x4ccccL:0x66666L;
@@ -452,6 +505,7 @@ static u16 SkillPose(u8 i){
 SIZE_TUNED("no-tree-vrp") static void ResolveRound(void){
     if(mk_damage[0]<100&&mk_damage[1]<100)return;
     u8 was_finish=mk_round_state==5;mk_round_state=1;mk_round_tick=0;
+    mk_bomb[0].age=mk_bomb[1].age=0;
     mk_round_winner=mk_damage[0]>=100?(mk_damage[1]>=100?255:1):0;
     for(u8 i=0;i<2;i++){if(mk_projectile[i])mk_projectile[i]=sky_break[i]=0;if(mk_action[i]!=ACT_FALL)mk_ending_step[i]=mk_ending_tick[i]=mk_ending_done[i]=0;}
     if(!was_finish&&mk_round_winner!=255&&mk_round_wins[mk_round_winner]==1){
@@ -475,24 +529,29 @@ SIZE_TUNED("no-tree-vrp") static void ResolveRound(void){
 static void ExtendedContact(u8 i,u8 hit){
         u8 target=1-i,a=hit,shot=a>=32,normal=!shot&&PsxNormalAction(a),combo=a==ACT_COMBO;
         const PsxExtendedStrike *extra=normal?0:combo?PsxComboStrike(i):PsxExtendedRule(i,a,shot);
-        PsxStrike strike;
-        if(normal)PsxNormalStrike(i,&strike);else memcpy(&strike,&extra->box,sizeof strike);
-        const PsxNormal *rule=normal?PsxNormalRule(i):0;
+        const PsxStrike *strike=(const PsxStrike *)mk_strike_scratch;
+        /* Normal body collision just loaded the timing rule and strike.
+           Extended/shot paths loaded extra above into the same scratch. */
+        const PsxNormal *rule=normal?mk_normal_rule:0;
         u8 strength=normal?rule->damage:extra->damage;
         u8 chip=normal?rule->chip:extra->chip;
         if(!shot)mk_hit_latched[i]=1;
         u16 defend=CombatKeys(target);
         u8 airborne=PsxAirborne(target);
-        u8 blocked=(defend&BTN_X)&&!mk_no_block[target]&&!airborne&&(!(strike.flags&2)||(defend&BTN_DOWN));
+        u8 blocked=(defend&BTN_X)&&!mk_no_block[target]&&!airborne&&(!(strike->flags&2)||(defend&BTN_DOWN));
         /* Human is_he_blocking uses raw controls and object flags. Drones
            must actually be in their high/low block action. */
-        u8 guarded=target&&!mk_game_mode?(!mk_action[target]&&mk_stance[target]>=2&&mk_stance[target]<=3&&(!(strike.flags&2)||mk_stance[target]==3)):blocked;
+        u8 guarded=target&&!mk_game_mode?(!mk_action[target]&&mk_stance[target]>=2&&mk_stance[target]<=3&&(!(strike->flags&2)||mk_stance[target]==3)):blocked;
+        /* MKSTAT update_l_block_fk runs on blocked angled air punches and
+           kicks, including a guard defeated by chip. Keep Sub-Zero's
+           independent decoy timestamp intact. */
+        if(guarded&&(u8)(a-ACT_AIR_PUNCH)<2&&jump_dx[i]&&(FighterHas(target,FT_BOMB)||FighterGrenade(target)))mk_block_fk_stamp[target]=mk_input_clock;
         if(guarded&&a!=32+16&&PsxChipSurvives(target,chip)){ /* r_robo_bomb blocks too. */
             mk_blocks[target]++;mk_damage[target]+=PsxPointDamage(target,chip);
             if(normal)PsxNormalContact(i,1);
             else if(combo)PsxComboContact(i);
             else if(!shot)PsxActionContact(i,a,1);
-            react_pending[target]=15+strike.block;
+            react_pending[target]=15+strike->block;
             AudioHit(shot&&mk_projectile[i]==5?MK_SKY_HIT_SFX+1:a==1?7:8,i);return;
         }
         /* strike_check leaves f_block set when raw chip defeats the guard. */
@@ -500,9 +559,9 @@ static void ExtendedContact(u8 i,u8 hit){
         u8 damage=PsxPointDamage(target,strength);
         mk_hits[i]++;if(mk_damage[target]<100)mk_damage[target]+=damage;
         if(strength&&damage&&a!=ACT_SWEEP&&a!=ACT_LOW&&!(a==1&&punch_low[i])&&!(a==2&&(mk_strike_kind[i]==3||mk_strike_kind[i]==9)))BloodHit(target,attack_facing[i],a==ACT_UPPER||a==ACT_ROUNDHOUSE||a==ACT_EXTRA,0);
+        u8 reaction=strike->hit;
         if(combo)PsxComboContact(i);
         else if(!normal&&!shot)PsxActionContact(i,a,guarded);
-        u8 reaction=strike.hit;
         if(combo&&airborne&&reaction>=40&&reaction<=43)reaction=47;
         else if(airborne&&(reaction==9||reaction==32||reaction==37||(normal&&reaction!=8&&reaction!=12)))
             reaction=(normal&&(reaction==2||reaction==3))?10:reaction==5?51:reaction==7?52:13;
@@ -520,11 +579,10 @@ static __attribute__((noinline)) void ExtendedContacts(u8 i,u8 projectile){
     u8 a=mk_action[i],hit=0;
     if(projectile){
         if(mk_projectile[i]&&PsxProjectileCollision(i)){hit=32+mk_projectile[i];if(mk_projectile[i]!=5){mk_projectile[i]=0;ShotImpact(i);}}
-        else if(BombBlast(i))hit=32+16;
     }else if(CanControl(i)&&!mk_hit_latched[i]){
         if(PsxNormalKind(i)<13){
             const PsxNormal *r=PsxNormalRule(i);u8 age=mk_action_tick[i];
-            if(age>=r->start&&age<=r->end&&PsxBodyCollision(i))hit=a;
+            if((CpuRapidOwns(i)?CpuRapidCheck(i):age>=r->start&&age<=r->end)&&PsxBodyCollision(i))hit=a;
         }else if(a==ACT_COMBO){
             if(mk_combo_phase[i]==2&&mk_action_tick[i]==PsxComboAt(i,mk_combo_node[i])->start&&PsxBodyCollision(i))hit=a;
         }else if((a==ACT_RUSH||(AirAttack(i)&&native_power[1-i]<4))&&PsxActionActive(i)&&PsxBodyCollision(i))hit=a;
@@ -538,6 +596,35 @@ static __attribute__((noinline)) void ExtendedContacts(u8 i,u8 projectile){
     if(hit){dispatch_hit=1;ExtendedContact(i,hit);}
 }
 
+static void BombStep(u8 n){
+    MkBomb *b=&mk_bomb[n];u8 i=(b->flags>>1)&1,age=b->age;
+    if(age<=PSX_BOMB_FIELDS){
+        /* The child sleeps before adding gravity. Its creation field only
+           integrates X. Exported row zero also has zero vertical delta. */
+        PathStep(i,(u16)b->path*PSX_BOMB_FIELDS+age-1,&b->x,&b->y,&b->fraction,(s32)b->speed*256L,b->flags&1);
+    }else if(age==PSX_BOMB_FIELDS+1)AudioHit(MK_ROCKET_BOOM_SFX,i);
+    else if(BombLive(b)){
+        if((!mk_round_state||mk_round_state==5)&&PsxStrikeBox(i,&PsxExtendedRule(i,48,1)->box,b->x,b->y,b->flags&1)){
+            b->flags|=4;dispatch_hit=1;ExtendedContact(i,48);
+        }
+    }
+    /* Checked ANIM_GROUND_EXP: nine pictures, four sleeps apiece. */
+    b->age=age>=PSX_BOMB_FIELDS+1+36?0:age+1;
+}
+static void ProjectileVisit(u8 i){ProjectileStep(i);ExtendedContacts(i,1);}
+static void ChildVisits(u8 i){
+    /* create_proj_proc inserts immediately after its owner: newest child
+       first. Merge independent bombs and the normal projectile by age. */
+    u8 first=mk_bomb[0].age<=mk_bomb[1].age?0:1,done=0;
+    for(u8 k=0;k<2;k++){
+        u8 n=first^k;MkBomb *b=&mk_bomb[n];
+        if(!b->age||((b->flags>>1)&1)!=i)continue;
+        if(!done&&(u16)mk_projectile_age[i]+1<=b->age){ProjectileVisit(i);done=1;}
+        BombStep(n);
+    }
+    if(!done)ProjectileVisit(i);
+}
+
 SIZE_TUNED("no-tree-vrp") static __attribute__((noinline)) void MechanicsClock(void){
     /* MKMAIN master_mercy_entry: eleven process_sleep(3) calls per digit.
        Each invocation consumes one queued gameplay field, including catch-up.
@@ -546,6 +633,7 @@ SIZE_TUNED("no-tree-vrp") static __attribute__((noinline)) void MechanicsClock(v
     if(mk_timer&&++clock_fraction>=33){clock_fraction=0;mk_timer--;}
     if(mk_timer)return;
     mk_timeout=1;mk_round_state=2;mk_round_tick=0;
+    mk_bomb[0].age=mk_bomb[1].age=0;
     /* round_is_over compares full native bars. The HUD fraction preserves
        ordering when two different native strengths round to the same bar. */
     s16 difference=mk_damage[0]-mk_damage[1];
@@ -556,7 +644,7 @@ SIZE_TUNED("no-tree-vrp") static __attribute__((noinline)) void MechanicsClock(v
         mk_native_jump[i]=mk_action[i]=mk_stance[i]=mk_jump_height[i]=mk_projectile[i]=sky_break[i]=0;motion_third_age[i]=motion_total[i]=motion_last_age[i]=0;
         mk_ending_step[i]=mk_ending_tick[i]=mk_ending_done[i]=0;
     }
-    if(mk_round_winner!=255){WinnerBegin(mk_round_winner);mk_round_wins[mk_round_winner]++;if(mk_roster[mk_round_winner]<=MK_FIGHTERS)AudioEffect(FighterSfx(mk_fighter[mk_round_winner],MK_WINS_SFX_BASE));}
+    if(mk_round_winner!=255){WinnerBegin(mk_round_winner);mk_round_wins[mk_round_winner]++;AudioEffect(FighterSfx(mk_fighter[mk_round_winner],MK_WINS_SFX_BASE));}
 }
 static __attribute__((noinline)) void GroundSeparation(u8 left){
 

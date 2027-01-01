@@ -5,8 +5,9 @@ screen-position fixtures, they never treat the viewport as a collision wall.
 """
 import json,struct,os
 from pathlib import Path
+from native_picture import asset_dir
 from source_world import camera_step,SCROLL_SPEEDS
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+OUT=asset_dir()
 
 
 def exercise(api,symbols):

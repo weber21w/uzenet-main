@@ -66,9 +66,43 @@ class PsxAudio(unittest.TestCase):
     def test_fight_themes_skip_round_announcer_intro(self):
         segments=cd_segments(self.disc.get('MK3.EXE'))
         self.assertEqual([segments[i] for i in range(3)],[(17,1100,32),(19,1100,32),(20,1100,32)])
+    def test_run_voice_and_footstep_tables_match_retail(self):
+        import struct
+        e=self.disc.get('MK3.EXE')
+        for values in ((1,18,19,20,21,22,23,24),(132,133,134,135),
+                       (3,0,3,2,4,1,0,5,5,4,1,7,3,6,5)):
+            pattern=struct.pack('<'+'H'*len(values),*values)
+            self.assertEqual(e.count(pattern),1,'native run sound/group table is absent or ambiguous')
+    def test_exported_run_samples_use_native_wess_events(self):
+        import json
+        from native_picture import asset_dir
+        from source_run import RUN_VOICE_BASE,FOOTSTEP_BASE
+        clips=json.loads((asset_dir()/'audio.json').read_text())['clips']
+        from source_run import audio
+        self.assertNotIn(2,audio()['groups'])
+        for i,event in [(RUN_VOICE_BASE+n,18+n) for n in range(7)]+[(FOOTSTEP_BASE+n,132+n) for n in range(4)]:
+            if i==RUN_VOICE_BASE+2:
+                self.assertEqual(clips[i]['kind'],'omitted');self.assertEqual(clips[i]['bytes'],0)
+                continue
+            pcm,info=self.bank.pcm(event)
+            self.assertEqual(clips[i]['sequence'],event)
+            self.assertEqual(clips[i]['sample_sha256'],info['sample_sha256'])
+            self.assertGreater(np.max(np.abs(pcm)),1000)
+    def test_cyrax_teleport_uses_retail_robot_drop_instead_of_raiden(self):
+        import json,struct
+        from native_picture import asset_dir
+        e=self.disc.get('MK3.EXE');base=struct.unpack_from('<I',e,24)[0]
+        table=struct.unpack_from('<I',e,0x80097798+8*4-base+2048)[0]
+        event=struct.unpack_from('<H',e,table+7*2-base+2048)[0]
+        clips=json.loads((asset_dir()/'audio.json').read_text())['clips']
+        self.assertEqual(clips[40]['event'],'ST_ROBO_DROP')
+        self.assertEqual(clips[40]['sequence'],event)
+        self.assertEqual(clips[40]['offset'],clips[42]['offset'])
+        self.assertEqual(clips[40]['offset'],clips[72]['offset'])
     def test_exported_cd_bytes_match_native_seek(self):
         import hashlib,json
-        info=json.loads((ROOT/'build/actors/audio.json').read_text())
+        from native_picture import asset_dir
+        info=json.loads((asset_dir()/'audio.json').read_text())
         for clip in info['clips']:
             if 'cd_track' not in clip:continue
             with (ROOT/'assets/ps1-data'/clip['source']).open('rb') as f:

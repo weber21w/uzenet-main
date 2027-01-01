@@ -153,7 +153,7 @@ def main():
                     rate=effect['rate'],count=effect['count'],phase_at_entry=effect['phase_at_entry'])
                 for pixels in variants[layer]:blob.extend(pack(pixels[top:bottom]))
             layer_records.append(record)
-        assert len(blob)-disk<=65536 and 3926016+len(blob)-disk<=61*65536,(key,'animated stage exceeds existing SPI slot')
+        assert len(blob)-disk<=65536,(key,'animated stage exceeds one SPI page')
         if effect:
             preview_frames=[]
             for phase in range(effect['count']):
@@ -171,7 +171,11 @@ def main():
     limits=export_limits(OUT,arenas)
     for r,limit in zip(records,limits):r['physics']=limit
     (OUT/'WORLD.DAT').write_bytes(blob)
-    slot=3926016
+    # Place the resident stage just below framebuffer61. Reserve its entire
+    # sector-rounded load, so a larger full-line-rate audio bank can use the
+    # formerly idle gap without changing any stage pixels or music duration.
+    slot=61*65536-((max(r['bytes'] for r in records)+511)//512)*512
+    assert slot%512==0 and slot+max(r['bytes'] for r in records)<=61*65536
     header=['/* Native PS1 arena pixels in the unchanged MK SPI plane layout. */',
         f'#define MK_WORLD_BYTES {len(blob)}UL',f'#define MK_WORLD_SLOT {slot}UL',f'#define MK_WORLD_SLOT_BYTES {max(r["bytes"] for r in records)}UL',f'#define MK_WORLD_STAGES {len(records)}',
         '#define MK_WORLD_PERIOD 120','typedef struct {u16 base,animation,bytes;u8 top,bottom,rate,count;} MkWorldLayer;']

@@ -5,7 +5,9 @@ check_input_run separately exercises physical pad polling and queue capture.
 """
 import json,struct
 from pathlib import Path
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+from native_picture import asset_dir
+from native_picture import Pictures
+OUT=asset_dir()
 FIGHTERS=(1,2,3,5)
 RAW=(2,1)
 
@@ -61,7 +63,7 @@ def exercise(api,symbols,reset,only=None):
         field();drawn=scene.capture(lambda:write('mk_blood_age',[0,0]))
         assert drawn.val('mk_punch_variant')==state and drawn.val('mk_action')==1
         age=drawn.val('mk_action_tick')-1;id=programs[state]['frames'][age]
-        assert val('mk_psx_frame')==id and val('mk_psx_animation')==14+(state&1)
+        assert Pictures.shown(scene)==id
         def unpack(raw,w,h):
             b=np.frombuffer(raw,np.uint8).reshape(h,w//2)
             return np.stack((b>>4,b&15),axis=-1).reshape(h,w)

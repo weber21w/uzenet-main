@@ -1,24 +1,29 @@
 """Exercise the actual AVR ROM in CUzeBox, with only the UZE on its SD root."""
 import argparse,json,shutil,socket,subprocess,time
 from pathlib import Path
+from native_picture import Pictures,asset_dir
 import numpy as np
 from PIL import Image
 from emulator_api import Api
 ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT/'build/actors'
+OUT=asset_dir()
 RUN=ROOT/'build/smoke'
 
 def main():
     global RUN
-    parser=argparse.ArgumentParser();parser.add_argument('--feature',help='run only tools/check_NAME.py');parser.add_argument('--rom',type=Path);parser.add_argument('--symbols',type=Path);parser.add_argument('--report',type=Path);parser.add_argument('--action-case',choices=['core','pixels','recoil','fractions','world']);parser.add_argument('--round-case',choices=['contacts','finish']);parser.add_argument('--clock-only',action='store_true');parser.add_argument('--input-timing-case',choices=['cancels']);parser.add_argument('--input-timing-only',action='store_true');parser.add_argument('--native-world-only',action='store_true');parser.add_argument('--corner-juggle-only',action='store_true');parser.add_argument('--frontend-only',action='store_true');parser.add_argument('--music-only',action='store_true');parser.add_argument('--rounds-only',action='store_true');parser.add_argument('--palette-only',action='store_true');parser.add_argument('--world-only',action='store_true');parser.add_argument('--casts-only',action='store_true');parser.add_argument('--cast-case',choices=['smoke','edges','visuals','prezaps','flight','low']);parser.add_argument('--air-combos-only',action='store_true');parser.add_argument('--air-combo-case',choices=['smoke','edges','visuals','cpu','interrupts','chains']);parser.add_argument('--landing-only',action='store_true');parser.add_argument('--landing-case',choices=['smoke','edges']);parser.add_argument('--punches-only',action='store_true');parser.add_argument('--punch-case',choices=['smoke','visuals','trade']);parser.add_argument('--combos-only',action='store_true');parser.add_argument('--combo-case',choices=['smoke','timing','graphs','visuals']);parser.add_argument('--throws-only',action='store_true');parser.add_argument('--throw-case',choices=['smoke','edges','phases','release']);parser.add_argument('--movement-only',action='store_true');parser.add_argument('--movement-case',choices=['interactions']);parser.add_argument('--specials-only',action='store_true');parser.add_argument('--input-run-only',action='store_true');parser.add_argument('--combat-only',action='store_true');parser.add_argument('--native-only',action='store_true');parser.add_argument('--extended-only',action='store_true');parser.add_argument('--actions-only',action='store_true');parser.add_argument('--getup-case',choices=['reactions','throws','commands']);parser.add_argument('--native-fighter',type=int,choices=[1,2,3,5,6]);parser.add_argument('--native-case',choices=['paired-pictures','object-flag-throws','paired-projectile','object-flags','air-slam-edges','air-slam','air-slam-smoke','clone-edges','clone','clone-view','clip','rules','idle','ground','controls','damage','reaction','dispatch','protection','run','getup','motion','render','velocity','ken','block-exit','swipe','swipe-pixels','swipe-interrupts','normal-return','terminal-dispatch','return-guard','uppercut-wait','cap-ground','cap-eligibility','height','height-ground','combo-airborne','combo-flight','sky-ice-worlds','sky-ice-pixels','sky-ice-edges','sky-ice','projectile-clipping','presentation','cast-reentry','air-cast-pixels','air-cast-edges','air-cast','liu-bike-edges','liu-bike','priority','kano-rules','button-clock','collapse','nocol-casts','leg-ko','leg-edges','leg','bike-edges','bike','third-age']);parser.add_argument('--combat-case',choices=['edges']);parser.add_argument('--special-case',choices=['opposing','liu']);parser.add_argument('--run-dir',type=Path);options=parser.parse_args()
-    if not options.report and options.native_only and options.native_case in ('paired-pictures','object-flag-throws','paired-projectile','object-flags','air-slam-edges','air-slam','air-slam-smoke','clone-edges','clone','clone-view','swipe','swipe-pixels','swipe-interrupts','normal-return','terminal-dispatch','return-guard','uppercut-wait','cap-ground','cap-eligibility','height','height-ground','combo-airborne','combo-flight','sky-ice-worlds','sky-ice-pixels','sky-ice-edges','sky-ice','projectile-clipping','presentation','cast-reentry','air-cast-pixels','air-cast-edges','air-cast','liu-bike-edges','liu-bike','priority','kano-rules','button-clock','collapse','nocol-casts','leg-ko','leg-edges','leg','bike-edges','bike','third-age'):options.report=OUT/(options.native_case+'-checks.json')
+    parser=argparse.ArgumentParser();parser.add_argument('--stack-probe',action='store_true');parser.add_argument('--diagnostic-program',type=Path);parser.add_argument('--feature',help='run only tools/check_NAME.py');parser.add_argument('--rom',type=Path);parser.add_argument('--symbols',type=Path);parser.add_argument('--report',type=Path);parser.add_argument('--action-case',choices=['core','pixels','recoil','fractions','world']);parser.add_argument('--round-case',choices=['contacts','finish']);parser.add_argument('--clock-only',action='store_true');parser.add_argument('--input-timing-case',choices=['cancels']);parser.add_argument('--input-timing-only',action='store_true');parser.add_argument('--native-world-only',action='store_true');parser.add_argument('--corner-juggle-only',action='store_true');parser.add_argument('--frontend-only',action='store_true');parser.add_argument('--music-only',action='store_true');parser.add_argument('--rounds-only',action='store_true');parser.add_argument('--palette-only',action='store_true');parser.add_argument('--world-only',action='store_true');parser.add_argument('--casts-only',action='store_true');parser.add_argument('--cast-case',choices=['smoke','edges','visuals','prezaps','flight','low']);parser.add_argument('--air-combos-only',action='store_true');parser.add_argument('--air-combo-case',choices=['smoke','edges','visuals','cpu','interrupts','chains']);parser.add_argument('--landing-only',action='store_true');parser.add_argument('--landing-case',choices=['smoke','edges']);parser.add_argument('--punches-only',action='store_true');parser.add_argument('--punch-case',choices=['smoke','visuals','trade']);parser.add_argument('--combos-only',action='store_true');parser.add_argument('--combo-case',choices=['smoke','timing','graphs','visuals']);parser.add_argument('--throws-only',action='store_true');parser.add_argument('--throw-case',choices=['smoke','edges','phases','release']);parser.add_argument('--movement-only',action='store_true');parser.add_argument('--movement-case',choices=['interactions']);parser.add_argument('--specials-only',action='store_true');parser.add_argument('--input-run-only',action='store_true');parser.add_argument('--combat-only',action='store_true');parser.add_argument('--native-only',action='store_true');parser.add_argument('--extended-only',action='store_true');parser.add_argument('--actions-only',action='store_true');parser.add_argument('--getup-case',choices=['reactions','throws','commands']);parser.add_argument('--native-fighter',type=int,choices=[1,2,3,4,5,6,7,8]);parser.add_argument('--native-case',choices=['paired-fractions','paired-pictures','object-flag-throws','paired-projectile','object-flags','air-slam-edges','air-slam','air-slam-smoke','clone-edges','clone','clone-view','clip','rules','idle','ground','controls','damage','reaction','dispatch','protection','run','getup','motion','render','velocity','ken','block-exit','swipe','swipe-pixels','swipe-interrupts','normal-return','terminal-dispatch','return-guard','uppercut-wait','cap-ground','cap-eligibility','height','height-ground','combo-airborne','combo-flight','sky-ice-worlds','sky-ice-pixels','sky-ice-edges','sky-ice','projectile-clipping','presentation','cast-reentry','air-cast-pixels','air-cast-edges','air-cast','liu-bike-edges','liu-bike','priority','kano-rules','button-clock','collapse','nocol-casts','leg-ko','leg-edges','leg','bike-edges','bike','third-age']);parser.add_argument('--combat-case',choices=['edges']);parser.add_argument('--special-case',choices=['opposing','liu']);parser.add_argument('--run-dir',type=Path);options=parser.parse_args()
+    if not options.report and options.native_only and options.native_case in ('paired-fractions','paired-pictures','object-flag-throws','paired-projectile','object-flags','air-slam-edges','air-slam','air-slam-smoke','clone-edges','clone','clone-view','swipe','swipe-pixels','swipe-interrupts','normal-return','terminal-dispatch','return-guard','uppercut-wait','cap-ground','cap-eligibility','height','height-ground','combo-airborne','combo-flight','sky-ice-worlds','sky-ice-pixels','sky-ice-edges','sky-ice','projectile-clipping','presentation','cast-reentry','air-cast-pixels','air-cast-edges','air-cast','liu-bike-edges','liu-bike','priority','kano-rules','button-clock','collapse','nocol-casts','leg-ko','leg-edges','leg','bike-edges','bike','third-age'):options.report=OUT/(options.native_case+'-checks.json')
     if options.run_dir:RUN=options.run_dir.resolve()
     RUN.mkdir(parents=True,exist_ok=True)
     for p in RUN.glob('*.DAT'):p.unlink()
-    shutil.copy2(options.rom or ROOT/'default/UMK3.UZE',RUN/'UMK3.UZE')
+    from check_rom_pool import install_rom
+    install_rom(options.rom or ROOT/'default/UMK3.UZE',RUN/'UMK3.UZE',ROOT/'build/rom-pool')
     if not options.rom and not options.symbols:
         binary=(OUT/'MK.bin').read_bytes()
         assert (RUN/'UMK3.UZE').read_bytes()[512:512+len(binary)]==binary,'ROM and linked symbols differ; rebuild the candidate before running checks'
+    if options.diagnostic_program:
+        assert options.feature in ('audio_service','pause_pixels','ground_controls','render_profile','hsync_audio','round_endings','music_loops','extended','casts','paired_projectile','cyrax','legs','bike','bike_edges','liu_bike','air_slam','palette','idle','cpu_zap','cpu_move_turn','cpu_wait','cpu_hangout','cpu_turn','cpu_charge','cpu_backup','cpu_entry','cpu_rapid_boxes','human_punch_regression','cpu_rapid','cpu_native_binding','corner_juggle','reaction_phases','protection','native_height','render_roster','projectile_clipping','clone_view','bomb_view','world'),'Split diagnostic is restricted to explicit native regression fixtures'
+        shutil.copy2(options.diagnostic_program,RUN/'native-ai.hex')
     config=RUN/'config.cfg'
     config.write_text('SpiRamPagesMode=8\nRenderPath=3\nFrameMerge=0\nFrameRateLimiter=0\nAudioMasterVolume=0\n')
     symbols={p[-1].split('.lto_priv.')[0]:int(p[0],16) for l in (options.symbols or OUT/'MK.sym').read_text().splitlines() if len(p:=l.split()) in (3,4)}
@@ -29,9 +34,14 @@ def main():
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
     log=(RUN/'emulator.log').open('w')
-    proc=subprocess.Popen([str(ROOT.parents[1]/'tools/CUzeboxEX/cuzebox'),'--headless','--paused','--unthrottled','--api-port',str(port),'--config',str(config),str(RUN/'UMK3.UZE')],cwd=RUN,stdout=log,stderr=log)
-    api=None
+    proc=subprocess.Popen([str(ROOT.parents[1]/'tools/CUzeboxEX/cuzebox'),'--headless','--paused','--unthrottled','--api-port',str(port),'--config',str(config),str(RUN/('native-ai.hex' if options.diagnostic_program else 'UMK3.UZE'))],cwd=RUN,stdout=log,stderr=log)
+    api=None;stack_guard=None;stack_error=None
     report={'passed':False,'uze_sha256':__import__('hashlib').sha256((RUN/'UMK3.UZE').read_bytes()).hexdigest(),'cases':[]}
+    if options.diagnostic_program:
+        report['diagnostic_data_carrier_sha256']=report.pop('uze_sha256')
+        report['diagnostic_hex_sha256']=__import__('hashlib').sha256(options.diagnostic_program.read_bytes()).hexdigest()
+        report['production_ready']=False
+        report['split_diagnostic_only']=True
     try:
         for _ in range(100):
             try:api=Api(port);break
@@ -39,6 +49,18 @@ def main():
                 if proc.poll() is not None:raise RuntimeError('Emulator exited')
                 time.sleep(.1)
         assert api,'Emulator did not start'
+        # The API can accept commands before the command-line ROM finishes
+        # loading. Its SRAM writes are ignored until then. Reach main after
+        # CRT initialization, then verify the reserve was actually planted.
+        api.command(f'RUN_TO {symbols["main"]//2}');api.wait()
+        if options.diagnostic_program or options.stack_probe:api.command('STACK_PROBE ON')
+        stack_guard=symbols['__bss_end']&65535
+        api.command(f'WRITE_MEM SRAM {stack_guard&4095} '+' '.join(['165']*16))
+        assert api.memory('SRAM',stack_guard,16)==bytes([165])*16,'stack reserve was not initialized'
+        report['stack_guard_planted']=True
+        low=stack_guard&4095
+        api.command(f'WATCH SET 0 SRAM W {low} {min(4095,low+15)}')
+        if low+15>4095:api.command(f'WATCH SET 1 SRAM W 0 {low+15-4096}')
         api.symbol_file=options.symbols or OUT/'MK.sym'
         api.report_file=options.report or OUT/'render-checks.json'
         from native_fixture import Scene
@@ -55,6 +77,10 @@ def main():
             run('mk_title_ready');api.frames(4)
             assert num('mk_front_state')==1 and num('mk_music')==10
             front=(OUT/'FRONT.DAT').read_bytes()
+            if 'runtime_rules' in symbols:
+                rules=json.loads((OUT/'runtime-rules.json').read_text());a=rules['front_offset'];n=rules['bytes']
+                assert read('runtime_rules',n)==front[a:a+n],'embedded immutable rules cache differs from front bank'
+                report['runtime_rules_cache_bytes']=n
             assert read('walk_palette',16)==front[10496:10512]
             assert api.memory('SPIRAM',61*65536,10240)==front[10512:20752]
             report['boot_title_underflows']=[num('mk_audio_underflows'),num('audio_music_underruns'),*read('audio_sfx_underruns',2)]
@@ -86,6 +112,19 @@ def main():
         press(8);assert num('mk_front_state')==3
         press(128,1);assert read('mk_fighter',2)==bytes([1,3])
         press(8,1)
+        if options.native_only and options.native_case=='render':
+            run('mk_presented')
+            # The initial fight image is complete; scanout starts next. Probe the
+            # bank loaded by the raster, including that image's first hold.
+            scanouts=[]
+            for _ in range(16):
+                run('walk_video');run('walk_line');regs=api.command('READ_REGS')['regs']
+                assert regs[8]==128,'startup probe missed the first fight raster row'
+                scanouts.append(dict(field=num('vsync_counter',2),bank=regs[3]))
+            changes=[scanouts[0]['field']]+[b['field'] for a,b in zip(scanouts,scanouts[1:]) if a['bank']!=b['bank']]
+            assert len(changes)>2,'startup probe did not observe recurring fight presentations'
+            assert all(((b-a)&65535)>=2 for a,b in zip(changes,changes[1:])),('startup image held for fewer than two raster fields',scanouts)
+            report['startup_scanouts']=scanouts
         run('mk_fight_ready');api.frames(15)
         assert num('walk_error')==0
         assert read('mk_roster',2)==bytes([1,3])
@@ -104,6 +143,8 @@ def main():
             assert q[18]==0,'lost vsync input samples'
         def reset(fighter,mirror=False):
             if 'mk_clone' in symbols:write('mk_clone',[0]*24)
+            if 'mk_bomb' in symbols:write('mk_bomb',[0]*22)
+            if 'cast_rule' in symbols:write('cast_rule',[0]*12)
             for p in (0,1):api.command(f'CLEAR_INPUT {p}')
             # The pad latch updates in the video ISR. Flush held input before
             # clearing gameplay state, so a prior Up cannot start a new jump.
@@ -127,6 +168,10 @@ def main():
             for _ in range(3):run('mk_presented')
         if options.feature:
             report['feature']=__import__('check_'+options.feature).exercise(api,symbols,reset)
+            assert report['feature'].get('passed') is True,'feature checks did not pass'
+            report['missed_video_deadlines']=num('walk_missed');report['audio_underflows']=num('mk_audio_underflows')
+            check_input_queue()
+            assert report['missed_video_deadlines']==report['audio_underflows']==0,'feature run missed scanout/audio deadlines'
             report['passed']=True;return
         if options.rounds_only or options.music_only:
             from check_round_endings import exercise as check_round_endings
@@ -267,7 +312,7 @@ def main():
             report['input_run']=check_input_run(api,symbols,reset)
         if not options.specials_only and not options.input_run_only and not options.combat_only and not options.extended_only and not options.actions_only:
             from check_native import exercise as check_native
-            report['native']=check_native(api,symbols,reset,getup_case=options.getup_case,only_fighter=-61 if options.native_case=='paired-pictures' else -60 if options.native_case=='object-flag-throws' else -59 if options.native_case=='paired-projectile' else -58 if options.native_case=='object-flags' else -57 if options.native_case=='air-slam-edges' else -56 if options.native_case=='air-slam-smoke' else -55 if options.native_case=='air-slam' else -54 if options.native_case=='clone-edges' else -53 if options.native_case=='clone' else -52 if options.native_case=='clone-view' else -51 if options.native_case=='sky-ice-worlds' else -50 if options.native_case=='sky-ice-pixels' else -49 if options.native_case=='sky-ice-edges' else -48 if options.native_case=='sky-ice' else -47 if options.native_case=='projectile-clipping' else -46 if options.native_case=='presentation' else -45 if options.native_case=='cast-reentry' else -44 if options.native_case=='air-cast-pixels' else -43 if options.native_case=='air-cast-edges' else -42 if options.native_case=='air-cast' else -41 if options.native_case=='liu-bike-edges' else -40 if options.native_case=='liu-bike' else -39 if options.native_case=='priority' else -38 if options.native_case=='kano-rules' else -37 if options.native_case=='button-clock' else -36 if options.native_case=='collapse' else -35 if options.native_case=='nocol-casts' else -34 if options.native_case=='leg-ko' else -33 if options.native_case=='leg-edges' else -32 if options.native_case=='leg' else -31 if options.native_case=='bike-edges' else -30 if options.native_case=='bike' else -29 if options.native_case=='third-age' else -28 if options.native_case=='combo-flight' else -27 if options.native_case=='combo-airborne' else -26 if options.native_case=='height-ground' else -25 if options.native_case=='height' else -24 if options.native_case=='cap-eligibility' else -23 if options.native_case=='cap-ground' else -22 if options.native_case=='uppercut-wait' else -21 if options.native_case=='return-guard' else -20 if options.native_case=='terminal-dispatch' else -19 if options.native_case=='normal-return' else -18 if options.native_case=='swipe-interrupts' else -17 if options.native_case=='swipe-pixels' else -16 if options.native_case=='swipe' else -15 if options.native_case=='block-exit' else -14 if options.native_case=='ken' else -13 if options.native_case=='velocity' else -12 if options.native_case=='render' else -11 if options.native_case=='motion' else -10 if options.native_case=='getup' else -9 if options.native_case=='run' else -8 if options.native_case=='protection' else -7 if options.native_case=='dispatch' else -6 if options.native_case=='reaction' else -5 if options.native_case=='damage' else -4 if options.native_case=='controls' else -3 if options.native_case=='ground' else -2 if options.native_case=='idle' else -1 if options.native_case=='rules' else 0 if options.native_case=='clip' else options.native_fighter)
+            report['native']=check_native(api,symbols,reset,getup_case=options.getup_case,only_fighter=-62 if options.native_case=='paired-fractions' else -61 if options.native_case=='paired-pictures' else -60 if options.native_case=='object-flag-throws' else -59 if options.native_case=='paired-projectile' else -58 if options.native_case=='object-flags' else -57 if options.native_case=='air-slam-edges' else -56 if options.native_case=='air-slam-smoke' else -55 if options.native_case=='air-slam' else -54 if options.native_case=='clone-edges' else -53 if options.native_case=='clone' else -52 if options.native_case=='clone-view' else -51 if options.native_case=='sky-ice-worlds' else -50 if options.native_case=='sky-ice-pixels' else -49 if options.native_case=='sky-ice-edges' else -48 if options.native_case=='sky-ice' else -47 if options.native_case=='projectile-clipping' else -46 if options.native_case=='presentation' else -45 if options.native_case=='cast-reentry' else -44 if options.native_case=='air-cast-pixels' else -43 if options.native_case=='air-cast-edges' else -42 if options.native_case=='air-cast' else -41 if options.native_case=='liu-bike-edges' else -40 if options.native_case=='liu-bike' else -39 if options.native_case=='priority' else -38 if options.native_case=='kano-rules' else -37 if options.native_case=='button-clock' else -36 if options.native_case=='collapse' else -35 if options.native_case=='nocol-casts' else -34 if options.native_case=='leg-ko' else -33 if options.native_case=='leg-edges' else -32 if options.native_case=='leg' else -31 if options.native_case=='bike-edges' else -30 if options.native_case=='bike' else -29 if options.native_case=='third-age' else -28 if options.native_case=='combo-flight' else -27 if options.native_case=='combo-airborne' else -26 if options.native_case=='height-ground' else -25 if options.native_case=='height' else -24 if options.native_case=='cap-eligibility' else -23 if options.native_case=='cap-ground' else -22 if options.native_case=='uppercut-wait' else -21 if options.native_case=='return-guard' else -20 if options.native_case=='terminal-dispatch' else -19 if options.native_case=='normal-return' else -18 if options.native_case=='swipe-interrupts' else -17 if options.native_case=='swipe-pixels' else -16 if options.native_case=='swipe' else -15 if options.native_case=='block-exit' else -14 if options.native_case=='ken' else -13 if options.native_case=='velocity' else -12 if options.native_case=='render' else -11 if options.native_case=='motion' else -10 if options.native_case=='getup' else -9 if options.native_case=='run' else -8 if options.native_case=='protection' else -7 if options.native_case=='dispatch' else -6 if options.native_case=='reaction' else -5 if options.native_case=='damage' else -4 if options.native_case=='controls' else -3 if options.native_case=='ground' else -2 if options.native_case=='idle' else -1 if options.native_case=='rules' else 0 if options.native_case=='clip' else options.native_fighter)
         if not options.specials_only and not options.input_run_only and not options.native_only and not options.extended_only and not options.actions_only:
             from check_combat import exercise as check_combat
             report['combat']=check_combat(api,symbols,reset,edges_only=options.combat_case=='edges')
@@ -281,10 +326,15 @@ def main():
                     if key in (34,544,288):
                         scene.duck(lambda:run('mk_simulated'))
                     api.command(f'SET_INPUT 0 {key} 120')
-                    seen=set()
+                    pictures=Pictures(OUT);seen=set()
                     for _ in range(12):
-                        run('mk_presented');seen.add(num('mk_psx_animation'))
-                    assert expected in seen or expected in (14,15) and 16 in seen,(fighter,mirror,key,expected,seen,list(read('mk_x',2)))
+                        run('mk_presented');seen.add(pictures.shown(scene))
+                    if expected in (14,15):
+                        punches=json.loads((OUT/'punches.json').read_text())['fighters'][pictures.slots[fighter]]['programs']
+                        allowed={pose for program in punches[expected-14::2] for pose in program['frames'] if pose<512}
+                        allowed.update(pictures.animation(fighter,48)) # Native close elbow.
+                    else:allowed=set(pictures.animation(fighter,40+{17:2,18:3,11:4,21:5,9:6,10:7}[expected]))
+                    assert seen&allowed,(fighter,mirror,key,expected,seen,list(read('mk_x',2)))
                     assert num('mk_hits',2)>0,(fighter,mirror,key,'no contact')
                 report['cases'].append(f'Fighter {fighter}: eight normals, facing {int(mirror)}')
             print(f'Normals passed for fighter {fighter}',flush=True)
@@ -303,7 +353,20 @@ def main():
         press(8);assert num('mk_paused')==1, 'pause did not open'
         report['before_common_pause_audio']=[num('audio_music_underruns'),*read('audio_sfx_underruns',2)]
         run('mk_pause_ready')
+        if options.native_only and options.native_case=='render':
+            paused_logic=num('mk_game_ticks',2);api.frames(270)
+            assert num('mk_game_ticks',2)==paused_logic,'long pause advanced gameplay'
+            report['long_pause_fields']=270
         press(1);assert num('mk_paused')==0, 'pause did not close'
+        if options.native_only and options.native_case=='render':
+            scanouts=[]
+            for _ in range(16):
+                run('walk_video');run('walk_line');regs=api.command('READ_REGS')['regs']
+                assert regs[8]==128 and regs[3] in (61,62),'resume did not restore fight scanout'
+                scanouts.append(dict(field=num('vsync_counter',2),bank=regs[3]))
+            changes=[b['field'] for a,b in zip(scanouts,scanouts[1:]) if a['bank']!=b['bank']]
+            assert len(changes)>2 and all(((b-a)&65535)>=2 for a,b in zip(changes,changes[1:])),('short image after long pause',scanouts)
+            report['resume_scanouts']=scanouts
         report['cases'].append('Jump and pause/resume')
         report['after_common_pause_audio']=[num('audio_music_underruns'),*read('audio_sfx_underruns',2)]
         api.frames(90)
@@ -319,6 +382,21 @@ def main():
         check_input_queue()
         report['passed']=True
     finally:
+        if api and stack_guard is not None:
+            try:
+                report['stack_probe']=api.command('STACK_PROBE STATUS')
+                report['stack_watch']=api.command('WATCH HIT')
+                report['stack_guard_bytes']=16
+                report['stack_guard_ok']=api.memory('SRAM',stack_guard,16)==bytes([165])*16
+                report['stack_reserve_ok']=not report['stack_watch']['hit'] and (not report['stack_probe']['enabled'] or report['stack_probe']['minimum_sp']>=stack_guard+15)
+                if options.diagnostic_program or options.stack_probe:
+                    report['stack_probe_required']=True
+                    report['stack_reserve_ok'] = report['stack_reserve_ok'] and bool(report['stack_probe']['enabled']) and report['stack_probe']['instructions']>0
+                if report['passed'] and not (report['stack_guard_ok'] and report['stack_reserve_ok']):
+                    report['passed']=False
+                    stack_error=AssertionError(('stack reserve violated',report['stack_probe'],stack_guard))
+            except (OSError,RuntimeError) as error:
+                if report['passed']:report['passed']=False;stack_error=error
         if api and 'mk_deadline_work' in symbols:
             try:report['last_deadline_work']=num('mk_deadline_work')
             except (OSError,RuntimeError):pass
@@ -328,6 +406,7 @@ def main():
         try:proc.wait(timeout=5)
         except subprocess.TimeoutExpired:proc.kill();proc.wait()
         log.close()
+        if stack_error:raise stack_error
     summary=dict(report)
     for key in ('input_run','native','combat','specials','extended','actions'):
         if key in summary:summary[key]={k:len(v) if k=='cases' else v for k,v in summary[key].items()}

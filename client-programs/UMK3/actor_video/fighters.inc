@@ -8,7 +8,7 @@
  * setting its flag and parameters here. Indexed by mk_fighter-1. */
 enum{
     FT_FEMALE=1,               /* The announcer says FINISH HER. */
-    FT_AIR_GRAB=2,             /* Kano: HP near an airborne opponent while airborne. */
+    FT_AIR_GRAB=2,             /* Kano/Smoke: Block near a high airborne opponent. */
     FT_ZAP_STAMP=4,            /* Kano: the shot stamps the knife-throw lockout. */
     FT_ROLL_RUSH=8,            /* Kano: the rush is a rolling flight_call away from the opponent. */
     FT_CLONE=16,               /* Sub-Zero: clone and ice gate each other; the ice's checks and blast. */
@@ -24,47 +24,36 @@ enum{
     FT_RANGED_FLIGHT=16384U,   /* Liu Kang: the flying kick's program follows the distance. */
     FT_DRAGON=32768U,          /* Liu Kang: the fireball has the dragon's checks and blast. */
 };
-static const u16 fighter_flag_table[MK_FIGHTERS] PROGMEM={
-    FT_AIR_GRAB|FT_ZAP_STAMP|FT_ROLL_RUSH,     /* Kano */
-    FT_CLONE,                                  /* Sub-Zero */
-    FT_FEMALE|FT_RUN_LEAD_IN|FT_RING_DRIFT,    /* Sonya */
-    FT_BOMB|FT_SLAM_JUMP|FT_TELEPORT_BEHIND,   /* Cyrax */
-    FT_BIKE_CARRY|FT_RANGED_FLIGHT|FT_DRAGON,  /* Liu Kang */
-    FT_HOMING|FT_TELEPORT_PUNCH|FT_ARM_SOUNDS, /* Sektor */
-    0,                                         /* Stryker: see FighterGrenade */
-    FT_TELEPORT_PUNCH,                         /* Smoke: see FighterSmoke */
-};
 /* slot: the fighter's entry in the exported per-fighter tables.
    cast_tick: action tick the shot's cast object forms (air casts use 8).
    cast_dx/dy: where it forms from the root. walk_wrap: walk cycle length.
-   run_rate: fields per run picture. throw_sfx: throw grunt clip.
+   run_sfx: native Run voice group. throw_sfx: throw grunt clip.
    shot: projectile kind (a bomb is kind+1). early_dx/dy: where a shot that
    connects while forming bursts. blood: the spray's palette ink in both
    nibbles (0 is red; the cyborgs bleed MK3's oil, MK_OIL_INK). */
 typedef struct{
-    u8 slot,cast_tick;s8 cast_dx,cast_dy;u8 walk_wrap,run_rate,throw_sfx,shot;s8 early_dx,early_dy;u8 blood;
+    u8 slot,cast_tick;s8 cast_dx,cast_dy;u8 walk_wrap,run_sfx,throw_sfx,shot;s8 early_dx,early_dy;u8 blood;
 } FighterTraits;
 #define FIGHTER(field) __builtin_offsetof(FighterTraits,field)
-static const FighterTraits fighter_traits[MK_FIGHTERS] PROGMEM={
-    /* Kano */     {0,3,0,0,45,3,8,2,45,27},
-    /* Sub-Zero */ {1,9,38,47,45,3,8,3,-13,0},
-    /* Sonya */    {2,12,0,0,45,3,8,4,-13,0},
-    /* Cyrax */    {5,8,-19,40,45,3,8,15,-13,0,MK_OIL_INK*17},
-    /* Liu Kang */ {3,12,0,0,40,4,7,6,-13,0},
-    /* Sektor */   {4,8,5,38,45,3,8,7,-13,0,MK_OIL_INK*17},
-    /* Stryker */  {6,9,25,27,45,3,8,17,-13,0},
-    /* Smoke */    {7,6,0,34,45,6,8,18,-13,0,MK_OIL_INK*17},
-};
+#define fighter_traits ((const FighterTraits *)(runtime_rules+MK_RULE_FIGHTERS))
 static __attribute__((noinline)) u8 FighterByte(u8 i,u8 field){
-    return pgm_read_byte((const u8 *)&fighter_traits[mk_fighter[i]-1]+field);
+    return *((const u8 *)&fighter_traits[mk_fighter[i]-1]+field);
 }
-/* Simulation refreshes these each field, so a test of a behaviour costs no
-   more than the roster comparison it replaces. */
-static u16 fighter_flags[2];
-static __attribute__((noinline)) void FighterFlags(void){for(u8 i=0;i<2;i++)fighter_flags[i]=pgm_read_word(fighter_flag_table-1+mk_fighter[i]);}
-#define FighterHas(i,flag) (fighter_flags[i]&(flag))
-/* All sixteen flag bits are taken, and a wider word costs far more flash
-   than this one test: Stryker's shot is a lobbed grenade (shot kind 16) that
+/* This fixed roster has eight distinct behavior sets. Resolve a named
+ * predicate directly, avoiding the per-field16-bit flag cache and table.
+ * Keep the names at call sites; extend this selector if the roster grows.
+ * Call sites pass one FT_* behavior, never a combined mask. */
+#define FighterHas(i,flag) ({u8 fighter_id=mk_fighter[i]; \
+    ((flag)==FT_FEMALE||(flag)==FT_RUN_LEAD_IN||(flag)==FT_RING_DRIFT)?fighter_id==3: \
+    (flag)==FT_AIR_GRAB?(fighter_id==1||fighter_id==8): \
+    ((flag)==FT_ZAP_STAMP||(flag)==FT_ROLL_RUSH)?fighter_id==1: \
+    (flag)==FT_CLONE?fighter_id==2: \
+    ((flag)==FT_HOMING||(flag)==FT_ARM_SOUNDS)?fighter_id==6: \
+    (flag)==FT_TELEPORT_PUNCH?(fighter_id==6||fighter_id==8): \
+    ((flag)==FT_BOMB||(flag)==FT_SLAM_JUMP||(flag)==FT_TELEPORT_BEHIND)?fighter_id==4: \
+    ((flag)==FT_BIKE_CARRY||(flag)==FT_RANGED_FLIGHT||(flag)==FT_DRAGON)?fighter_id==5:0;})
+static void FighterFlags(void){}
+/* Extra roster-specific behavior: Stryker's shot is a lobbed grenade (shot kind 16) that
    bursts in the lineup explosion where it strikes. */
 #define FighterGrenade(i) (mk_fighter[i]==7)
 /* Smoke's spear (shot kind 17, projectile 18) pulls its victim in, and his

@@ -2,6 +2,8 @@
  * Reuse inactive combat bounds for sector storage; no extra video SRAM.
  */
 /* commercial_assets.h is shared with the ADPCM producer. */
+static u32 boot_loaded;
+#if !MK_SKIP_INTRO
 typedef struct {
     u8 sector[512];
     u16 loaded,shown,start,dropped;
@@ -12,7 +14,6 @@ typedef struct {
 typedef char CommercialFits[(sizeof(CommercialScratch)<=sizeof(bounds))?1:-1];
 #define COMMERCIAL_QUEUE MK_COMMERCIAL_QUEUE
 #define COMMERCIAL_BASE MK_COMMERCIAL_QUEUE_BASE
-static u32 boot_loaded;
 static u32 CommercialBase(u16 frame){return COMMERCIAL_BASE+(u32)(frame%COMMERCIAL_QUEUE)*MK_COMMERCIAL_FRAME_BYTES;}
 static void CommercialWrite(u32 address,const u8 *p,u16 n){
     while(n){
@@ -85,3 +86,5 @@ static u8 CommercialPlay(void){
     __asm__ __volatile__(".global commercial_finished\ncommercial_finished:" ::: "memory");
     return 0;
 }
+
+#endif /* !MK_SKIP_INTRO */

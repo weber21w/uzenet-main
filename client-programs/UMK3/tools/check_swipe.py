@@ -1,12 +1,13 @@
 """Native Kano swipe command, collision, priority and recovery on linked AVR."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 from native_fixture import Scene
 from source_damage_freeze import display_damage
 
 
 def exercise(api,symbols,reset):
-    out=Path(__file__).resolve().parents[1]/'build/actors';scene=Scene(api,symbols);cases=[]
+    out=asset_dir();scene=Scene(api,symbols);cases=[]
     s=json.loads((out/'swipe.json').read_text());native=json.loads((out/'reactions.json').read_text())['fighters']
     def raw(n,c=2):return scene.raw(n,c)
     def val(n,p=0):return raw(n)[p]
@@ -36,7 +37,7 @@ def exercise(api,symbols,reset):
             for age in range(46):
                 if age:field(p)
                 assert val('mk_action',p)==13 and val('mk_action_tick',p)==age+1
-                assert word('mk_dispatch_pose',p)==s['frames'][age],(p,mirror,age,'draw picture',word('mk_dispatch_pose',p),s['frames'][age],list(raw('mk_skill_step')),list(raw('mk_strike_kind')),list(raw('mk_reaction')),list(raw('mk_psx_animation')))
+                assert word('mk_dispatch_pose',p)==s['frames'][age],(p,mirror,age,'draw picture',word('mk_dispatch_pose',p),s['frames'][age],list(raw('mk_skill_step')),list(raw('mk_strike_kind')),list(raw('mk_reaction')))
                 assert val('native_power',p)==(4 if age<22 else 0),(age,'anti-air power boundary')
                 assert val('mk_no_block',p)==1 and scene.q16(p)==start
             field(p);assert not val('mk_action',p) and not val('mk_no_block',p) and not val('native_power',p),'terminal wake did not run reaction_exit'

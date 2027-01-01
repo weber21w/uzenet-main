@@ -6,7 +6,9 @@ caster probes its actual native hurt-frame lookup on every gameplay field.
 import json,re,struct
 from source_projectiles import phase as shot_phase
 from pathlib import Path
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+from native_picture import asset_dir
+from native_picture import Pictures
+OUT=asset_dir()
 FIGHTERS=(1,2,3,5)
 COMMANDS=('kano-knife','subzero-ice','sonya-ring','liu-fireball')
 BUTTONS=(2,1,1,2)
@@ -130,7 +132,7 @@ def exercise(api,symbols,reset,only=None):
             drawn=scene.capture(lambda:(write('mk_projectile',[0,0]),write('mk_blood_age',[0,0])))
             assert drawn.val('mk_action')==11
             age=drawn.val('mk_action_tick')-1;id=r['frames'][age]
-            assert val('mk_psx_animation')==36 and val('mk_psx_frame')==id
+            assert Pictures.shown(scene)==id
             offset,w,left,h,top=struct.unpack('<IBbBb',api.memory('SPIRAM',graphics['fighters'][slot]['directory']+id*8,8))
             pixels=unpack(api.memory('SPIRAM',offset,(w//2)*h),w,h) # One stored orientation; the renderer mirrors it.
             if mirror:pixels=pixels[:,::-1]

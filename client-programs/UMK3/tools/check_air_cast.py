@@ -1,6 +1,8 @@
 """Native Liu jump-to-air-fireball, forming checks and fractional drop on AVR."""
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
+from native_picture import Pictures
 from native_fixture import Scene
 from psx_assets import Disc,Fighter
 from source_air_cast import programs
@@ -8,7 +10,7 @@ from source_movement import flight
 
 
 def exercise(api,symbols,reset,edges=False):
-    out=Path(__file__).resolve().parents[1]/'build/actors';s=Scene(api,symbols);cases=[]
+    out=asset_dir();s=Scene(api,symbols);cases=[]
     d=Disc(next((out.parents[1]/'assets/ps1-data').glob('*Track 01*.bin')));e=d.get('MK3.EXE');f=Fighter(d.get('LKANG/LKANG.BIN'),e);d.file.close();data=programs(f)
     meta=json.loads((out/'reactions.json').read_text())['fighters'];mapping={p:i for i,p in enumerate(meta[3]['frames'])}
     def raw(n,c=2):return s.raw(n,c)
@@ -131,7 +133,7 @@ def exercise(api,symbols,reset,edges=False):
 def exercise_pixels(api,symbols,reset):
     """Independent native bitmap/root projection through both dirty histories."""
     import numpy as np
-    out=Path(__file__).resolve().parents[1]/'build/actors';s=Scene(api,symbols);cases=[]
+    out=asset_dir();s=Scene(api,symbols);cases=[]
     bank=(out/'MK.DAT').read_bytes();meta=json.loads((out/'reactions.json').read_text())['fighters'][3];mapping={p:i for i,p in enumerate(meta['frames'])};directory=json.loads((out/'psx.json').read_text())['fighters'][3]['directory']
     native=json.loads((out/'air-cast.json').read_text());rule=native['rules'][0]
     d=Disc(next((out.parents[1]/'assets/ps1-data').glob('*Track 01*.bin')));e=d.get('MK3.EXE');f=Fighter(d.get('LKANG/LKANG.BIN'),e);d.file.close();rows=programs(f)['programs'][0]['fields']
@@ -155,7 +157,7 @@ def exercise_pixels(api,symbols,reset):
                         r=bytearray(raw('prop_frame',32));r[p*16:p*16+16]=bank[rule[0]+age*16:rule[0]+(age+1)*16];s.write('prop_frame',r)
                         word('mk_prop_y',p,root)
                     root=(-24*65536+rows[age]['post_y'])>>16;drawn=s.capture(hold);frame=mapping[rows[age]['pose']]
-                    assert val('mk_psx_animation',p)==66 and val('mk_psx_frame',p)==frame,'air caster selected wrong original actor bitmap'
+                    assert Pictures.shown(s,p)==frame,'air caster selected wrong original actor bitmap'
                     offset,w,left,h,top=struct.unpack_from('<IBbBb',bank,directory+frame*8);face=val('attack_facing',p)
                     elevation=(-root*2)//3 if root<=0 else -(root*2//3);yy=38+top-elevation;cut=max(0,2-yy);cut=min(cut,h);yy=max(2,yy);hh=min(h-cut,126-yy)
                     origin=drawn.q16(p)>>16;xx=((origin-(drawn.camera()>>16))>>1)&~1;xx+=48-w-left if face else left

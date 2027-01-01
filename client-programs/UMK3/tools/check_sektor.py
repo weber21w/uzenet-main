@@ -6,11 +6,12 @@ flight pictures are compared with the exported art.
 """
 import json,struct
 from pathlib import Path
+from native_picture import asset_dir
 import numpy as np
 from native_fixture import Scene
 from check_combo_message import screen,save
 from source_rockets import straight,hunt,direction
-OUT=Path(__file__).resolve().parents[1]/'build/actors'
+OUT=asset_dir()
 SEKTOR=6
 LP,HP,LK,DOWN=1,2,256,32
 
@@ -50,8 +51,9 @@ def exercise(api,symbols,reset):
         if drawn.val('mk_projectile',p)!=7:return 0
         part=direction(x,y);phase=part*2+(((rage//3) if death else rage)&1)
         q=record['pictures'][phase];w,h=q['width'],q['height'];face=drawn.val('mk_projectile_flip',p)
-        art=np.frombuffer(bank[q['offset']+face*w*h//2:][:w*h//2],np.uint8).reshape(h,w//2)
+        art=np.frombuffer(bank[q['offset']:][:w*h//2],np.uint8).reshape(h,w//2)
         art=np.stack((art>>4,art&15),axis=-1).reshape(h,w)
+        if face:art=art[:,::-1]
         dx,dy=record['root_values'][phase]
         if face:dx=-dx-w*2
         left=((drawn.signed('mk_projectile_x',p)-(drawn.camera()>>16)+dx)//2)&~1
@@ -64,7 +66,7 @@ def exercise(api,symbols,reset):
         return drew
 
     # Forward, Forward + LP: the straight rocket speeds up a sixteenth a wake.
-    for opponent in (1,2,3,5,6):
+    for opponent in (1,2,3,5,6,4,7,8):
         for mirror in (False,True):
             f,b=prepare(opponent,mirror)
             command([f,0,f,f|LP,0]);seen=[];pixels=0;vx=None
@@ -125,7 +127,7 @@ def exercise(api,symbols,reset):
     cases.append(dict(test='one rocket at a time'))
 
     # Forward, Forward + LK: fall through the floor, rise 51 behind and punch.
-    for opponent in (1,2,3,5,6):
+    for opponent in (1,2,3,5,6,4,7,8):
         for mirror in (False,True):
             for blocked in (False,True):
                 f,b=prepare(opponent,mirror,100,blocked)
@@ -150,7 +152,7 @@ def exercise(api,symbols,reset):
         print('Teleport passed against',opponent,flush=True)
 
     # Forward + LP close: the arm throw carries the victim over his head.
-    for opponent in (1,2,3,5,6):
+    for opponent in (1,2,3,5,6,4,7,8):
         for mirror in (False,True):
             f,b=prepare(opponent,mirror,20)
             start=root(0);command([f,f|LP])
