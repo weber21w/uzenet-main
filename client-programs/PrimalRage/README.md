@@ -22,3 +22,5 @@ python3 tools/check_primalrage_scanline_mixer.py --build build
 The build reuses the complete asset payload embedded in default/PRAGE.UZE and verifies the rebuilt firmware hash. No arcade ROM, extraction tools, historical build cache, or separate runtime data file is required. Copy only the generated PRAGE.UZE to SD.
 
 Deployment: the public Build 6 download and web-emulator catalog entry are verified. An actual browser launch was not tested because no browser was connected.
+
+Additional crouch coverage found an unfixed entry/hold/stand-up mismatch in Build 6. See [the native crouch baseline](validation/native-crouch-baseline/README.md) for the expected failing comparison and missing-picture manifest. The game binary is unchanged by this audit.
