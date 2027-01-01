@@ -66,7 +66,7 @@ During live Bootloader 6 `[NET]` HTTPS catalog sync (`https://uzenet.us/api/roms
 
 **Silicon-proven production settings (`custom-firmware/firmware/sdkconfig.un.defaults`)**:
 - `CONFIG_LWIP_TCP_WND_DEFAULT=4320` (reduces per-socket TCP receive window pressure vs 5744+)
-- `CONFIG_ESP8266_WIFI_LEFT_CONTINUOUS_RX_BUFFER_NUM=0` (prevents static Wi-Fi RX buffer pinning from fragmenting DRAM)
+- `CONFIG_ESP8266_WIFI_LEFT_CONTINUOUS_RX_BUFFER_NUM=0` (lwIP uses the Wi-Fi buffers directly instead of a heap copy per packet, so receiving does not fragment DRAM; unread data then occupies the receive ring, see [libpp.md §9](libpp.md))
 - `CONFIG_MBEDTLS_ECP_NIST_OPTIM=y` and `# CONFIG_MBEDTLS_ECP_FIXED_POINT_OPTIM is not set` (saves RAM & avoids heap spike while keeping P-256 fast)
 - `CONFIG_UN_UART0_FAST=y` (clean-room IRAM UART0 ISR for `1.79M`/`3.58M`)
 - **Firmware stack & socket hygiene**: `UN_WORKER_STACK=4096` (when `BL6`/`COPROC` enabled), static `un_boot6_http_req[224]` off stack, top-of-heap stack cushioning (`un_boot6_tls_req`), and draining peer `FIN` (`100–120 ms` `SO_RCVTIMEO` + `Connection: close`) in both `un_boot6_lan_finish_cli()` (`:6060`) and `un_b6_tls_close()` so remote peers take `TIME_WAIT` instead of pinning `120 s` `216 B` lwIP `tcp_pcb` islands in ESP8266 DRAM (verified `0 B` heap drop across 10 rapid `:6060` polls and clean `20,480 B` contiguous free after `[NET]` catalog sync + HTTPS `X:SAVE` to SD — eliminates `DL PIN 7F00`).

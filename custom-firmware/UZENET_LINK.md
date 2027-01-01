@@ -198,11 +198,11 @@ not just its source):
 
 ## Factory reset and other stock commands
 
-- `AT+SYSRESTORE` erases NVS, and with it `uzenet/link` and the player names.
-  After it, UzeNet setup must be redone. The certificate is in raw
-  partitions, so it may survive. On 2026-12-19 `CIPSSLCCONF` printed "NO CERT
-  FOUND" right after a SYSRESTORE, but that ESP's setup had already failed,
-  so the cause is open (bench question 4).
+- `AT+RESTORE` erases all of NVS, including the player names. On the ESP8266
+  our firmware puts `uzenet/link` back afterwards. The code does not erase the
+  certificate partitions. On 2026-12-19 `CIPSSLCCONF` printed "NO CERT
+  FOUND" right after a restore, but that ESP's setup had already failed, so
+  the cause is open.
 - `AT+SYSFLASH` from another program can overwrite the certificate
   partitions. Phase 2 below moves the UzeNet certificate out of them.
 - Surviving a factory reset would mean keeping the record in its own flash
@@ -263,7 +263,7 @@ access.
   installed modules anyway.
 
   The link record can sit in one spare 8K slot (for example `server_cert`),
-  so it survives `AT+SYSRESTORE`.
+  so it survives `AT+RESTORE`.
 
   If MQTT, EAP or the SSL server ever come back into the profile, this
   choice has to be revisited.
@@ -317,8 +317,9 @@ access.
 3. Whether the AT core exposes the current SSL type, indexes, CN and SNI, so
    `AT+UNLINKSAVE` and the migration can copy them. Otherwise
    `AT+UNLINKSAVE` takes them as parameters.
-4. Does `AT+SYSRESTORE` erase `client_cert` / `client_key` / `client_ca` on
-   this core? Test on a scratch module.
+4. Answered from the code: `AT+RESTORE` erases only the NVS partition, so
+   `client_cert` / `client_key` / `client_ca` survive. Not yet tested on a
+   module.
 5. Flash: the deferred-link bench build had 154,048 bytes free. Check the
    1 MiB single-slot build.
 6. (Phase 2) How the AT core's TLS code finds the client certificate, key

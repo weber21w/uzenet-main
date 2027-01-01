@@ -26,8 +26,12 @@ Clean-room technical documentation of the **8 closed-source Espressif archives**
 | `libhal.a` | 2 | 4 | 37 | Fully instruction-audited | [libhal.md](libhal.md) |
 | `librtc.a` | 1 | 6 | 429 | Fully instruction-audited | [librtc.md](librtc.md) |
 | `libcore.a` | 7 | 45 | 3,936 | Fully instruction-audited | [libcore.md](libcore.md) |
-| `libpp.a` | 8 | 200 | 43,041 | Key NMI/lockout/timer paths audited + silicon-verified (`wDev_ProcessFiq <= 17.9 µs`) | [libpp.md](libpp.md) |
-| `libphy.a` | 10 | 271 | 54,415 | Vtables, I2C overrides, cal/delay audited + `phy_wakeup_rf` lockout fixed | [libphy.md](libphy.md) |
-| `libespnow.a` | 2 | 33 | 4,988 | Mapped + `rsil 3` audited | [libespnow.md](libespnow.md) |
-| `libnet80211.a` | 25 | 395 | 73,269 | Mapped + Wi-Fi API/state audited | [libnet80211.md](libnet80211.md) |
-| `libesp8266_at_core.a` | 10 | 161 | 78,431 | Mapped + `apply_overlay.py` hooks + `at_port`/`at_ipCmd` bugs & ping-pong fix | [libesp8266_at_core.md](libesp8266_at_core.md) |
+| `libpp.a` | 8 | 200 | 43,041 | Every function read + key paths silicon-verified (`wDev_ProcessFiq <= 17.9 µs`) | [libpp.md](libpp.md), [libpp_functions.md](libpp_functions.md) (every function), [WDEV_REGISTERS.md](WDEV_REGISTERS.md) |
+| `libphy.a` | 10 | 271 | 54,415 | Every function read; behaviour documented. `phy_wakeup_rf` lockout fixed | [libphy.md](libphy.md), [libphy_functions.md](libphy_functions.md) (every function) |
+| `libespnow.a` | 2 | 33 | 4,988 | Every function read; behaviour documented | [libespnow.md](libespnow.md), [libespnow_functions.md](libespnow_functions.md) (every function) |
+| `libnet80211.a` | 25 | 395 | 73,269 | Every function read; behaviour documented | [libnet80211.md](libnet80211.md), [libnet80211_functions.md](libnet80211_functions.md) (every function) |
+| `libesp8266_at_core.a` | 10 | 161 | 78,431 | Every function read; behaviour documented. Overlay hooks, bugs and ping-pong fix | [libesp8266_at_core.md](libesp8266_at_core.md), [libesp8266_at_core_functions.md](libesp8266_at_core_functions.md) (every function) |
+
+## Reproducing the Facts
+
+`custom-firmware/tools/blob_facts.py LIBDIR` reads the pinned `.a` files and prints, per function, its size, callers, callees, registers, interrupt locks and delays. It never prints instructions, so its output is safe to commit. It needs `xtensa-lx106-elf-objdump` on `PATH`. Function counts include static functions, so they are higher than the exported counts above.

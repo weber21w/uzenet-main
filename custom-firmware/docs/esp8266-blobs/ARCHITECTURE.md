@@ -11,11 +11,11 @@ Master reference for all **8 closed-source archives** (**65 linked objects**, **
 | [`libhal.a`](libhal.md) | 2 | 4 | 0 | 37 | 0 | 0 | 0 | `no_literals` | Fully documented inline |
 | [`librtc.a`](librtc.md) | 1 | 6 | 0 | 429 | 0 | 0 | 0 | `inline_literals` | Fully documented inline |
 | [`libcore.a`](libcore.md) | 7 | 45 | 208 | 3,728 | 228 | 0 | 12 | `inline_literals` | Fully documented inline |
-| [`libespnow.a`](libespnow.md) | 2 | 33 | 0 | 4,988 | 505 | 4 | 0 | `inline_literals` | Mapped + IRQ audited |
-| [`libpp.a`](libpp.md) | 8 | 200 | 0 | 43,041 | 2,974 | 387 | 3,073 | `inline_literals` | Mapped + IRQ/timer audited |
-| [`libphy.a`](libphy.md) | 10 | 271 | 0 | 54,415 | 2,296 | 47 | 57 | `inline_literals` | Mapped + delay/vtable audited |
-| [`libnet80211.a`](libnet80211.md) | 25 | 395 | 46 | 73,223 | 4,754 | 142 | 1,374 | `inline_literals` | Mapped + API/state audited |
-| [`libesp8266_at_core.a`](libesp8266_at_core.md) | 10 | 161 | 190 | 78,241 | 7,908 | 81 | 3,075 | `separate_literals` | Mapped + overlay hooks |
+| [`libespnow.a`](libespnow.md) | 2 | 33 | 0 | 4,988 | 505 | 4 | 0 | `inline_literals` | Every function read; behaviour documented |
+| [`libpp.a`](libpp.md) | 8 | 200 | 0 | 43,041 | 2,974 | 387 | 3,073 | `inline_literals` | Every function read; behaviour documented |
+| [`libphy.a`](libphy.md) | 10 | 271 | 0 | 54,415 | 2,296 | 47 | 57 | `inline_literals` | Every function read; behaviour documented |
+| [`libnet80211.a`](libnet80211.md) | 25 | 395 | 46 | 73,223 | 4,754 | 142 | 1,374 | `inline_literals` | Every function read; behaviour documented |
+| [`libesp8266_at_core.a`](libesp8266_at_core.md) | 10 | 161 | 190 | 78,241 | 7,908 | 81 | 3,075 | `separate_literals` | Every function read; behaviour documented |
 | **Total** | **65** | **1,115** | **444** | **258,102** | **18,665** | **661** | **7,591** | — | **65 / 65 1:1 Verified** |
 
 - **Bootloader (`bootloader.elf`)** links only **2** blob objects: `libcore.a :: phy.o` and `libcore.a :: uart.o`.
@@ -59,6 +59,7 @@ Any code that masks Xtensa interrupts via `vPortETSIntrLock()`, `rsil aX, 3`, or
 | `libphy/phy_chip_v6.S` | `phy_wakeup_rf` | **1** | 0 | RF wakeup sequence. |
 | `libcore/ets_timer.S` | `ets_timer_setfn`, `disarm`, `arm_ms_us` | 0 | **3** | Walks singly-linked `s_timer_list` under `rsil 3`. |
 | `libcore/user_interface.S` | `esp_set_cpu_freq` | 0 | **1** | Short refcounted 80↔160 MHz toggle under `rsil 3`. |
+| `libcore/user_interface.S` | `esp_restart`, `system_deep_sleep_instant` | **1 each** | 0 | Only when restarting or entering deep sleep. |
 | `libespnow/espnow.S` | All 17 public `esp_now_*` functions | 0 | **17** | Wraps peer-table & TX operations under `rsil 3`. |
 | `libnet80211/ieee80211_api.S` | `esp_wifi_*` / `wifi_*` APIs | **1** | **34** | Short state/config guards; `esp_wifi_stop()` runs `esp_now_deinit`, `wifi_station_stop`, `wifi_softap_stop` under `rsil 3`. |
 
@@ -67,15 +68,15 @@ Any code that masks Xtensa interrupts via `vPortETSIntrLock()`, `rsil aX, 3`, or
 | Archive / Object | Function | Observed Delay | Context |
 |---|---|---:|---|
 | `libpp/wdev.S` | `wdev_go_sniffer` | **15,000 µs (`0x3A98`)** | Entering promiscuous sniffer mode. |
-| `libphy/phy_chip_v6.S` | `bbpll_cal` | **1,000 µs (`0x3E8`)** or 100 µs + 2× 1 µs | BBPLL calibration (`esp_restart` / RF init). |
-| `libphy/phy_chip_v6_ana.S` | `tsen_meas` | **200 µs** | On-chip temperature sensor SAR read. |
+| `libphy/phy_chip_v6.S` | `bbpll_cal` | **1,000 µs (`0x3E8`)** or 100 µs + 2× 1 µs | 1,000 µs at restart and in periodic calibration; 100 µs on **every channel change**. CPU at 80 MHz meanwhile. |
+| `libphy/phy_chip_v6_ana.S` | `tsen_meas` | **200 µs** | On-chip temperature sensor. Never called. |
 | `libcore/user_interface.S` | `system_deep_sleep_instant` | **200 µs** + 20 µs | Deep sleep prep sequence. |
 | `libphy/phy_chip_v6.S` | `uart_wait_idle` | **100 µs** | After `uart_tx_flush`. |
 | `libphy/phy_chip_v6_cal.S` | `rc_cal` | **100 µs** | Internal RC calibration. |
 | `libpp/lmac.S` | `lmac_check_ac` / `lmacProcessTxTimeout` | **34 µs** | MAC TX recovery (`lmac_check_ac` runs this **under `vPortETSIntrLock`**!). |
 | `libphy/phy_chip_v6.S` | `chip_v6_set_chan_misc` | **30 µs** | Channel switch settling. |
 | `libphy/phy_chip_v6_ana.S` | `readvdd33` / `wait_rfpll_cal_end` | **25 µs** / **20 µs loop** | VDD33 ADC / RFPLL calibration poll loop. |
-| `libphy/phy_sleep.S` | `pm_check_mac_idle` | **20 µs** + 2 µs loop | Waiting for MAC idle before sleep. |
+| `libphy/phy_sleep.S` | `pm_check_mac_idle` | **20 µs** + 2 µs loop | Waiting for the MAC to go idle, at most about 10 ms. Used by channel changes, periodic calibration, ADC reads and radio off. |
 
 > **Why `COPROC` mode calls `esp_wifi_stop()`**: Halting Wi-Fi stops `ppTask` / `lmac` / `wdev` / `libphy` background activity so zero closed-source `vPortETSIntrLock` or `rom_i2c_writeReg` stalls can preempt UART0 RX during 1.79–3.58 Mbaud streaming!
 
