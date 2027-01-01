@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "span_cases": 512,
+  "row_history_cases": 256,
+  "pixels": 92970,
+  "all_native_effect_heights": true,
+  "transparent_nibbles_and_guards_verified": true,
+  "spi_transactions_equal": true,
+  "sfa_preprocessed_assembly_unchanged": true,
+  "compositor_source_sha256": "c464ff6d5e4147fae18287cb22101c68433a956ef6b9dabf01cfc50a212bdf84",
+  "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
+  "source_firmware_sha256": "9325a6df5b1a219081de5f2b19ff44c35606ba9215255809227a064201327a00",
+  "payload_sha256": "7334f9aa608db24a3aee14256e0b4ad1d8e60a5d2fdc1c576f639ae29ee84177",
+  "hardware_tested": false,
+  "live_gpio_tested": false,
+  "scope": "Check actual linked native effect spans against old code and pixel rules.\n\nOnly nonempty effects produced by PrimalEffectSnapshot are valid PR inputs:\nbit7 marks a decoded cache, with height encoded in bits4..6. Exercise the\nactual SPI instructions, transparent nibbles, clipping and framebuffer guards.\nThis is a component model; full video IRQ/hardware checks remain separate.\n",
+  "changed_payload_preservation_report_sha256": "d3a022deda1d2a3dabe4d4c930dc571fc92b0bac225d91979f975a68bb606194"
+}

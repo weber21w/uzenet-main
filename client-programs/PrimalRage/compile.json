@@ -86,7 +86,7 @@
     "-Wl,-T,{ROOT}/generated/status-layout.ld",
     "-Wl,--gc-sections,--relax"
   ],
-  "firmware_sha256": "c7d15f2552d79fa94f1a42243b626d2bd90e3ac81d899e6a3f7b1ff9e1d117c2",
-  "expected_flash_bytes": 61422,
+  "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
+  "expected_flash_bytes": 61438,
   "source_scope": "Materialized compiled AVR sources and transitive local headers; system AVR headers/libraries come from AVR GCC7.3.0."
 }

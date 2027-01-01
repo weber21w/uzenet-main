@@ -20,13 +20,13 @@
       [
         {
           "phase": 454,
-          "native_age": 203,
-          "audio_frame": 203
+          "native_age": 205,
+          "audio_frame": 205
         },
         {
           "phase": 455,
-          "native_age": 203,
-          "audio_frame": 204
+          "native_age": 205,
+          "audio_frame": 206
         }
       ],
       "sound bank/seed/pause/resume"
@@ -38,6 +38,11 @@
       37
     ],
     [
+      "title sampled Start release",
+      "0800",
+      2
+    ],
+    [
       "same-pair rematch",
       "both graphics banks",
       "versus page",
@@ -47,5 +52,5 @@
   ],
   "finishers": [],
   "minimum_stack_guard": 37,
-  "rom_sha256": "5eac20470feb0104ec914f0abb0510be223118cc5cba0637f382b7dc21764ff8"
+  "rom_sha256": "9b14890e24d336014c11711033ace59cc0833d6410359a3057f19a44dfb3cf7b"
 }

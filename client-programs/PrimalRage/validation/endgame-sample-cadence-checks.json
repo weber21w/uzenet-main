@@ -1,19 +1,19 @@
 {
   "passed": true,
-  "rom_sha256": "5eac20470feb0104ec914f0abb0510be223118cc5cba0637f382b7dc21764ff8",
-  "complete_fields": 12055,
+  "rom_sha256": "9b14890e24d336014c11711033ace59cc0833d6410359a3057f19a44dfb3cf7b",
+  "complete_fields": 15080,
   "samples_per_field": 262,
   "vertical_samples_per_field": 9,
-  "mixer_samples_checked": 3158410,
+  "mixer_samples_checked": 3950960,
   "sample_interval_clocks": {
-    "1819": 24109,
-    "1820": 3110190,
-    "1821": 24110
+    "1819": 30159,
+    "1820": 3890640,
+    "1821": 30160
   },
   "sample_rate_hz": 15734.263736263736,
   "gpio": {
-    "fields": 12056,
-    "horizontal_pulses": 3050169,
+    "fields": 15081,
+    "horizontal_pulses": 3815494,
     "horizontal_period_clocks": 1820,
     "horizontal_low_clocks": 136,
     "vertical_period_clocks": 910,
@@ -22,7 +22,7 @@
       774
     ]
   },
-  "foreground_output_writes": 19,
+  "foreground_output_writes": 27,
   "bootloader_output_writes": 35262,
   "hardware_tested": false,
   "checker_sha256": "5478c3b912d04afb61fb997f6e451d370919eed624f6e403f94480877bab59fc",

@@ -1,0 +1,57 @@
+{
+  "passed": true,
+  "experimental": true,
+  "production_integrated": false,
+  "deployable": false,
+  "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
+  "tables": {
+    "audio_music_delta": {
+      "address": 1536,
+      "reachable_bytes": 256,
+      "sha256": "7d27a922a00506a3ae350d98f88da09c965941a0a33a91eafb26719c4c1063b4"
+    },
+    "audio_music_next": {
+      "address": 1792,
+      "reachable_bytes": 256,
+      "sha256": "d6a1c3959a356bdb44556e49e783a679fd5721e79d50afa2ea89ad7c6a4be5da"
+    },
+    "audio_aux_delta": {
+      "address": 2048,
+      "reachable_bytes": 360,
+      "sha256": "d70f98299b833b157506fc667461e6711aaf59c262b9e3b8b5a7e0be64e1c62a"
+    },
+    "audio_aux_next": {
+      "address": 2560,
+      "reachable_bytes": 360,
+      "sha256": "3e730e6c8c5096aa47cd66b02fed09334e34cbb6f92d1408d3866c4e5623ad78"
+    }
+  },
+  "aux_transition_cases": 360,
+  "aux_states_closed": true,
+  "unreachable_tail_bytes": 152,
+  "tail_code_bytes": 152,
+  "final_section_padding_recovered": 152,
+  "mixer_cases": 864,
+  "hsync_body_cycles": 240,
+  "mixer_sync_edge_from_entry": 127,
+  "isr_spi_accesses": 0,
+  "listed_renderer_audio_and_uart_sources_unchanged": false,
+  "uart_service_source_unchanged": true,
+  "declared_room_identity_change": {
+    "room_rom_id": "PRAGE001",
+    "build": 6
+  },
+  "fighter_enabled_equivalence_cases": 512,
+  "hardware_tested": false,
+  "foreground_main_source_unchanged": false,
+  "foreground_main_scope": "Covered separately by source reproduction, scrolling/decoder component checks and later live rendering/GPIO; not claimed unchanged by this mixer check.",
+  "ready_equivalence_cases": 512,
+  "jump_predicate_equivalence_cases": 506,
+  "added_crouch_jump_predicate_cases": 6,
+  "predicates_without_direct_linked_probe": [],
+  "jump_inlined_native_move_cases": 0,
+  "fighter_identity_equivalence_cases": 4096,
+  "checker_sha256": "48be2fad3d23bdb7773393a6a5c18ae2bf50f38fab141ce4414b12597eeb1dc7",
+  "original_mixer_checker_sha256": "3040a332a539d17a11b5a81d7e8e290efcfb646061ffde16922b5318bc565aae",
+  "scope": "Verify decoder-table packing and actual linked three-lane mixer timing.\n\nAll reachable lookup bytes/addresses and the 90-state transition closure must\nmatch the released build. Foreground code can occupy the verified gaps while\nthe fixed audio tables stay intact. This is an AVR instruction-model result; full video interrupts,\nnative gameplay scheduling and hardware still require separate verification.\n"
+}

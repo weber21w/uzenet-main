@@ -71,7 +71,9 @@ static uint8_t round_subsecond=55,round_timeout;
 /* One divider advance per unpaused foreground service, including menus,
  * introductions and endings. Round initialization preserves its phase. */
 static __attribute__((noinline)) void PrimalRoundClock(void){
-    if(!--round_subsecond)round_subsecond=55;
+    uint8_t next=round_subsecond-1;
+    if(!next)next=110;
+    round_subsecond=next;
 }
 uint8_t game_fight_voice; /* 1 queued, 2 playing; FIGHT holds until playback ends. */
 #ifndef __AVR__
@@ -80,7 +82,7 @@ SelectedFighter selected_fighters[2];
 /* Only contact attributes stay live; startup cost/gain/voice are consumed once. */
 static struct {uint8_t level,shot,contacts;} sequence_action[2];
 static uint8_t sequence_move[2];
-static __attribute__((noinline,noclone)) uint8_t PrimalJumpMove(uint8_t move){return (move<=5)|(move==24);}
+static __attribute__((noinline,noclone)) uint8_t PrimalJumpMove(uint8_t move){return (move<=5)||((uint8_t)(move-24)<4);}
 typedef char PrimalReadyStateValues[(G_IDLE==0&&G_WALK==1&&G_CROUCH==10)?1:-1];
 #ifdef PRIMAL_RAGE
 static uint8_t PrimalAirborne(uint8_t i);
@@ -1240,7 +1242,7 @@ static uint8_t Strike(uint8_t target,uint8_t face,uint8_t damage,uint8_t chip,ui
     if(!fall)game.juggle_hits[target]=0;
 #endif
     if(fall&&game.juggle_hits[target]<255)game.juggle_hits[target]++;
-    if(fall)game.jump_dx[target]=face?-2:2;
+
     game.knockdown_ticks[target]=0;
 #ifdef PRIMAL_RAGE
     game.special_push[target]=0;
@@ -1576,6 +1578,9 @@ static __attribute__((noinline)) uint8_t SequenceCommand(uint8_t i,uint16_t inpu
  * back. Ordinary attacks do not consume or erase native button history. */
 static __attribute__((noinline,optimize("tree-forwprop"))) uint16_t PrimalBuffer(uint8_t i,uint16_t input,uint16_t edge){
     uint16_t sample=PrimalCommandsUpdate(i,input,edge);
+    /* PR stores recent Down history in the dormant SFA jump direction. */
+    int8_t *down=&game.jump_dx[i];
+    if(sample&0x4000)*down=10;else if(*down)--*down;
     PrimalBasicStep(primal_history(i),sample);
     PrimalBasicPowersStep(primal_powers(i),sample);
     return sample;
@@ -1627,8 +1632,8 @@ static __attribute__((noinline)) PRIMAL_PHASE_OPT void PrimalControl(uint8_t i,u
     }
     if(!ready&&move==255)return;
     if(!power&&ready&&(input&G_UP)){
-        game.jump_dx[i]=(input&(f->face?G_RIGHT:G_LEFT))?-1:1;
-        move=!(input&(G_LEFT|G_RIGHT))?4:game.jump_dx[i]<0?24:5;
+        move=!(input&(G_LEFT|G_RIGHT))?4:(input&(f->face?G_RIGHT:G_LEFT))?24:5;
+        if(game.jump_dx[i])move=move==24?27:move+21;
     }
     if(move==255){
         if(guard){
@@ -1644,7 +1649,12 @@ static __attribute__((noinline)) PRIMAL_PHASE_OPT void PrimalControl(uint8_t i,u
         if(PrimalSpecialChord(input))return;
         uint8_t state=input&G_DOWN?G_CROUCH:input&(G_LEFT|G_RIGHT)?G_WALK:G_IDLE;
         uint8_t walk=input&(f->face?G_RIGHT:G_LEFT)?2:1;
-        if(f->state!=state||(state==G_WALK&&sequence_move[i]!=walk)){
+        if(f->state==G_WALK){
+            uint8_t previous=sequence_move[i];
+            if(previous<28&&(state!=G_WALK||walk!=previous)&&!(SequenceCurrent(i).flags&1))sequence_move[i]=previous+27;
+            return;
+        }
+        if(f->state!=state){
             State(f,state);
             if(state==G_WALK)sequence_move[i]=walk;
             else{if(guard&&state==G_CROUCH)f->age=6;PrimalRecenter(i,walk_cache[158]);}
@@ -2630,7 +2640,7 @@ PRIMAL_PHASE_OPT static __attribute__((noinline)) uint8_t StepPrepare(uint16_t p
         return 128;
     }
 #endif
-    if(!ending&&round_subsecond==55&&game_seconds&&!--game_seconds)round_timeout=1;
+    if(!ending&&(round_subsecond==55||round_subsecond==110)&&game_seconds&&!--game_seconds)round_timeout=1;
     game.tick++;
 #ifndef PRIMAL_RAGE
     if(!ending){

@@ -402,15 +402,15 @@ RowCore:
     ldd r20,Z+5
     mov r24,r5
     sub r24,r20
-    ldi r21,16
 #ifdef PRIMAL_RAGE
+    /* Every nonempty PR effect, including history, is a decoded native
+     * cache descriptor produced by PrimalEffectSnapshot (face bit7 set). */
     ldd r20,Z+4
-    sbrs r20,7
-    rjmp .Lrow_effect_height_ready
     andi r20,112
     subi r20,-16
     mov r21,r20
-.Lrow_effect_height_ready:
+#else
+    ldi r21,16
 #endif
     cp r24,r21
     brsh .Lrow_piece_return
@@ -702,15 +702,13 @@ SpanCore:
     mov r10,r5
     sub r10,r19
     mov r20,r10
-    ldi r21,16
 #ifdef PRIMAL_RAGE
     ldd r19,Y+4
-    sbrs r19,7
-    rjmp .Leffect_height_ready
     andi r19,112
     subi r19,-16
     mov r21,r19
-.Leffect_height_ready:
+#else
+    ldi r21,16
 #endif
     cp r20,r21
     brlo 2f
@@ -737,19 +735,6 @@ SpanCore:
     rjmp .Leffect_next
 5:  mov r13,r19
     sub r13,r12
-#ifdef PRIMAL_RAGE
-    ldd r17,Y+4
-    sbrc r17,7
-    rjmp .Lprojectile_art
-    cpi r17,8
-    brlo .Lprojectile_art
-    subi r17,8
-    ldi r22,lo8(FOLLOWER_SLOT)
-    ldi r23,hi8(FOLLOWER_SLOT)
-    ldi r24,hh8(FOLLOWER_SLOT)
-    rjmp .Leffect_art
-.Lprojectile_art:
-#endif
     /* SelectedFighter.projectile: scratch+200, 18-byte records, offset 12. */
     ldi r30,lo8(walk_cache+212)
     ldi r31,hi8(walk_cache+212)
@@ -761,27 +746,7 @@ SpanCore:
     ld r22,Z+
     ld r23,Z+
     ld r24,Z
-    ldd r17,Y+4
 #ifdef PRIMAL_RAGE
-    sbrc r17,7
-    rjmp .Lnative_effect_art
-#endif
-    andi r17,7
-#ifdef PRIMAL_RAGE
-.Leffect_art:
-#endif
-    ldi r19,192
-    mul r17,r19
-    movw r26,r0
-    clr r1
-    ldi r19,12
-    mul r10,r19
-    add r26,r0
-    adc r27,r1
-    clr r1
-#ifdef PRIMAL_RAGE
-    rjmp .Leffect_pixel_offset
-.Lnative_effect_art:
     ldi r30,lo8(primal_fx_width)
     ldi r31,hi8(primal_fx_width)
     add r30,r16
@@ -791,7 +756,18 @@ SpanCore:
     mul r10,r19
     movw r26,r0
     clr r1
-.Leffect_pixel_offset:
+#else
+    ldd r17,Y+4
+    andi r17,7
+    ldi r19,192
+    mul r17,r19
+    movw r26,r0
+    clr r1
+    ldi r19,12
+    mul r10,r19
+    add r26,r0
+    adc r27,r1
+    clr r1
 #endif
     ldd r18,Y+3
     lsr r18

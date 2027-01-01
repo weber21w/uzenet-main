@@ -1,0 +1,35 @@
+{
+  "passed": true,
+  "source": "build/primalrage-guard-handoff-v7-work",
+  "source_payload_sha256": "ceedfe90e9f3dc3ab5bb01e890cefca1d5981a21210c66b327803ded8e18b86b",
+  "payload_sha256": "7334f9aa608db24a3aee14256e0b4ad1d8e60a5d2fdc1c576f639ae29ee84177",
+  "archive_bytes": 94450160,
+  "repacked_bank_tails": true,
+  "native_jump_profiles": 42,
+  "changed_boot_entries": [
+    19,
+    22,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17
+  ],
+  "highest_spi_address_exclusive": 4192965,
+  "packaged": false,
+  "avr_validated": false,
+  "hardware_tested": false,
+  "scope": "Repack supplied sequence banks and install observed standing/crouch jumps.\n\nThis operates only on retained packed assets and passive input observations.\nIt does not decode ROM graphics, infer drawing centers, or change audio. All\nnon-jump timelines and all tail objects retain their semantic contents; only\ntheir checked bank-relative pointers may move.\n",
+  "stages": [
+    {
+      "original_jump_conversion_sha256": "0031115fd77e61fda2cc752152dcc10d510fbf7f45cd9ca8c5110b5706c54f04",
+      "payload_sha256": "5865f2b5c70df667039b5dd7837134a524f62e79289755f30d3489a837728c92"
+    },
+    {
+      "walk_asset_check_sha256": "d3a022deda1d2a3dabe4d4c930dc571fc92b0bac225d91979f975a68bb606194",
+      "payload_sha256": "7334f9aa608db24a3aee14256e0b4ad1d8e60a5d2fdc1c576f639ae29ee84177"
+    }
+  ]
+}

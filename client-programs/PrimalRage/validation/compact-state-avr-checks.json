@@ -7,7 +7,7 @@
   "outside_state_bytes_preserved": true,
   "c_avr_checksum_and_reset_agree": true,
   "standard_checksum_reference": true,
-  "firmware_sha256": "c7d15f2552d79fa94f1a42243b626d2bd90e3ac81d899e6a3f7b1ff9e1d117c2",
+  "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
   "c_reference_sha256": "f348ab045cd8eda1cbc9c8f08a652ee02286c467d17346004f738edd4535852e",
   "full_host_struct_abi_interoperability_tested": false,
   "packaged": false,

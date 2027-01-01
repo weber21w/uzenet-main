@@ -21,8 +21,8 @@
     23,
     24
   ],
-  "firmware_sha256": "c7d15f2552d79fa94f1a42243b626d2bd90e3ac81d899e6a3f7b1ff9e1d117c2",
-  "payload_sha256": "3605ef124863588f3aa6502d90cdf827f074d839c92483224dcf39aef3427948",
+  "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
+  "payload_sha256": "7334f9aa608db24a3aee14256e0b4ad1d8e60a5d2fdc1c576f639ae29ee84177",
   "actual_pixel_composition_tested": false,
   "live_gpio_tested": false,
   "hardware_tested": false,

@@ -1,0 +1,48 @@
+{
+  "passed": true,
+  "component_only": true,
+  "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
+  "phase_cases": 110,
+  "round_preservation_cases": 110,
+  "menu_cases": 1100,
+  "pause_cases": 110,
+  "encoded_clock_period": 110,
+  "native_animation_parity_continuous": true,
+  "zero_based_encoded_clock": false,
+  "exact_native_timer_fields": 6953,
+  "episodes": [
+    {
+      "capture": "kick-roar-ko-round-detail",
+      "start": 1272,
+      "last": 4519,
+      "supplied_initial_phase": 2
+    },
+    {
+      "capture": "kick-roar-ko-round-detail",
+      "start": 4942,
+      "last": 5180,
+      "supplied_initial_phase": 18
+    },
+    {
+      "capture": "kick-roar-ko-round-detail-delay17",
+      "start": 1289,
+      "last": 4574,
+      "supplied_initial_phase": 40
+    },
+    {
+      "capture": "kick-roar-ko-round-detail-delay17",
+      "start": 4997,
+      "last": 5180,
+      "supplied_initial_phase": 18
+    }
+  ],
+  "supplied_initial_episode_phases": true,
+  "timeout_dispatch_next_step": true,
+  "mocked_inputs_presentation_and_simulation": true,
+  "initial_boot_phase_verified": false,
+  "full_timeout_sequence_verified": false,
+  "hardware_tested": false,
+  "published": false,
+  "checker_sha256": "bc919bf7774c6f26cc54d471a40479052757088a469bb310c3c5019c9883d2a5",
+  "scope": "Check the isolated linked round divider, menu ownership and timeout dispatch.\n\nNative episode-entry divider phases are supplied once. Actual Clock, Round,\nStepPrepare and timeout code execute. Input decoding/presentation are mocked;\nGameNativeTickPair's simulation callee is replaced with the verified clock\nentry only. This is not full gameplay, initial boot-phase or GPIO acceptance.\n"
+}

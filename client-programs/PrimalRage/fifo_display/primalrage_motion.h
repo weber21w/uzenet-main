@@ -88,14 +88,24 @@ static uint8_t PrimalAirborne(uint8_t i){
     return f->lift>0;
 }
 static void PrimalRecenter(uint8_t i,uint16_t before);
+/* SPI owns the next-field links; physical motion remains in the native
+ * record. Release paths retain every braking/return picture and no body DX. */
 static int8_t PrimalWalk(uint8_t i){
     Fighter *f=&GAME_SLOT(game.fighter,i);uint8_t move=sequence_move[i];
-    if(f->age>=SequenceProfileAt(i,move).count){
-        PrimalMotionRead(i,SequenceCurrent(i),move);f->age=primal_motion->loop;
+    if(f->age){
+        SuperFrame current=SequenceFrameAt(i,move,f->age);
+        if(move<28&&!(current.flags&1)&&!(round_subsecond&1))return 0;
+        f->age=(uint8_t)current.dx;
+    }else f->age=1;
+    if(!f->age)State(f,G_IDLE);
+    int16_t dx=0;
+    if(move<28){
+        SuperFrame frame=SequenceFrameAt(i,move,f->age);
+        dx=PrimalFrameDX(i,frame,move);
     }
-    SuperFrame frame=SequenceFrameAt(i,move,++f->age);
-    int16_t dx=PrimalFrameDX(i,frame,move);PrimalRecenter(i,walk_cache[158]);return PrimalDelta(i,f->face?-dx:dx);
+    PrimalRecenter(i,walk_cache[158]);return PrimalDelta(i,f->face?-dx:dx);
 }
+
 static int32_t PrimalBodyX(uint8_t i,uint16_t center){
     int8_t x=center;return (int32_t)(GAME_SLOT(game.fighter,i).x-184)*160+GAME_SLOT(game.air,i).fraction+(int16_t)(GAME_SLOT(game.fighter,i).face?x:-x)*64;
 }

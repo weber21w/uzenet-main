@@ -1,11 +1,14 @@
 {
-  "fields": 15201,
-  "horizontal_pulses": 3845854,
+  "passed": true,
+  "fields": 15081,
+  "horizontal_pulses": 3815494,
   "horizontal_period_clocks": 1820,
   "horizontal_low_clocks": 136,
   "vertical_period_clocks": 910,
   "vertical_low_clocks": [
     68,
     774
-  ]
+  ],
+  "rom_sha256": "9b14890e24d336014c11711033ace59cc0833d6410359a3057f19a44dfb3cf7b",
+  "hardware_tested": false
 }
