@@ -1,0 +1,47 @@
+--- a/tools/capture_stream_reference.cpp
++++ b/tools/capture_stream_reference.cpp
+@@ -15,6 +15,7 @@
+ #include "cpuexec.h"
+ 
+ static unsigned frame, mask, total, interval;
++static FILE *beam_trace;
+ static FILE *pad_nmi_trace;static unsigned pad_nmi_return;
+ static FILE *input_trace,*resource_trace;
+ static unsigned input_sequence,input_return,input_stage_count,phase_index;
+@@ -39,6 +40,11 @@
+ void sfa_instruction_cpp() {
+     ++instructions;
+     unsigned pc=Registers.PBPC;
++    if(getenv("NHL_IDLE_SEED")){
++      if(pc==0x9fe0e8){ww(0x1c98,11);ww(0x1c9a,10);unsigned seed=strtoul(getenv("NHL_IDLE_SEED"),0,0);ww(0x792,seed);ww(0x792+2,seed>>16);}
++      if(pc==0x9f833c)ww(0x34c2,0);
++      if(pc==0x9f8625){idle_phases++;if(!rw(RAM_OFF_gmclock))idle_live=true;}
++    }
+     if(pc==0x9f833c && getenv("NHL_ORACLE_RULES")){
+         unsigned pen=0,line=0,goalie=0;
+         if(sscanf(getenv("NHL_ORACLE_RULES"),"%u,%u,%u",&pen,&line,&goalie)==3){
+@@ -94,6 +100,12 @@
+       if(pc==0x80a2e0)kind=2;
+       if(pc==10263167)kind=0x300+Registers.A.W;
+       if(kind<3||kind>=0x300)fprintf(boundary_trace,"%u,%u,%u,%u\n",phase_frame,kind,rw(RAM_OFF_vcount),(Memory.FillRAM[0x213f]>>7)&1);
++    }
++    if(beam_trace){
++        static const unsigned tags[]={0x9f8511,0x9b8017,0x9f8625,0x80af7b,0x9c9fed,0x9f8646,0x9f8686,0x9fc090,0x9ba8db,0x9fbaaa,0x80afde,0x80ad9d,0x9c9981};
++        bool selected=oracle_return&&pc==oracle_return;
++        for(unsigned tag:tags)if(pc==tag)selected=true;
++        if(selected)fprintf(beam_trace,"%u,%u,%u,%u,%d,%d,%u,%u\n",frame,phase_frame,pc,rw(0x83),CPU.V_Counter,CPU.Cycles,rw(0x792),rw(0x794));
+     }
+     if(oracle){
+         if(oracle_return&&pc==oracle_return){
+@@ -197,9 +209,11 @@
+ static void poll() {}
+ static int16_t input(unsigned port,unsigned device,unsigned,unsigned id) {
+     if(port||device!=RETRO_DEVICE_JOYPAD)return 0;
++    if(getenv("NHL_IDLE_SEED")&&idle_live)return rw(0x1a10)&&frame%120<2&&id==RETRO_DEVICE_ID_JOYPAD_START;
+     return id<16?((mask>>id)&1):0;
+ }
+ int main(int argc,char **argv) {
++    if(const char *p=getenv("NHL_BEAM_TRACE")){beam_trace=fopen(p,"w");if(!beam_trace)return 5;fprintf(beam_trace,"frame,phase_frame,pc,vcount,scanline,cycles,seed0,seed1\n");}
+     if(const char *path=getenv("NHL_RESOURCE_TRACE")){resource_trace=fopen(path,"w");if(!resource_trace)return 5;fprintf(resource_trace,"phase_frame,phase_active,queue_ordinal,vcount,id,frame,nmi\n");}
+     if(const char *path=getenv("NHL_PAD_NMI_TRACE")){pad_nmi_trace=fopen(path,"wb");if(!pad_nmi_trace)return 5;fwrite("NH94PE45",1,8,pad_nmi_trace);}
+     if(const char *path=getenv("NHL_INPUT_TRACE")){input_trace=fopen(path,"wb");if(!input_trace)return 5;fwrite("NH94IP45",1,8,input_trace);}

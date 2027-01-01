@@ -1,0 +1,672 @@
+--- a/src/native/game.c
++++ b/src/native/game.c
+@@ -34,6 +34,12 @@
+ extern uint16_t native_music_left;
+ extern uint32_t native_music_cursor;
+ void native_fieldticks(uint16_t count);
++static void native_advance_cyc(uint32_t cyc);
++static void native_wait_nmi(void);
++static void native_sc_reset(void);
++void native_beam_reset(uint32_t init_beam);
++extern uint8_t native_crowd_dmas;
++
+ static uint16_t input16(unsigned at){return host_input[at]|(uint16_t)host_input[at+1]<<8;}
+ static uint32_t input32(unsigned at){return (uint32_t)input16(at)|(uint32_t)input16(at+2)<<16;}
+ static void native_snapshot_word(unsigned at,uint16_t v){snapshot[at]=v;snapshot[at+1]=v>>8;}
+@@ -47,11 +53,11 @@
+     ResetClock();InitCrowdExcite();
+     g.fox=g.foy=0;assreplace(14,pfaceoff);g.sflags|=0x400;
+     g.recsfx=g.recsfx2=0xffff;g.percue=0xffff;
+-    g.Vcount[0]=g.Vcount[1]=0;g.OldVcount=0;g.newperiod=1;FadeIn();
++    g.Vcount[0]=g.Vcount[1]=0;g.OldVcount=0;g.newperiod=1;native_beam_reset(0);FadeIn();
+ }
+ static void native_reset(uint32_t seed){
+     memset(&g,0,sizeof(g));cf=0;
+-    native_ticks=0;native_field_phase=0;native_sim_fields=0;native_wait_fields=0;native_stream_left=0;native_pause_state=0;native_finished=native_period_pending=0;native_start_block=15;native_stoppage=0;native_pen_count=0;
++    native_ticks=0;native_field_phase=0;native_sim_fields=0;native_wait_fields=0;native_stream_left=0;native_beam_reset(0);native_pause_state=0;native_finished=native_period_pending=0;native_start_block=15;native_stoppage=0;native_pen_count=0;
+     native_humans=host_input[9]&15;if(!native_humans)native_humans=1;
+     g.seed[0]=seed;g.seed[1]=seed>>16;
+     g.HomeTeam=host_input[18]<28?host_input[18]:11;
+@@ -103,8 +109,248 @@
+     else if(native_pause_state==3)Pausemode_go(keys);
+     else if(g.gmclock&&!g.InIntermission)TimeoutMenu(keys);
+ }
++
++/* Deterministic 65816 inline-beam cycle-budget timing model.
++ * Advances virtual NMI fields (357,368 master cycles/field) inline across
++ * gameplay math, physics, AI, sound critical regions, and omitted SNES video
++ * work (sprite tile cache, piece sorting, scroll rows, crowd DMA, replay copy).
++ * No guest CPU or SNES emulation; zero DRAM lookup tables. */
++#define NHL_FIELD_CYC 357368u
++#define NHL_SC_CAP 24u
++uint32_t native_beam_cyc;
++uint16_t native_dma_bytes;
++uint16_t native_old_row;
++uint16_t native_replay_delay;
++uint8_t native_oam_ready;
++uint8_t native_in_nmi;
++uint8_t native_timing_on;
++uint8_t native_crowd_dmas;
++uint8_t native_beam_primed;
++uint16_t native_sc_frame[NHL_SC_CAP];
++uint8_t native_sc_life[NHL_SC_CAP];
++uint8_t native_sc_count;
++
++static void native_sc_reset(void){
++    memset(native_sc_frame,0,sizeof(native_sc_frame));
++    memset(native_sc_life,0,sizeof(native_sc_life));
++    native_sc_count=0;
++}
++static void native_sc_frame_start(uint16_t *out_freed){
++    uint16_t freed=0;
++    for(int i=(int)native_sc_count-1;i>=0;i--){
++        uint8_t u=native_sc_life[i];
++        native_sc_life[i]=u>>1;
++        if(u&1){
++            freed++;
++            native_sc_count--;
++            if((unsigned)i<native_sc_count){
++                native_sc_frame[i]=native_sc_frame[native_sc_count];
++                native_sc_life[i]=native_sc_life[native_sc_count];
++            }
++            native_sc_frame[native_sc_count]=0;
++            native_sc_life[native_sc_count]=0;
++        }
++    }
++    *out_freed=freed;
++}
++/* Zero-DRAM piecewise sprite half-piece count (pieces*2) & VRAM DMA byte model
++ * across the 976 sprite frames, derived from the original ROM frame headers. */
++static void native_spr_info(uint16_t fr,uint8_t *pieces2,uint16_t *dma){
++    if(fr>=976){*pieces2=0;*dma=0;return;}
++    if(fr<176){*pieces2=7;*dma=340;return;}
++    if(fr<224){*pieces2=10;*dma=405;return;}
++    if(fr<240){*pieces2=6;*dma=256;return;}
++    if(fr<352){*pieces2=11;*dma=446;return;}
++    if(fr<384){*pieces2=9;*dma=309;return;}
++    if(fr<395){*pieces2=6;*dma=145;return;}
++    if(fr<406){*pieces2=2;*dma=32;return;}
++    if(fr<408){*pieces2=13;*dma=416;return;}
++    if(fr<422){*pieces2=5;*dma=146;return;}
++    if(fr<428){*pieces2=18;*dma=864;return;}
++    if(fr<432){*pieces2=10;*dma=424;return;}
++    if(fr<447){*pieces2=2;*dma=32;return;}
++    if(fr==447){*pieces2=34;*dma=1984;return;}
++    if(fr<480){*pieces2=12;*dma=500;return;}
++    if(fr<512){*pieces2=7;*dma=341;return;}
++    if(fr<752){*pieces2=9;*dma=396;return;}
++    if(fr<916){*pieces2=10;*dma=398;return;}
++    if(fr<924){*pieces2=18;*dma=860;return;}
++    if(fr<928){*pieces2=28;*dma=976;return;}
++    if(fr<966){*pieces2=4;*dma=63;return;}
++    *pieces2=2;*dma=32;
++}
++static void native_sc_touch(uint16_t fr,uint16_t *loads,uint16_t *load_dma){
++    if(fr>=976)return;
++    for(unsigned i=0;i<native_sc_count;i++){
++        if(native_sc_frame[i]==fr){native_sc_life[i]=2;return;}
++    }
++    uint8_t p2;uint16_t d;
++    native_spr_info(fr,&p2,&d);
++    (*loads)++;
++    *load_dma=(uint16_t)(*load_dma+d);
++    if(native_sc_count<NHL_SC_CAP){
++        native_sc_frame[native_sc_count]=fr;
++        native_sc_life[native_sc_count]=2;
++        native_sc_count++;
++    }
++}
++static void native_beam_prime(void){
++    int16_t vscroll=(int16_t)((uint16_t)-g.Vpos-0x70);
++    native_old_row=(uint16_t)((uint16_t)(vscroll+0x170)>>3);
++    native_replay_delay=g.replaydelay;
++    native_beam_primed=1;
++}
++void native_beam_reset(uint32_t init_beam){
++    native_beam_cyc=init_beam%NHL_FIELD_CYC;
++    native_dma_bytes=0;
++    native_oam_ready=1;
++    native_in_nmi=0;
++    native_crowd_dmas=0;
++    native_sc_reset();
++    native_beam_prime();
++}
++static void native_advance_cyc(uint32_t cyc){
++    if(!native_timing_on||native_in_nmi)return;
++    native_beam_cyc+=cyc;
++    while(native_beam_cyc>=NHL_FIELD_CYC){
++        native_beam_cyc-=NHL_FIELD_CYC;
++        uint8_t lk=g.SoundLock[0];
++        uint16_t mus=g.MusicOn;
++        uint16_t sst=g.streamstate;
++        unsigned active_voices=0;
++        for(unsigned v=0;v<8;v++)if(g.VoiceState[v])active_voices++;
++        native_in_nmi=1;
++        native_fieldticks(1);
++        native_in_nmi=0;
++        uint32_t nmi_c=6106u;
++        if(native_oam_ready){
++            native_oam_ready=0;
++            nmi_c+=1685u;
++        }
++        if(native_dma_bytes){
++            uint16_t take=native_dma_bytes>5500u?5500u:native_dma_bytes;
++            native_dma_bytes=(uint16_t)(native_dma_bytes-take);
++            nmi_c+=(uint32_t)take*8u;
++        }
++        if(!lk){
++            nmi_c+=8348u+3317u*active_voices;
++            if(mus)nmi_c+=1303u;
++            if(sst==1)nmi_c+=79814u;
++            else if(sst==2)nmi_c+=57774u;
++            else if(sst==3)nmi_c+=479u;
++        }
++        native_beam_cyc+=nmi_c;
++    }
++}
++static void native_wait_nmi(void){
++    if(!native_timing_on){native_fieldticks(1);return;}
++    native_advance_cyc(NHL_FIELD_CYC-native_beam_cyc);
++}
++static int native_on_screen_3d(int16_t x,int16_t y,uint16_t d2){
++    uint16_t dx,dy;
++    if(g.sfhormode){dx=(uint16_t)-y;dy=(uint16_t)(x-0xC5);}
++    else{dx=(uint16_t)(x-g.Hpos);dy=(uint16_t)(y-g.Vpos);}
++    if(((uint16_t)(dx-0xFF6F)&0x8000)||!((uint16_t)(dx-0x91)&0x8000))return 0;
++    uint16_t h=(uint16_t)(d2*3);
++    h=(uint16_t)((h&0x8000)|(h>>1));
++    dy=(uint16_t)(h+dy);
++    if(((uint16_t)(dy-0xFF6F)&0x8000)||!((uint16_t)(dy-0x91)&0x8000))return 0;
++    return 1;
++}
++static void native_cost_setvideo(void){
++    if(!native_timing_on)return;
++    unsigned fo_active=(!g.sfhormode&&!g.penshot&&(g.sflags&0x100)&&!(g.sflags&0x800))?1u:0u;
++    uint16_t loads=0,load_dma=0;
++    if(fo_active){
++        for(unsigned x=0;x<12;x+=4){
++            uint16_t fnum=(uint16_t)(r16(RAM_OFF_fofdata2+x)+423-1);
++            if(fnum>0&&fnum<=976)native_sc_touch((uint16_t)(fnum-1),&loads,&load_dma);
++        }
++        native_advance_cyc(49877u);
++    }else{
++        native_advance_cyc(266u);
++    }
++    unsigned arrows=0;
++    if(!g.pregamepause&&!(g.sflags&0x800)){
++        for(unsigned y=0;y<10;y+=2){
++            uint16_t o=r16(RAM_OFF_c1playernum+y);
++            if(o&0x8000)continue;
++            uint16_t d0=(uint16_t)(r16(RAM_OFF_Xpos+o)-g.Hpos);
++            uint16_t d1=(uint16_t)(r16(RAM_OFF_Ypos+o)-g.Vpos);
++            if(!((uint16_t)(d0-0x74)&0x8000)||((uint16_t)(d0-0xFF8D)&0x8000)||
++                !((uint16_t)(d1-0x64)&0x8000)||((uint16_t)(d1-0xFF9D)&0x8000))arrows++;
++        }
++    }
++    native_advance_cyc(2098u+4775u*arrows);
++    uint32_t sort_c=30000u;
++    if(!(g.benchframe&0x8000)&&!g.sfhormode)sort_c+=12278u;
++    unsigned vis_objs=0,vis_p2=0,vis_phf2=0;
++    for(unsigned o=0;o<16;o++){
++        if(o<12&&(g.position[o]&0x8000))continue;
++        uint16_t d2=(o==14)?(uint16_t)g.puckz:(o==15?(uint16_t)g.shadowz:0);
++        if(!native_on_screen_3d(g.Xpos[o],(int16_t)r16(RAM_OFF_Ypos+o*2),d2))continue;
++        uint16_t fr=g.frame[o];
++        if(!fr&&o>=12)continue;
++        vis_objs++;
++        uint16_t fidx=fr?(uint16_t)(fr-1):0;
++        if(fidx<976){
++            native_sc_touch(fidx,&loads,&load_dma);
++            uint8_t pc2;uint16_t dm;
++            native_spr_info(fidx,&pc2,&dm);
++            if(g.attribute[o]&0x0800)vis_phf2+=pc2;
++            else vis_p2+=pc2;
++        }
++    }
++    sort_c+=2695u*vis_objs+860u*vis_p2+920u*vis_phf2+5330u*loads+411u*native_sc_count;
++    native_advance_cyc(sort_c);
++    unsigned ffo_slots=0,ffo_sprites=0;
++    for(unsigned a2=0;a2<=0xC;a2+=2){
++        uint16_t obj=r16(RAM_OFF_PadControlObj+a2);
++        if(obj==0xF||obj>=16)continue;
++        if(!native_on_screen_3d(g.Xpos[obj],(int16_t)r16(RAM_OFF_Ypos+obj*2),0))continue;
++        if(obj<12&&(g.position[obj]&0x8000))continue;
++        ffo_slots++;ffo_sprites++;
++        if(obj!=16){
++            uint16_t n=r16(RAM_OFF_rostnum+obj*2);
++            if(n>>4&0xF)ffo_sprites++;
++            ffo_sprites++;
++            if(!g.shootoutmode&&(r16(RAM_OFF_position+obj*2)&7))ffo_sprites++;
++        }
++    }
++    native_advance_cyc(2242u*ffo_slots+3785u*ffo_sprites);
++    native_advance_cyc(6236u+13800u+2068u*native_crowd_dmas);
++    unsigned row_delta=0;
++    if(!g.sfhormode){
++        uint16_t vscroll=(uint16_t)((uint16_t)-g.Vpos-0x70);
++        uint16_t cur_row=(uint16_t)((uint16_t)(vscroll+0x170)>>3);
++        int16_t rd=(int16_t)(cur_row-native_old_row);
++        row_delta=rd<0?(unsigned)(-rd):(unsigned)rd;
++        if(row_delta>=0x19)row_delta=0x1D;
++        native_old_row=cur_row;
++    }
++    native_advance_cyc(730u+2980u*row_delta+3574u+850u);
++    uint32_t qdma=(uint32_t)native_dma_bytes+load_dma+row_delta*96u+native_crowd_dmas*256u;
++    native_dma_bytes=qdma>65000u?65000u:(uint16_t)qdma;
++    native_crowd_dmas=0;
++    native_oam_ready=1;
++}
++
++/* Unified gameplay step: when native_timing_on==0 (recorded-schedule oracle
++ * replays), advances elapsed fields explicitly; when native_timing_on==1
++ * (deployed deterministic timing), advances the 65816 master-cycle beam
++ * inline across physics, AI, sound locks, and omitted SNES video work. */
+ static void native_game_step(uint16_t elapsed){
+-    native_fieldticks(elapsed);
++    if(native_timing_on){
++        if(!native_beam_primed)native_beam_prime();
++        if(!native_finished&&!(g.sflags&sfpz)){
++            while(!(uint16_t)(g.Vcount[0]-g.OldVcount))native_wait_nmi();
++            native_advance_cyc(4500u);
++        }else{
++            while(elapsed--)native_wait_nmi();
++        }
++    }else{
++        native_fieldticks(elapsed);
++    }
+     if(!native_finished&&!(g.sflags&sfpz)){
+         if(g.gsp==2&&!g.MusicOn&&!(RandomWord()&0xfff))PlayTeamSong(5);
+         RandomWord();
+@@ -119,12 +365,15 @@
+         if(native_start_block&(1<<i))p&=(uint16_t)~0x1000;
+         g.PadRaw1[i]=p;
+     }
++    native_advance_cyc(1220u);
+     ReadPads();
++    native_advance_cyc(1220u);
+     if(native_finished){
+         for(unsigned i=0;i<4;i++)if(g.padnew1[i]&0x1000){native_reset((uint32_t)g.seed[0]|(uint32_t)g.seed[1]<<16);return;}
+         return;
+     }
+     if(g.sflags&sfpz){native_pause();return;}
++    native_advance_cyc(g.gmclock?230u:1390u);
+     if(!g.gmclock){
+         if(!g.shootoutmode&&g.PenShotActive){g.pstimer-=g.d7;if(!g.pstimer)EndPenaltyShotPlay(g.d7>>1);}
+         else for(unsigned i=0;i<g.d7;i++)if(g.gameclock[0]){
+@@ -133,25 +382,49 @@
+         }
+     }
+     if(g.cheercnt&&(uint16_t)(g.Vcount[0]-g.cheervc)>=150){g.cheercnt--;g.cheervc+=150;}
++    if(native_timing_on){
++        uint16_t freed=0;native_sc_frame_start(&freed);
++        native_advance_cyc(1715u+156u*native_sc_count+2214u*freed);
++        native_advance_cyc(3501u+(g.gmclock?1130u:0u));
++    }
+     UpdateBenchCheer();periodicevents();updateplayers();
+-    if(native_period_pending){native_next_period();return;}
++    if(native_period_pending){uint8_t was=native_timing_on;native_timing_on=0;native_next_period();native_timing_on=was;return;}
++    native_advance_cyc(g.gmclock?1248u:1743u);
+     checkwindow();
++    if(native_timing_on){
++        if(!g.replaydelay)native_replay_delay=0;
++        else if(!native_replay_delay)native_replay_delay=g.replaydelay;
++        unsigned rep_active=!(g.gmode&gmhl);
++        if(rep_active&&native_replay_delay){
++            if(native_replay_delay==1)rep_active=0;
++            else native_replay_delay--;
++        }
++        native_advance_cyc(rep_active?15124u:248u);
++    }
+     for(unsigned o=0;o<12;o++)if(g.frame[o]==368||g.frame[o]==369)g.frame[o]=g.sfhormode?368:369;
++    native_crowd_dmas=0;
+     showcrowd();g.sflags&=(uint16_t)~sf2refref;
+-}
+-/* Each confirmed input packet owns two video fields. A blocking fade advances
+- * virtual NMI fields inside an update; subsequent packets spend that elapsed
+- * time before running more gameplay. Period counter resets do not erase it. */
++    native_cost_setvideo();
++}
++/* Each confirmed input packet owns two video fields. The inline 65816 cycle
++ * budget advances virtual NMI fields deterministically inside each gameplay
++ * step; fades and timeouts bank any surplus fields for subsequent packets. */
+ static void native_frame(void){
+     native_ticks++;
+     uint16_t budget=2;
+     if(native_wait_fields>=budget){native_wait_fields-=budget;return;}
+     budget-=native_wait_fields;native_wait_fields=0;
+     uint32_t began=native_sim_fields;
+-    if((g.gmclock || (!g.shootoutmode&&g.PenShotActive)) && !(g.sflags&sfpz) && !native_finished){
+-        native_game_step(1);
+-        if(native_ticks&&!native_finished&&native_sim_fields-began<budget)native_game_step(1);
+-    }else native_game_step(budget);
++    uint32_t target=began+budget;
++    native_timing_on=1;
++    if(native_finished||(g.sflags&sfpz)){
++        native_game_step(budget);
++    }else{
++        while(native_ticks&&!native_finished&&!(g.sflags&sfpz)&&native_sim_fields<target){
++            native_game_step(0);
++        }
++    }
++    native_timing_on=0;
+     /* Start on the final screen may reset the simulation's time origin. */
+     if(!native_ticks)return;
+     uint32_t spent=native_sim_fields-began;
+@@ -288,7 +561,19 @@
+         hash=(hash^native_finished)*16777619u;hash=(hash^native_pause_state)*16777619u;hash=(hash^native_ticks)*16777619u;
+         hash=(hash^native_field_phase)*16777619u;
+         hash=(hash^native_sim_fields)*16777619u;
+-        hash=(hash^native_wait_fields)*16777619u;native_checkpoint=hash;
++        hash=(hash^native_wait_fields)*16777619u;
++        hash=(hash^native_beam_cyc)*16777619u;
++        hash=(hash^native_dma_bytes)*16777619u;
++        hash=(hash^native_old_row)*16777619u;
++        hash=(hash^native_replay_delay)*16777619u;
++        hash=(hash^native_oam_ready)*16777619u;
++        hash=(hash^native_beam_primed)*16777619u;
++        hash=(hash^native_sc_count)*16777619u;
++        for(unsigned i=0;i<native_sc_count;i++){
++            hash=(hash^native_sc_frame[i])*16777619u;
++            hash=(hash^native_sc_life[i])*16777619u;
++        }
++        native_checkpoint=hash;
+     }
+     for(unsigned i=0;i<4;i++)snapshot[68+i]=native_checkpoint>>(i*8);
+     native_team_stats(0);native_team_stats(1);native_roster_stats();native_snapshot_word(256,(uint16_t)g.Hpos);
+@@ -687,7 +972,7 @@
+ /* (checkplcoll: object z of OOlist can touch x, at new x d2: in play, within 15 in x, no flag 15 /
+  * pfnc, a player) */
+ static int collide_pl_near(uint16_t z, uint16_t d2)
+-{
++{ native_advance_cyc(463u); 
+     if (r16(RAM_OFF_position + z) & 0x8000) return 0;
+     uint16_t dx = (uint16_t)(r16(RAM_OFF_Xpos + z) - d2);
+     if (NEG(dx, 0xFFF1) || !NEG(dx, 0xF)) return 0;
+@@ -702,7 +987,7 @@
+  * collisions; after a player collision it goes back to its old place (but into the boards);
+  * otherwise it moves along OOlist (kept in y order) and its Ylist y is the new one. */
+ void checkcoll(int x, uint16_t d2, uint16_t d3, int a3)
+-{
++{ native_advance_cyc(2352u); 
+     g.collflag = 0;
+     if (g.sfhormode) { uint16_t t = d2; d2 = d3; d3 = t; }
+     g.d2[0] = d2;
+@@ -751,7 +1036,7 @@
+  * its radius) a bounce off the curve (wallcollb, the normal from the circle's centre); between the
+  * corners at the ends the goals (checkgoal); then, when nothing hit, the straight boards. */
+ void checkwallcoll(int o, uint16_t d2, uint16_t d3, int a3)
+-{
++{ native_advance_cyc(1622u); 
+     uint16_t sy = (uint16_t)(0x12A - g.wcradiusy), sx = (uint16_t)(sideline - g.wcradiusx);
+     uint16_t d5 = (uint16_t)(-sy + 0x40), d4 = (uint16_t)(-sx + 0x40);
+     int x = o;
+@@ -1050,7 +1335,7 @@
+  * touched) the stick; otherwise within 9 and $41 squared his body (puckbody, the original's X
+  * being a3). */
+ void checkpuckcoll_ccx(int x, int y, int a3, uint16_t a0)
+-{
++{ native_advance_cyc(3229u); 
+     int a2 = y;
+     uint16_t body_y=(uint16_t)(2*y);
+     uint16_t d0, d1, d2, d3, d4;
+@@ -1779,7 +2064,7 @@
+  * play, penalty kill, home / visitor and late third period bonuses (none for a goalie) and his hot /
+  * cold bytes. */
+ void setplayer(int o, uint16_t d3)
+-{
++{ native_advance_cyc(64000u); 
+     g.pflags[o] &= (uint16_t)~pf2inj;
+     uint16_t a0 = g.pfteam[o] ? 2 : 0;
+     g.pnum[o] = d3 & 0xFF;
+@@ -3473,7 +3758,7 @@
+ /* (the jsl jmlvector of updateplayers: assignment addr, an asstab entry, for object o of team a2;
+  * a3 = o) */
+ static void logic_run_assignment(uint32_t addr, int o, uint16_t a2)
+-{
++{ native_advance_cyc(595u); 
+     switch (addr) {
+     case SYM_rtss: rtss(); break;
+     case SYM_assdefo: assdefo(o, a2, o); break;
+@@ -3510,7 +3795,7 @@
+ /* The direction (0-7, 8 = none) of the vector dx / dy: its signs and two slope tests (each side
+  * against twice the other, unsigned as the 65816 compares) pick it from the cartridge's table. */
+ uint16_t vtoa(uint16_t dx, uint16_t dy)
+-{
++{ native_advance_cyc(2703u); 
+     if ((dx | dy) == 0) return 8;
+     unsigned k = 0;                                     /* (built in d7+2) */
+     if (dx & 0x8000) { dx = (uint16_t)-dx; k += 1; }
+@@ -3524,7 +3809,7 @@
+  * negated when the frame is flipped (attribute $0800), y unless it is flipped vertically ($1000);
+  * on the horizontal screen turned a quarter, (x, y) -> (y, -x). */
+ void GetHot(int o, int16_t *hx, int16_t *hy)
+-{
++{ native_advance_cyc(2983u); 
+     int16_t x=(int8_t)native_hot8(g.frame[o],0),y=(int8_t)native_hot8(g.frame[o],1);
+     if (g.attribute[o] & 0x0800) x = (int16_t)-x;
+     if (!(g.attribute[o] & 0x1000)) y = (int16_t)-y;
+@@ -4045,7 +4330,7 @@
+  * runs out; at the end the animation is cleared (unless it loops, word $10) and the bench
+  * animations take the player to the door */
+ void updateanim(int o)
+-{
++{ native_advance_cyc(1557u); 
+     uint16_t spa = g.SPA[o];
+     if (!spa) {
+         g.pf2aip[o] = 0;
+@@ -4133,7 +4418,7 @@
+  * standing with no direction he looks at the puck (that direction is not used). Then doplayeracc
+  * (a3 as given). */
+ void skateto(int o, uint16_t d0, uint16_t d1, uint32_t a0, int a3)
+-{
++{ native_advance_cyc(5760u); 
+     uint16_t t = (uint16_t)(g.temp2[o] - g.timestep);
+     unsigned c = (uint16_t)g.temp2[o] >= g.timestep;
+     g.temp2[o] = (int16_t)t;
+@@ -4238,7 +4523,7 @@
+  * toward it at a rate falling with speed, or need no turn (noturn0), and accelerate. After the
+  * choice the turn is made by player a3 (X reloaded from a3). */
+ void doplayeracc(int o, uint16_t d0, int a3)
+-{
++{ native_advance_cyc(600u); 
+     if (!g.position[o]) { goalieacc(o, d0); return; }
+     if (g.SPA[o] == (uint16_t)SYM_SPAsweepchk) return;
+     uint16_t d1 = g.pfrev[o] ? (uint16_t)SYM_SPAglideback : (uint16_t)SYM_SPAglide;
+@@ -4344,7 +4629,7 @@
+ /* Keep player o from skating through a goal: when the path to d0 / d1 crosses a net, aim beside it
+  * (the goalie keeps to his crease's sides). */
+ void avdgoal(int o, uint16_t *d0, uint16_t *d1)
+-{
++{ native_advance_cyc(367u); 
+     Avd s = { 0 };
+     s.p0x = (uint16_t)g.Xpos[o]; s.p0y = (uint16_t)g.Ypos[o];
+     s.p1x = *d0; s.p1y = *d1;
+@@ -4781,7 +5066,7 @@
+ 
+ /* With the clock running, each team may pull its goalie (logic_chk_goalie). */
+ void ChkGoalies(void)
+-{
++{ native_advance_cyc(25907u); 
+     if (g.gmclock) return;
+     logic_chk_goalie(0, 2);
+     logic_chk_goalie(2, 0);
+@@ -7186,7 +7471,7 @@
+ 
+ /* A random word: the sum of two 16-bit shift-register generators (seeded $A5A5 / $B4B4 at 0) */
+ uint16_t RandomWord(void)
+-{
++{ native_advance_cyc(299u); 
+     uint16_t s = g.seed[0], t = g.seed[1];
+     /* The original zero branch installs the fallback without shifting it. */
+     g.seed[0] = s ? (uint16_t)(s << 1 ^ (s & 0x8000 ? 0x1D87 : 0)) : 0xA5A5;
+@@ -7223,12 +7508,12 @@
+ 
+ 
+ /* 8 x 8 bits into 16 (A): unsigned; X signed; both signed */
+-uint16_t Mul8U(uint16_t a, uint16_t x) { return (uint16_t)((a & 0xFF) * (x & 0xFF)); }
++uint16_t Mul8U(uint16_t a, uint16_t x) { native_advance_cyc(257u);  return (uint16_t)((a & 0xFF) * (x & 0xFF)); }
+ 
+ /* 8 x 8 bits into 16 (A), X signed: A times X's magnitude, negated for a negative X (the carry
+  * set, or for a negative X set only when the product is 0) */
+ uint16_t Mul8XS(uint16_t a, uint16_t x)
+-{
++{ native_advance_cyc(257u); 
+     cf = 1;                                             /* (cpx #0) */
+     if (!(x & 0x8000)) return Mul8U(a, x);
+     uint16_t p = (uint16_t)((a & 0xFF) * ((uint16_t)-x & 0xFF));
+@@ -7239,7 +7524,7 @@
+ /* 8 x 8 bits into 16 (A), both signed: the magnitudes multiplied, negated when the signs differ
+  * (two negatives leave the carry as it came) */
+ uint16_t Mul8S(uint16_t a, uint16_t x)
+-{
++{ native_advance_cyc(257u); 
+     if (!(a & 0x8000)) return Mul8XS(a, x);
+     if (!(x & 0x8000)) {
+         uint16_t p = (uint16_t)((x & 0xFF) * ((uint16_t)-a & 0xFF));
+@@ -7253,7 +7538,7 @@
+  * operand (A or X as a whole) leaves the carry as it came; a product clears it, but a negated
+  * product sets it when the product is 0. */
+ uint32_t Mul16x8U(uint16_t x, uint16_t a)
+-{
++{ native_advance_cyc(578u); 
+     if (!a || !x) return 0;
+     cf = 0;
+     return (uint32_t)x * (a & 0xFF);
+@@ -7261,7 +7546,7 @@
+ 
+ /* X x A (low byte) into r2, X signed: X's magnitude times A, negated for a negative X */
+ uint32_t Mul16x8XS(uint16_t x, uint16_t a)
+-{
++{ native_advance_cyc(578u); 
+     if (!a || !x) return 0;
+     if (!(x & 0x8000)) return Mul16x8U(x, a);
+     return middle_neg_product(Mul16x8U((uint16_t)-x, a));
+@@ -7269,7 +7554,7 @@
+ 
+ /* X x A (low byte) into r2, both signed: the magnitudes multiplied, negated when the signs differ */
+ uint32_t Mul16x8S(uint16_t x, uint16_t a)
+-{
++{ native_advance_cyc(578u); 
+     if (!(a & 0x8000)) return Mul16x8XS(x, a);
+     if (!x) return 0;
+     uint32_t p = Mul16x8U(x & 0x8000 ? (uint16_t)-x : x, (uint16_t)-a);
+@@ -7278,12 +7563,12 @@
+ 
+ /* X x A (low byte) / 256 into A (and $09): unsigned; X signed (the magnitude's, negated); both
+  * signed (the carry as for Mul16x8U, never set by the negation) */
+-uint16_t Mul16x8HiU(uint16_t x, uint16_t a) { return (uint16_t)(Mul16x8U(x, a) >> 8); }
++uint16_t Mul16x8HiU(uint16_t x, uint16_t a) { native_advance_cyc(257u);  return (uint16_t)(Mul16x8U(x, a) >> 8); }
+ 
+ /* X x A (low byte) / 256, X signed: the product of X's magnitude / 256, negated for a negative X
+  * (so it rounds toward 0) */
+ uint16_t Mul16x8HiXS(uint16_t x, uint16_t a)
+-{
++{ native_advance_cyc(257u); 
+     if (!a || !x) return 0;
+     if (!(x & 0x8000)) return Mul16x8HiU(x, a);
+     return (uint16_t)-Mul16x8HiU((uint16_t)-x, a);
+@@ -7294,7 +7579,7 @@
+ 
+ /* A x X into r2, both signed: the magnitudes multiplied, negated when the signs differ */
+ uint32_t Mul16S(uint16_t a, uint16_t x)
+-{
++{ native_advance_cyc(2288u); 
+     if (!(a & 0x8000)) return Mul16XS(a, x);
+     if (!x) return 0;
+     uint32_t p = Mul16U((uint16_t)-a, x & 0x8000 ? (uint16_t)-x : x);
+@@ -7311,7 +7596,7 @@
+ 
+ /* A x X into r2 ($08-$0B): unsigned; X signed; both signed (the carry as for Mul16x8U) */
+ uint32_t Mul16U(uint16_t a, uint16_t x)
+-{
++{ native_advance_cyc(2288u); 
+     if (!a || !x) return 0;
+     cf = 0;
+     return (uint32_t)a * x;
+@@ -7348,7 +7633,7 @@
+  * divisor's high byte, or, for a byte divisor (0 too), when the dividend's third byte is not below
+  * it; otherwise the exact quotient. */
+ uint16_t Div32U(uint32_t n, uint16_t d)
+-{
++{ native_advance_cyc(912u); 
+     unsigned b3 = n >> 24, b2 = n >> 16 & 0xFF, dh = d >> 8, dl = d & 0xFF;
+     if (b3) {
+         if (b3 >= dh) return 0x7FFF;
+@@ -7359,18 +7644,18 @@
+ }
+ 
+ /* r2 (16 bits) / r1 into r0: unsigned ($7FFF for 0); signed */
+-uint16_t Div16U(uint16_t n, uint16_t d) { return d ? (uint16_t)(n / d) : 0x7FFF; }
++uint16_t Div16U(uint16_t n, uint16_t d) { native_advance_cyc(912u);  return d ? (uint16_t)(n / d) : 0x7FFF; }
+ 
+ /* r2 (16 bits) / r1 (low byte) into r0, $7FFF for 0 */
+ 
+ 
+ /* X / A (low byte) into A, the divider's own (x / 0 = $FFFF): unsigned; X signed */
+-uint16_t DivX8U(uint16_t x, uint16_t a) { return a & 0xFF ? (uint16_t)(x / (a & 0xFF)) : 0xFFFF; }
++uint16_t DivX8U(uint16_t x, uint16_t a) { native_advance_cyc(912u);  return a & 0xFF ? (uint16_t)(x / (a & 0xFF)) : 0xFFFF; }
+ 
+ /* X / A (low byte) into A, X signed: X's magnitude divided by the unsigned byte, negated for a
+  * negative X (the collision and hat trick speeds: a distance over a length or a frame count) */
+ uint16_t DivX8S(uint16_t x, uint16_t a)
+-{
++{ native_advance_cyc(912u); 
+     if (!(x & 0x8000)) return DivX8U(x, a);
+     return (uint16_t)-DivX8U((uint16_t)-x, a);
+ }
+@@ -7583,7 +7868,7 @@
+ /* ApproxLength's second half, for x and y already positive (entered directly by the puck distance
+  * and the replay, which have the magnitudes) */
+ uint16_t ApproxLength_abs(uint16_t x, uint16_t y)
+-{
++{ native_advance_cyc(1857u); 
+     uint16_t lo = x, hi = y;                            /* (r3 the shorter, r3+2 the longer) */
+     if (y < x) { lo = y; hi = x; }
+     if ((hi >> 1) < lo) return (uint16_t)(((uint16_t)((lo >> 1) + lo) >> 2) + hi);
+@@ -8802,7 +9087,7 @@
+ {}
+ 
+ /* The team of player o (a2: 0 home, 2 visitors); a1, the other team, is a2 ^ 2 */
+-uint16_t loadTeamStruct(int o) { return g.pfteam[o] ? 2 : 0; }
++uint16_t loadTeamStruct(int o) { native_advance_cyc(597u);  return g.pfteam[o] ? 2 : 0; }
+ 
+ /* Playoff rounds 0 and 1: the other games of the round not over get period 0 and 1 to 3 SetScore periods */
+ 
+@@ -9519,7 +9804,7 @@
+ /* Reset the six players of each team: no animation in progress, the ready (goalie) or glide
+  * animation, no impact, collision block, backwards or lock */
+ void resetplstuff(void)
+-{
++{ native_sc_reset(); native_advance_cyc(8000u); 
+     for (uint16_t a2 = 0; a2 < 4; a2 += 2) {
+         g.tmflags[a2 >> 1] &= 0xFFEF;
+         uint16_t x = g.tmsort[a2 >> 1];
+@@ -9851,8 +10136,10 @@
+     return v;
+ }
+ uint16_t QueueSound(uint16_t a){
++    native_advance_cyc(6400u);
+     /* Preserve the original critical region for virtual interrupt scheduling. */
+     g.SoundLock[0]--;
++    native_advance_cyc(12000u);
+     uint16_t result=255;
+     if(a>=29){model_fault=0xc20000|a;goto done;}
+     uint16_t inst=native_fx_meta[a].inst;
+@@ -9993,7 +10280,7 @@
+   SoundUpdate();UpdateStreamSfx();
+  }
+ }
+-void native_wait_fade(void){do native_fieldticks(1);while(g.brightness);}
++void native_wait_fade(void){do native_wait_nmi();while(g.brightness);}
+ 
+ 
+ /* Adapted unit: snes.c */
+@@ -10544,7 +10831,7 @@
+  * word 2 the VRAM row); unless the sequence has ended. The Montreal fans (slot $28) start the
+  * $24 / $26 pair) */
+ static void video_crowd_frame(uint16_t x, uint32_t p1, uint32_t p0)
+-{
++{ native_crowd_dmas++; 
+     /* Keep animation duration and linked fan state: they govern later RNG calls. */
+     uint16_t v = m16(p1 + 6);
+     g.crowdanimtime[x >> 1] = (uint16_t)((uint16_t)(v << 1) + v + (v >> 15));

@@ -11,6 +11,14 @@ does not change the cartridge, compatibility checksum, or published source ZIP.
 Earlier paragraphs in [docs/FIDELITY.md](docs/FIDELITY.md) describe historical
 investigations; read its Build44–46 sections and this document for current status.
 
+The next investigation is now preserved in
+[experiments/timing47](experiments/timing47/README.md). A local unpublished beam
+timing draft passes coarse mean-cadence checks but fails the new exact-state
+comparison at update2. It has not replaced Build46. That folder includes a pinned
+candidate patch, strict reproduction command, exact sprite-header ablation,
+and new original CPU/raster measurements. Do not treat the older local
+`work/native-port` draft's Build47 prose as a published or parity-qualified release.
+
 ## User priorities and constraints
 
 - Prioritize original gameplay, timing, RNG, rules, AI, goalie behavior, ratings,
