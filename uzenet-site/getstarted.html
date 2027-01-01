@@ -46,7 +46,7 @@
 
   <section class="card pageCard" id="uzebox">
    <h2>Set up a Uzebox</h2>
-   <p>The UzeNet Tool (<code>UN_TOOL.UZE</code>) prepares the Wi-Fi module and connects it to UzeNet. It guides you through five steps and shows which one you are on. You only do this once: Wi-Fi and the certificate are kept on the module, and every UzeNet game uses them.</p>
+   <p>The UzeNet Tool (<code>UN_TOOL.UZE</code>) prepares the Wi-Fi module and connects it to UzeNet. It guides you through five steps and shows which one you are on. You only do this once: Wi-Fi and the certificate are kept on the module, and every UzeNet game uses them. For pictures of every screen, see the <a class="textLink" href="/wiki/#untool">UNTool walkthrough</a>.</p>
    <h3>You need</h3>
    <ul class="need">
     <li>A Uzebox with an ESP8266 Wi-Fi module (an ESP-01/ESP-01S, or the ESP-12F built into later boards) with 1, 2 or 4 MiB of flash. Modules with 512 KiB are not supported.</li>
@@ -57,8 +57,8 @@
    <h3>Steps</h3>
    <ol class="steps">
     <li><b>Copy the tool.</b> Download <code>UN_TOOL.UZE</code> from <a class="textLink" href="/roms.html#uzenet-tool">Downloads</a> and copy only that file to the root of the SD card, keeping its name. Start it from the bootloader.</li>
-    <li><b>Setup 1/5 and 2/5: firmware.</b> The tool checks the module's firmware. If it needs UzeNet firmware, press <b>A</b> to install it. <b>Ready to install</b> shows the flash size it found; <b>A / Erase and install</b> writes it, and <b>B</b> cancels without changing anything. No Wi-Fi or account is needed for this step. Wait for <b>SUCCESS: UzeNet firmware detected after reboot</b>, then press <b>A</b>.
-     <p class="tip">Installing erases the module's Wi-Fi settings and certificates. To keep a copy of its current firmware first, use <b>Tools &gt; Save ESP flash to SD</b>. <b>Tools &gt; Restore Espressif FW</b> puts the stock Espressif AT firmware back.</p></li>
+    <li><b>Setup 1/5 and 2/5: firmware.</b> The tool checks the module's firmware. If it needs UzeNet firmware, press <b>A</b> to install it. <b>Ready to install</b> shows the flash size it found; <b>A / Erase and install</b> writes it, and <b>B</b> cancels without changing anything. No Wi-Fi or account is needed for this step. Wait for <b>SUCCESS: runtime UzeNet firmware verified</b>, then press <b>A</b>.
+     <p class="tip">Installing erases the module's Wi-Fi settings and certificates. To keep a copy of its current firmware first, use <b>Tools &gt; Firmware &gt; Save ESP flash to SD</b>. <b>Tools &gt; Firmware &gt; Restore Espressif FW</b> puts the stock Espressif AT firmware back.</p></li>
     <li><b>Setup 3/5: Wi-Fi.</b> Choose <b>A / Scan</b>, highlight your network and press <b>A / Auto</b>. Type the password: <b>A</b> adds a character, <b>B</b> deletes, <b>Select</b> changes case and <b>Y / Done</b> finishes. A keyboard plugged into the Uzebox can type it, with <kbd>Enter</kbd> to finish. Wait until the tool shows an IP address.</li>
     <li><b>Setup 4/5: register the console.</b> Choose <b>Y / Certificate setup</b>, then <b>A / Phone / PC</b>. The TV shows a QR code and a code. Scan the QR code, or open <a class="textLink" href="/pair.html">uzenet.us/pair.html</a> and type the code. Sign in, check that the code matches your TV, tick the box and press <b>Approve console</b>. The code lasts 10 minutes; if it runs out, the tool offers <b>Try again</b>.
      <p class="tip"><b>B / GUEST (LIMITED ACCESS)</b> sets up without an account, when the server allows guests.</p></li>
@@ -67,13 +67,13 @@
    <h3>Staying up to date</h3>
    <ul class="need">
     <li>On the tool's main screen, <b>X</b> checks for a newer UzeNet Tool and offers to install it over the copy on your SD card. Your setup is kept.</li>
-    <li><b>Tools &gt; Update UzeNet FW</b> installs the firmware bundled with the tool, keeping your Wi-Fi settings and certificate.</li>
+    <li><b>Tools &gt; Firmware &gt; Update UzeNet FW</b> installs the firmware bundled with the tool, keeping your Wi-Fi settings and certificate.</li>
    </ul>
    <h3>If something goes wrong</h3>
    <ul class="need">
     <li><b>B</b> goes back from any screen.</li>
-    <li>If the main screen says there is no saved UzeNet link, press <b>Y / Restore saved link</b> (it keeps your certificate), or use <b>Tools &gt; Repair saved SSL</b>.</li>
-    <li><b>Tools &gt; Startup diagnostics</b> shows a trace of the start-up checks and can save a report to SD. <b>Tools &gt; Request Remote Help</b> shares safe diagnostics live.</li>
+    <li>If the main screen says there is no saved UzeNet link, press <b>Y / Restore saved link</b> (it keeps your certificate), or use <b>Tools &gt; Account / SSL &gt; Repair saved SSL</b>.</li>
+    <li><b>Tools &gt; Status / Diag &gt; Startup diagnostics</b> shows a trace of the start-up checks and can save a report to SD. <b>Tools &gt; Status / Diag &gt; Request Remote Help</b> shares safe diagnostics live.</li>
     <li>Ask on the <a class="textLink" href="https://uzebox.org/forums/" target="_blank" rel="noopener">Uzebox forums</a>.</li>
    </ul>
   </section>

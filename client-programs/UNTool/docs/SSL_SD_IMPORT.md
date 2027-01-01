@@ -9,7 +9,7 @@ server, bypass guest policy, or make a revoked/expired certificate valid.
    self-contained **UN_TOOL.UZE**. Do not rename the ROM. SSL.CRT is optional
    user input, not a required runtime sidecar.
 2. Install compatible UzeNet firmware if necessary, then connect Wi-Fi.
-3. Choose **Tools → Import SSL.CRT from SD**. Alternatively, on **Account /
+3. Choose **Tools → Account / SSL → Import SSL.CRT from SD**. Alternatively, on **Account /
    register**, press **Select / keyboard 5** for the same import tool.
 4. Check the destination server and press **A / Install**, or **B / Cancel**.
    The file format and bundled trust-root image are checked before confirmation.

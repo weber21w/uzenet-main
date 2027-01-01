@@ -1,0 +1,137 @@
+{
+  "repo": "https://github.com/weber21w/uzenet-main/blob/main",
+  "sections": [
+    {
+      "title": "Getting Started",
+      "pages": [
+        {
+          "slug": "home",
+          "title": "Wiki Home",
+          "file": "pages/home.md",
+          "github": "README.md",
+          "baseDir": ""
+        },
+        {
+          "slug": "untool",
+          "title": "UNTool Walkthrough",
+          "file": "pages/untool.md",
+          "github": "client-programs/UNTool/docs/FIRST_SETUP.md",
+          "baseDir": "client-programs/UNTool/docs/"
+        }
+      ]
+    },
+    {
+      "title": "Bootloader 6",
+      "pages": [
+        {
+          "slug": "bootloader6",
+          "title": "Bootloader 6 (BL6 v6.0)",
+          "file": "pages/bootloader6.md",
+          "github": "client-programs/Bootloader6/BOOTLOADER6.md",
+          "baseDir": "client-programs/Bootloader6/"
+        },
+        {
+          "slug": "bl6-custom-loading",
+          "title": "Custom Loading Screens",
+          "file": "pages/bl6-custom-loading.md",
+          "github": "client-programs/Bootloader6/CUSTOM_LOADING.md",
+          "baseDir": "client-programs/Bootloader6/"
+        }
+      ]
+    },
+    {
+      "title": "UzeNet Coprocessor",
+      "pages": [
+        {
+          "slug": "coproc-overview",
+          "title": "Overview & Transport",
+          "file": "pages/coproc-overview.md",
+          "github": "custom-firmware/docs/coproc/COPROC_OVERVIEW.md",
+          "baseDir": "custom-firmware/docs/coproc/"
+        },
+        {
+          "slug": "coproc-graphics",
+          "title": "2D/3D Graphics & 2.5D Portal",
+          "file": "pages/coproc-graphics.md",
+          "github": "custom-firmware/docs/coproc/COPROC_GRAPHICS.md",
+          "baseDir": "custom-firmware/docs/coproc/"
+        },
+        {
+          "slug": "coproc-compute",
+          "title": "Math, Physics, AI & LZ4",
+          "file": "pages/coproc-compute.md",
+          "github": "custom-firmware/docs/coproc/COPROC_COMPUTE.md",
+          "baseDir": "custom-firmware/docs/coproc/"
+        },
+        {
+          "slug": "coproc-audio",
+          "title": "32-Voice APU & Voice Chat",
+          "file": "pages/coproc-audio.md",
+          "github": "custom-firmware/docs/coproc/COPROC_AUDIO.md",
+          "baseDir": "custom-firmware/docs/coproc/"
+        },
+        {
+          "slug": "coproc-vm",
+          "title": "16-Bit VM & vmcc Compiler",
+          "file": "pages/coproc-vm.md",
+          "github": "custom-firmware/docs/coproc/COPROC_VM.md",
+          "baseDir": "custom-firmware/docs/coproc/"
+        },
+        {
+          "slug": "coproc-cpus",
+          "title": "Guest CPU Emulation",
+          "file": "pages/coproc-cpus.md",
+          "github": "custom-firmware/docs/coproc/COPROC_CPUS.md",
+          "baseDir": "custom-firmware/docs/coproc/"
+        },
+        {
+          "slug": "coproc-system",
+          "title": "Flash Cache, OTA, Clock & UMX1",
+          "file": "pages/coproc-system.md",
+          "github": "custom-firmware/docs/coproc/COPROC_SYSTEM.md",
+          "baseDir": "custom-firmware/docs/coproc/"
+        },
+        {
+          "slug": "binary-provisioning",
+          "title": "Binary Provisioning & Design Decisions",
+          "file": "pages/binary-provisioning.md",
+          "github": "custom-firmware/docs/coproc/BINARY_PROVISIONING.md",
+          "baseDir": "custom-firmware/docs/coproc/"
+        }
+      ]
+    },
+    {
+      "title": "OS & Networking",
+      "pages": [
+        {
+          "slug": "unos",
+          "title": "UzenetOS (UNOS) Build 6",
+          "file": "pages/unos.md",
+          "github": "client-programs/UNOS",
+          "baseDir": "client-programs/UNOS/"
+        },
+        {
+          "slug": "os-runtime",
+          "title": "OS Runtime & UMX_IO",
+          "file": "pages/os-runtime.md",
+          "github": "custom-firmware/OS_RUNTIME.md",
+          "baseDir": "custom-firmware/"
+        },
+        {
+          "slug": "protocol",
+          "title": "UzeNet Protocol v4",
+          "file": "pages/protocol.md",
+          "github": "custom-firmware/PROTOCOL_V4.md",
+          "baseDir": "custom-firmware/"
+        },
+        {
+          "slug": "firmware-architecture",
+          "title": "Firmware Architecture & Efficiency",
+          "file": "pages/firmware-architecture.md",
+          "github": "custom-firmware/FIRMWARE_ARCHITECTURE.md",
+          "baseDir": "custom-firmware/"
+        }
+      ]
+    }
+  ]
+}
