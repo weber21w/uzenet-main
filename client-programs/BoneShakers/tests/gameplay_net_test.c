@@ -256,6 +256,20 @@ static void capture_menus(const char *directory){
     BoneShakersRenderTrackSelect();write_frame(directory,"host-track");
     battleMode=true;selectedBattleArena=7;
     BoneShakersRenderTrackSelect();write_frame(directory,"host-arena");
+    /* Actual renderer previews for art review, with the original rear-view
+     * player and opponents presenting the remaining heading angles. */
+    for(u8 group=0;group<3;group++){
+        start_race(4,0,false,0);players[0].weapon=WEAPON_NONE;
+        for(u8 i=1;i<4;i++){
+            players[i].x=players[0].x+(s16)(i-2)*100;
+            players[i].z=players[0].z-85;
+            players[i].angle=(u8)(players[0].angle+32*(1+group*3+i-1));
+            players[i].weapon=WEAPON_NONE;
+        }
+        BoneShakersRender();
+        char name[24];snprintf(name,sizeof name,"racer-angles-%u",group);
+        write_frame(directory,name);
+    }
 }
 int main(int argc,char **argv){
     test_menu_and_setup();test_peer_determinism();test_humans_and_finish();test_pause_quit_error();test_bot_handoff();test_departure_and_return();

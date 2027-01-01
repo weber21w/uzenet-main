@@ -165,6 +165,10 @@ remains available.
 - `BoneShakers.c/.h` implement the game, renderer, menus, and simulation.
 - `SerialLink.c/.h` implement cable lockstep; `BoneNet.c/.h` implement UzeNet.
 - `*.inc` hold artwork and generated track, arena, and racer-view tables.
+- Racer angles are hand-authored in `tools/generate_racer_views.py` at all four
+  sizes. The original animated rear sprites stay in `BoneShakers.inc`.
+  `python3 tools/preview_racer_views.py` renders the packed artwork for review
+  (requires Pillow); `--before old-RacerViews.inc` adds a comparison row.
 - `kernel/` contains the kernel subset required for this Mode 22 build.
 - `vendor/uzenet/` contains the shared UART-v4 transport.
 - `tools/` contains build, packaging, and asset generators; `tests/` contains
