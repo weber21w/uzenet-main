@@ -27,7 +27,10 @@ The endpoint keeps KPH/kill-high bytes in snapshot banks 8..11 and emits world
 records first. About once per second (and after a membership change), it emits
 a stats UART body of length 17: `b2 epochLE16 fe rabbitSlot text[12]`. Text is
 ASCII `025 KPH00180`, or `999+KPH65535` for score overflow. Stale epochs are
-ignored. The cartridge stores four texts in bank-zero SPI RAM D0C4..D0F3 and
+ignored. While the room is up the endpoint also repeats its roster record every
+second, and it reports a lost room with a four-byte error. Five seconds without
+any valid frame therefore mean that the module itself has gone, and the cartridge
+leaves the match with error 1. The cartridge stores four texts in bank-zero SPI RAM D0C4..D0F3 and
 renders six paired glyphs beside each existing icon; no permanent SRAM is added.
 Stats text uses authenticated server state and the endpoint does the division,
 formatting and low-rate scheduling. UART world and roster bodies stay unchanged.

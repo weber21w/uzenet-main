@@ -75,7 +75,7 @@
     "JumpnBump.c": "2300c71704f22596878d3e2746041f5f6e6cb580c741385954f8db6c40b4e727",
     "kernel/uzeboxCore.c": "5befb2102aa53206000ea79f586522c412994a0b2599612f00ac59b84201547e",
     "audio/jnb_bootfs.c": "52f2e3a762639ea447b511882f8be22b1c1ed4ad286e279ea7e3e5aa9eaad4dd",
-    "JnbUzeNet.c": "98dd1af2493b543d2915f2206686a6c07fa6cda7f1169dd018db8077ea2270c9",
+    "JnbUzeNet.c": "2612c0d7ca1e114320d28ee204bc129fdaa3e37de20ea7aacb53a132d52bee43",
     "audio/JnbAudio.c": "c4616560ccda02b8e6ed640fbec410d1695d72b93458f06c09a852c1cefeeafd",
     "rcproam_spivram_mode.c": "7090e67293545024b40a6fc3c4425a51e54530b06cfa17517a577776dd52d634",
     "audio/jnb_diskio.c": "9ed1d64c76bf2e2829877bcd5dd46e5b8a2b1706389292de2456c3569998b6c6"

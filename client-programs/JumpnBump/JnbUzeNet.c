@@ -51,6 +51,7 @@ static inline void um_reconnect(UnMinimal *serial,u16 now,u8 tail,u8 hardware){
  * offset: UM_STATUS_TEXT assembled byte count (in net.world[0..27])
  * length: 1 if firmware rejected UM_STATUS_TEXT (do not re-poll)
  * rx: status state (0=normal, 1=fetch fatal UM_STATUS_TEXT, 2=run leave, 3=live connect text)
+ * lobby_at: last lobby/status request; while streaming, last word from the module
  * turn: cold-boot UM_LOW_ACK retry counter (0..5), then live status cadence */
 typedef struct {
     u16 sent,epoch,lobby_at;
@@ -451,7 +452,10 @@ static __attribute__((noinline,noclone)) void accept_p(JnbMeta *m,u8 n){
     }
     else fail();
 }
-static inline void accept(u8 n){accept_p((JnbMeta *)(void *)&net.sent,n);}
+static inline void accept(u8 n){ /* tests only */
+    accept_p((JnbMeta *)(void *)&net.sent,n);
+    if(net.stream)net.lobby_at=JnbNetTime();
+}
 static __attribute__((noinline,noclone)) void service_p(JnbMeta *m){
     if(jnb_un_stage==JNB_NET_ERROR)return;
     u16 now=JnbNetTime();
@@ -468,13 +472,20 @@ static __attribute__((noinline,noclone)) void service_p(JnbMeta *m){
 #endif
     for(u8 budget=64;budget--;){
         s16 b=JnbNetRead();if(b<0)break;
-        u8 n=um_byte(&net.serial,(u8)b);if(n)accept_p(m,n);
+        u8 n=um_byte(&net.serial,(u8)b);
+        if(n){accept_p(m,n);if(m->stream)m->lobby_at=now;}
         if(jnb_un_stage==JNB_NET_ERROR)return;
         if(!(budget&7u))flow_free();
     }
     flow_free();
+    /* The module reports at least once a second while a stream runs. Nothing
+     * else notices its silence while the menu is open: that stops the chat
+     * poll, and no other request is made during play. */
+    u16 since=now;
+    if(m->stream)since=m->lobby_at;
+    if(net.serial.pending)since=m->sent;
+    if((u16)(now-since)>5000u){fail_at(1u);return;}
     if(net.serial.pending){
-        if((u16)(now-m->sent)>5000u){fail_at(1u);return;}
         if((u16)(now-net.serial.since)>=250u && um_retry(&net.serial))net.serial.since=now;
         return;
     }
