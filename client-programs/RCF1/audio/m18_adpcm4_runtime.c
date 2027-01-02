@@ -103,16 +103,22 @@ static void arm_after(uint8_t cur){
 }
 
 #if M18_AUDIO_SFX_COUNT
-static void arm_sfx(uint8_t id){
+static uint8_t arm_sfx(uint8_t id){
     M18SfxInfo s;
+    uint8_t sr;
     getsfx(id,&s);
 
-    /* This runs from the VSync music service, not from arbitrary foreground
-       code. The HSync decoder therefore never sees a half-written 24-bit
-       cursor or pair count. A requested effect cleanly replaces an old one. */
+    /* The decoder also runs on VSync lines. Retire the old effect atomically;
+       while neither active nor pending the decoder ignores the cursor and
+       pair count, so the rest may be written with interrupts on. If phase 2
+       has already opened the old effect's SPI read (next phase is 3), leave
+       the request queued: phase 3 would overwrite the new first pair. */
+    sr=SREG;cli();
+    if((GPIOR2&7u)==3u){SREG=sr;return 0;}
     spiram_adpcm_sfx_active=0;
     spiram_adpcm_sfx_pending=0;
     spiram_adpcm_sfx_volume=0;
+    SREG=sr;
     spiram_adpcm_sfx_fifo[0]=s.first0;
     spiram_adpcm_sfx_fifo[1]=s.first1;
     spiram_adpcm_sfx_fifo_valid=0;
@@ -124,6 +130,7 @@ static void arm_sfx(uint8_t id){
     spiram_adpcm_sfx_refill_pairs=(uint16_t)(s.pairs-1u);
     spiram_adpcm_sfx_pending_volume=(uint8_t)M18_SFX_VOLUME;
     spiram_adpcm_sfx_pending=1;
+    return 1;
 }
 #endif
 
@@ -185,8 +192,7 @@ void MbAdpcmVsyncService(void){
 #if M18_AUDIO_SFX_COUNT
     if(g_sfx_request!=NO_SFX){
         uint8_t id=g_sfx_request;
-        g_sfx_request=NO_SFX;
-        arm_sfx(id);
+        if(arm_sfx(id)) g_sfx_request=NO_SFX;
     }
 #endif
     if(spiram_adpcm_music_boundary_pending){

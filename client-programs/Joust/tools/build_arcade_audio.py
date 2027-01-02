@@ -19,7 +19,7 @@ import zipfile
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-RATE = 15180  # 253 normal scanlines per 60 Hz field.
+RATE = 15720  # 262 scanlines per 60 Hz field, vertical sync included.
 CAPACITY = 128 * 1024
 NAMES = ('egg-pickup-air', 'enemy-respawn', 'flap', 'flap-hold', 'grabbed',
          'hatch', 'lose', 'ptero', 'ptero-alt', 'rescue', 'skid', 'start',

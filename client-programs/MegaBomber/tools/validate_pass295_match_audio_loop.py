@@ -19,5 +19,5 @@ assert 'RESULT_MATCH_HOLD_FRAMES' not in g
 assert '--trophy_loop_wait==0U' in g and 'BounceMatchTrophyIndex(trophy_loop_index)' in g
 assert 'MatchFireworkIndex' not in g
 assert re.search(r'#define MB_ADPCM4_WINNER_LOOP_FROM\s+0U',h)
-assert int(re.search(r'#define MB_ADPCM4_WINNER_TOTAL_SAMPLES\s+(\d+)UL',h).group(1)) > 20*15180
+assert int(re.search(r'#define MB_ADPCM4_WINNER_TOTAL_SAMPLES\s+(\d+)UL',h).group(1)) > 20*15720
 print('PASS: looping match-win audio, applause, and indefinite silent trophy bumps are present')

@@ -24,11 +24,23 @@ static inline void um_reconnect(UnMinimal *serial,u16 now,u8 tail,u8 hardware){
 #endif
 #define CHANNEL 0xcbu
 #define SNAPSHOT_BYTES 36u
-#define JNB_NET_FAST_BAUD 1789772UL
-#define JNB_NET_FAST_UBRR 1u
+#if JNB_AUDIO
+/* Slow enough for the line interrupt to take every byte (audio/jnb_stream.h). */
+#define JNB_NET_FAST_BAUD 298295UL
+#define JNB_NET_FAST_UBRR 11u
+#else
+#define JNB_NET_FAST_BAUD 115200UL
+#define JNB_NET_FAST_UBRR 30u
+#endif
 #define JNB_NET_FALLBACK_BAUD 115200UL
 #define JNB_NET_FALLBACK_UBRR 30u
+#if JNB_AUDIO
+/* The mixer skips what does not fit, so an update may come in one piece: music
+ * waits behind it, and PA7 would hold the music back as well. */
+#define JNB_NET_BATCH_CAP 30u
+#else
 #define JNB_NET_BATCH_CAP 12u
+#endif
 #define JNB_NET_TAIL 13u
 #ifndef JNB_EARLY_INPUT
 #define JNB_EARLY_INPUT 0
@@ -127,8 +139,26 @@ s16 UartReadChar(void);
 u8 UartUnreadCount(void);
 void InitUartRxBuffer(void);
 void InitUartTxBuffer(void);
+#if JNB_AUDIO
+/* While a frame is partly queued the sync interrupt must not put its music
+ * request in the middle. Frame delimiters are never escaped, so each one
+ * accepted opens or closes a frame; the flag is up while that is decided. */
+#include "audio/jnb_stream.h"
+#define JNB_NET_RX_MODE JNB_RX_RAW
+#if !JNB_ALL_ASM
+u8 jnb_tx_put(u8 b){return UartSendChar(b)==0;}
+u8 um_write(u8 b){
+    if(b!=0x7Eu)return jnb_tx_put(b);
+    u8 open=jnb_tx_busy;jnb_tx_busy=1u;
+    u8 sent=jnb_tx_put(b);jnb_tx_busy=open^sent;
+    return sent;
+}
+#endif
+#else
+#define JNB_NET_RX_MODE 1u
 #if !JNB_ALL_ASM
 u8 um_write(u8 b){return UartSendChar(b)==0;}
+#endif
 #endif
 u16 JnbNetTime(void){
     /* The kernel reads this 16-bit counter with two LDS instructions. An
@@ -139,12 +169,6 @@ u16 JnbNetTime(void){
 }
 s16 JnbNetRead(void){return UartReadChar();}
 u8 JnbNetFree(void){
-#if JNB_AUDIO && !defined(JNB_NET_TEST)
-    if(!GPIOR2){
-        if(!UartUnreadCount())JnbAudioCoproc(JNB_AUD_CP_BURST_RX,0u);
-        return 0u;
-    }
-#endif
     return UART_RX_BUFFER_SIZE-1u-UartUnreadCount();
 }
 #if JNB_EARLY_INPUT && !JNB_ASM_GAME
@@ -158,9 +182,12 @@ void JnbNetSetBaud(u8 ubrr){
     UCSR0B=0;
     InitUartRxBuffer();InitUartTxBuffer();
     PORTD|=_BV(PD3);DDRD&=(u8)~_BV(PD3);
-    UCSR0A=_BV(U2X0);UBRR0H=ubrr?0u:1u;UBRR0L=ubrr?ubrr:116u; /* 1789772/115200 fast, 9600 entry */
+    UCSR0A=_BV(U2X0);UBRR0H=ubrr?0u:1u;UBRR0L=ubrr?ubrr:116u; /* 298295/115200 fast, 9600 entry */
     UCSR0C=_BV(UCSZ01)|_BV(UCSZ00);
-    GPIOR2=(ubrr==JNB_NET_FAST_UBRR)?0u:1u;
+    GPIOR2=JNB_NET_RX_MODE;
+#if JNB_AUDIO
+    jnb_tx_busy=128u;jnb_ask_step=JNB_ASK_BYTES; /* no music requests */
+#endif
     if(ubrr)UCSR0B=_BV(RXEN0)|_BV(TXEN0);
 }
 void JnbNetBegin(void){JnbNetSetBaud(0);}
@@ -176,12 +203,20 @@ static void JnbNetSetBaud(u8 ubrr){(void)ubrr;JnbNetBegin();}
 static const u8 jnbStartCfg[21] PROGMEM={ /* "JNBBOT01" compat 76 JB/2 */
     'J','N','B','B','O','T','0','1',76,0,0,0,'J','B',2,0,1,4,33,0,0};
 static const u8 jnbZeroStats[12] PROGMEM="000 KPH00000";
-/* Precomputed CRC-8/ATM UN_SET_BAUD bodies: 0..6 fast (1789772,cap=12), 7..12 slow (115200). */
+/* Precomputed CRC-8/ATM UN_SET_BAUD bodies: 0..6 fast (cap=30 with audio), 7..12 slow (115200). */
 static const u8 jnbBaud[13] PROGMEM={
-    UN_SET_BAUD,0x4cu,0x4fu,0x1bu,0x00u,JNB_NET_BATCH_CAP,0x1bu,
+#if JNB_AUDIO
+    UN_SET_BAUD,0x37u,0x8du,0x04u,0x00u,JNB_NET_BATCH_CAP,0x27u,
+#else
+    UN_SET_BAUD,0x00u,0xc2u,0x01u,0x00u,JNB_NET_BATCH_CAP,0xafu,
+#endif
     UN_SET_BAUD,0x00u,0xc2u,0x01u,0x00u,0x35u};
 static __attribute__((noinline)) void flow_free(void){
+#if JNB_AUDIO
+    um_flow(&net.serial,UART_RX_BUFFER_SIZE-1u); /* never holds the module back */
+#else
     um_flow(&net.serial,JnbNetFree());
+#endif
 }
 static __attribute__((noinline)) void poll_tx(u16 now){
     um_poll(&net.serial,now,32);
@@ -212,7 +247,8 @@ static __attribute__((noinline)) void leave_loaded(void){
 #endif
     jnb_un_active=0;run=0;
 }
-static void leave_clean(void){
+/* Leave the room and give the module back to the music. The menu's QUIT too. */
+void JnbUzeNet_Quit(void){
     if(!jnb_un_active)return;
     net_load();leave_loaded();
 }
@@ -484,9 +520,6 @@ static __attribute__((noinline,noclone)) void service_p(JnbMeta *m){
         um_snapshot(&net.serial,net.request,11,m->epoch);
         return;
     }
-#if JNB_AUDIO && !defined(JNB_NET_TEST)
-    if(m->tx==4u)JnbAudioCoproc(JNB_AUD_CP_ONLINE_TX,0u);
-#endif
 }
 static inline void service(void){service_p((JnbMeta *)(void *)&net.sent);}
 #include "network/jnb_sample.h"
@@ -516,7 +549,7 @@ void JnbUzeNet_Service(u16 pad){
         return;
     }
     if(jnb_un_stage!=JNB_NET_PLAY && (pressed&BTN_B)){
-        leave_clean();JnbUzeNet_Title();last_menu_pad=p8;return;
+        JnbUzeNet_Quit();JnbUzeNet_Title();last_menu_pad=p8;return;
     }
     if(jnb_un_stage==JNB_NET_ERROR && (pressed&BTN_START)){JnbUzeNet_Init();return;}
     if(!jnb_un_active)return;
@@ -594,7 +627,6 @@ void JnbUzeNet_Pump(u16 pad){
         return;
     }
     if(jnb_un_stage!=JNB_NET_PLAY)return;
-    if(!GPIOR2)(void)JnbNetFree();
     if(!(capture_pending&5u) && !UartUnreadCount())return;
     u8 gate=m18_loading_raster;m18_loading_raster=1;
     SpiRamWriteFrom(0,JNB_NET_TILE_BACKUP,rcproam_vm_ram_tiles,sizeof net);

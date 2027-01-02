@@ -10,8 +10,26 @@
 .global um_write
 .type um_write,@function
 um_write:
+    /* A frame delimiter opens or closes a frame. While one is open the sync
+     * interrupt must not queue its music request; the flag is up during the
+     * decision too. New state = old state, flipped if the byte was accepted. */
+    cpi r24,0x7e
+    brne jnb_tx_put
+    lds r25,jnb_tx_busy
+    push r25
+    ldi r25,1
+    sts jnb_tx_busy,r25
+    rcall jnb_tx_put
+    pop r25
+    eor r25,r24
+    sts jnb_tx_busy,r25
+    ret
+.size um_write,.-um_write
+.global jnb_tx_put
+.type jnb_tx_put,@function
+jnb_tx_put:
     /* r24 = byte; return r24 = accepted (1) or full (0).
-     * Scratch r18,r19,r25,Z; no stack, r1/callee-saved registers untouched.
+     * Scratch r18,r19,r25,Z; r1/callee-saved registers untouched.
      */
     lds r25,uart_tx_head
     mov r18,r25
@@ -31,4 +49,4 @@ um_write:
 .Ljnb_tx_full:
     clr r24
     ret
-.size um_write,.-um_write
+.size jnb_tx_put,.-jnb_tx_put

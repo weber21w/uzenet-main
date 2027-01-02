@@ -1,6 +1,6 @@
 /* Four-voice DDS synthesis adapted from Contra's 2a03_inline.s.
  * GPL-3.0-or-later. Noise is scheduled before SYNC to retain our fixed 66-cycle
- * UART service. HSYNC edge 127, return 208; pre/post EQ edge 60, return 145.
+ * UART service. HSYNC edge 127, return 208; pre/post EQ edge 60, return 260.
  * Native mode does no SPI, SD, division or register conversion here. The
  * optional local backend substitutes a fixed-cost PCM ring consumer.
  */
@@ -67,25 +67,16 @@ update_sound:
  rjmp WolfCoprocMix
  lds r0,ApuLastSample
  sts _SFR_MEM_ADDR(OCR2A),r0
- cpi ZL,4
- breq .Lvertical_pad
  sbrs ZL,0
  rjmp .Lnormal
- WAIT_NOPS 50
+ WAIT_NOPS 52
  sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
- push r18
- rjmp .Lpublish_uart
-.Lvertical_pad:
- nop
-.Lvertical_uart:
- /* Service every full scanline through pre/equalization/post sync too.
-  * A 115200-baud reply can overrun the two-byte hardware FIFO if reception
-  * stops for the whole vertical interval. Save r18 as on the normal path;
-  * run after the fixed sync edge so its phase is unchanged. */
- push r18
- rjmp .Lpublish_uart
 .Lnormal:
+ /* Pre/equalization/post sync lines synthesize a sample and service the UART
+  * too, after their own fixed sync edge. Otherwise the voices freeze for nine
+  * lines each field, and a 115200-baud reply can overrun the two-byte FIFO. */
  push r18
+ mov r18,ZL
  /* Measured with the cartridge's actual kernel and SPI scanout: one cycle
   * of padding gives the physical 136-cycle edge and 208-cycle call. */
  lds ZL,ApuDac
@@ -216,8 +207,9 @@ update_sound:
 
 
  sts ApuLastSample,ZL
+ /* EQ already raised its edge; serration stays low until compare B. */
+ sbrc r18,1
  sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
-.Lpublish_uart:
  rcall .Luart
  pop r18
  ret

@@ -54083,6 +54083,7 @@ main:
 .L141:
 	ldi r24,lo8(1)
 	sts m18_loading_raster,r24
+	call JnbAudioFill
 	ldi r24,0
 	call ReadJoypad
 .LVL222:

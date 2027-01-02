@@ -6,7 +6,7 @@ version 2 distinguishes the changed catalog from existing version 1 packs.
 import argparse,array,hashlib,importlib.util,json,struct,subprocess,wave,zlib
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-RATE=15180
+RATE=15720
 
 def main():
  p=argparse.ArgumentParser(description=__doc__)

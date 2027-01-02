@@ -9,7 +9,7 @@ ROOT=Path(__file__).resolve().parents[1]
 CPU_REV='993403d0332946b8aa6abab56fbd9864498790a1'
 SOUND_REV='87e22aab945709fa107df609c0efcb839a17c1f9'
 CLOCK=3579545/4
-RATE=15180
+RATE=15720
 CASES={
  'ptero-intro':[(0,0x24),(.5,0x25)],
  'ptero-attack':[(0,0x24),(2,0)],

@@ -1668,6 +1668,11 @@ int main(void)
 #if M18_LOADING_RASTER
                 m18_loading_raster = 1u;
 #endif
+#if JNB_AUDIO
+                /* A field plays more than the ring holds, so a sound effect is
+                 * mixed at both ends of the rebuild. */
+                JnbAudioFill();
+#endif
 #if JNB_UZENET
                 JnbUzeNet_Service(ReadJoypad(0));
                 jnb_prepare_render_state_m18();

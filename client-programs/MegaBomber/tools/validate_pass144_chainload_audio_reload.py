@@ -30,8 +30,8 @@ assert 'Child ROMs never carry SD/FAT audio reload code.' in audio
 # Keep both source-side terminal tapers.
 for fn,ra,rb in [('ready.flac',3.78,3.90),('trophy.flac',2.56,2.68)]:
     with tempfile.NamedTemporaryFile(suffix='.raw') as t:
-        subprocess.check_call(['ffmpeg','-v','error','-y','-i',str(R/'data/music'/fn),'-ac','1','-ar','15180','-f','u8',t.name])
+        subprocess.check_call(['ffmpeg','-v','error','-y','-i',str(R/'data/music'/fn),'-ac','1','-ar','15720','-f','u8',t.name])
         raw=Path(t.name).read_bytes()
-    aa=int(ra*15180); bb=int(rb*15180)
+    aa=int(ra*15720); bb=int(rb*15720)
     assert raw[aa:bb] and max(abs(x-128) for x in raw[aa:bb]) <= 1
 print('PASS: MAP0 retains safe fallback; pass164 child maps use only independently probed persistent ADPCM cache')

@@ -155,7 +155,7 @@ def main():
  transition=reports['transition-audio-checks.json']
  assert transition['cold_title_underruns']==0 and [c['card']for c in transition['checks']]==[36,0,36,1]
  assert all(c['load_consumer_muted']and c['quiet_frame_before_resume']and not c['audio_underruns']for c in transition['checks'])
- assert reports['audio-timing-checks.json']['hsync_total_cycles']==208 and reports['audio-timing-checks.json']['eq_total_cycles']==145
+ assert reports['audio-timing-checks.json']['hsync_total_cycles']==208 and reports['audio-timing-checks.json']['eq_total_cycles']==260
  assert reports['audio-timing-checks.json']['uart_serviced_during_vertical_sync']
  assert reports['vertical-uart-checks.json']['zero_register_preserved'] and reports['vertical-uart-checks.json']['nonzero_ring_indices']
  assert reports['hybrid-video-checks.json']['nonzero_uart_ring_indices']

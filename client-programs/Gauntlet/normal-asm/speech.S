@@ -111,9 +111,9 @@ SpeechRead:
 .global	SpeechBuffer
 	.section	.bss.SpeechBuffer,"aw",@nobits
 	.type	SpeechBuffer, @object
-	.size	SpeechBuffer, 37
+	.size	SpeechBuffer, 38
 SpeechBuffer:
-	.zero	37
+	.zero	38
 	.section	.text.SpeechStart,"ax",@progbits
 .global	SpeechStart
 	.type	SpeechStart, @function
@@ -164,7 +164,7 @@ SpeechStart:
 	sts SpeechPacked,__zero_reg__	 ;  SpeechPacked,
 	sts SpeechRead,__zero_reg__	 ;  SpeechRead,
 	movw r22,r24	 ;  D.2371, SpeechPosition
-	ldi r18,lo8(37)	 ; ,
+	ldi r18,lo8(38)	 ; ,
 	ldi r19,0	 ; 
 	ldi r20,lo8(SpeechBuffer)	 ; ,
 	ldi r21,hi8(SpeechBuffer)	 ; ,

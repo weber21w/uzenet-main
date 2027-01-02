@@ -11,7 +11,7 @@ import json, re, wave
 import numpy as np
 R=Path(__file__).resolve().parents[1]
 REF=R/'tools/audio_reference'; REVIEW=R/'tools/audio_review'
-RATE=15180; FRAME=253
+RATE=15720; FRAME=262
 STOCK_STEPS=[int(x,16) for x in re.findall(r'\.word 0x([0-9a-fA-F]+)',(R/'kernel/data/steptable.inc').read_text())]
 
 def read(name):

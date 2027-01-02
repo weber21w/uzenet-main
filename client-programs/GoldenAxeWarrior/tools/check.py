@@ -19,27 +19,41 @@ def timing(elf=None):
             a,raw,op,arg=match.groups()
             instructions[int(a,16)]=(len(raw.split()),op,arg)
     @lru_cache(None)
-    def walk(pc,cycles=0,edges=(),outputs=()):
+    def walk(pc,mode,cycles=0,edges=(),outputs=(),known=True,t=None):
+        # mode is ZL on entry; T holds its bit 1 from the first BST until noise.
         size,op,arg=instructions[pc]; nxt=pc+size
         if op=="ret": return frozenset({(cycles+4,edges,outputs)})
         if op=="sbi" and arg.startswith("0x05, 0"): edges+=(cycles,)
         if op=="sts" and arg.lower().startswith("0x00b3,"): outputs+=(cycles,)
         if op=="rjmp":
             target=int(re.search(r";\s*0x([0-9a-f]+)",arg)[1],16)
-            return walk(target,cycles+2,edges,outputs)
+            return walk(target,mode,cycles+2,edges,outputs,known,t)
+        if op in ("brts","brtc"):
+            assert t is not None
+            if t==(op=="brts"): return walk(nxt+int(arg[1:].split()[0].lstrip('+')),mode,cycles+2,edges,outputs,known,t)
+            return walk(nxt,mode,cycles+1,edges,outputs,known,t)
         if op.startswith("br"):
             target=int(re.search(r";\s*0x([0-9a-f]+)",arg)[1],16)
-            return walk(target,cycles+2,edges,outputs)|walk(nxt,cycles+1,edges,outputs)
+            return walk(target,mode,cycles+2,edges,outputs,known,t)|walk(nxt,mode,cycles+1,edges,outputs,known,t)
         if op in ("sbrc","sbrs"):
             skip=instructions[nxt][0]
-            return walk(nxt,cycles+1,edges,outputs)|walk(nxt+skip,cycles+1+skip//2,edges,outputs)
+            reg,bit=[x.strip() for x in arg.split(";")[0].split(",")]
+            if known and reg=="r30":
+                taken=bool(mode>>int(bit)&1)==(op=="sbrs")
+                return walk(nxt+(skip if taken else 0),mode,cycles+1+(skip//2 if taken else 0),edges,outputs,known,t)
+            return walk(nxt,mode,cycles+1,edges,outputs,known,t)|walk(nxt+skip,mode,cycles+1+skip//2,edges,outputs,known,t)
+        if op=="bst" and known and arg.startswith("r30"): t=bool(mode>>int(arg.split(",")[1].split()[0])&1)
+        elif op=="ldi" and arg.startswith("r30,"):
+            value=int(arg.split(",")[1].split()[0],0)
+            if known and value==0: mode=0
+            else: known=False
         costs={"lds":2,"sts":2,"ld":2,"st":2,"push":2,"pop":2,"sbi":2,"cbi":2,"subi":1,"sbci":1,"sub":1,"dec":1,"andi":1,"cpi":1,"tst":1,"clr":1}
         if op not in {*costs,"ldi","cp","mov","inc","nop","add","adc","neg","lsr","ror","and","eor","bst","bld"}:
             raise AssertionError(f"Unmodelled instruction: {op}")
-        return walk(nxt,cycles+costs.get(op,1),edges,outputs)
-    actual=walk(labels["update_sound"])
-    assert actual=={(66,(60,),(2,)),(217,(127,),(2,)),(14,(),(2,))},actual
-    print("PASS compiled mixer: HSYNC 217 cycles / edge 127; EQ 66 / edge 60; output cycle 2 on every path")
+        return walk(nxt,mode,cycles+costs.get(op,1),edges,outputs,known,t)
+    actual={mode:walk(labels["update_sound"],mode) for mode in (1,2,4)}
+    assert actual=={1:{(272,(60,),(2,))},2:{(217,(127,),(2,))},4:{(216,(),(2,))}},actual
+    print("PASS compiled mixer: HSYNC 217 cycles / edge 127; EQ 272 / edge 60; serration 216 / no edge; output cycle 2 on every path")
 
 def main():
     from check_encounters_source import check as check_encounters

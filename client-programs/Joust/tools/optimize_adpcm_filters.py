@@ -11,7 +11,7 @@ import scipy
 from scipy.signal import butter, sosfiltfilt, stft
 
 ROOT = Path(__file__).resolve().parents[1]
-RATE = 15180
+RATE = 15720
 
 def load_codec():
     spec = importlib.util.spec_from_file_location('codec', ROOT/'audio/megabomber-reference/adpcm_codec.py')

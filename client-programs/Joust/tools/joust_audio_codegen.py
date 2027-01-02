@@ -38,7 +38,7 @@ def asm_audio_table(name, values, directive='.byte'):
 def generate_pack_header(directory,pack_path):
     data=Path(pack_path).read_bytes()
     magic,rate,count,length,crc,_=struct.unpack_from('<8sHHII12s',data)
-    assert magic in (b'JOUST4\0\1',b'JOUST4\0\2',b'JOUST4\0\3') and rate==15180 and count==19
+    assert magic in (b'JOUST4\0\1',b'JOUST4\0\2',b'JOUST4\0\3') and rate==15720 and count==19
     assert length==len(data)<=131072 and zlib.crc32(data[32:])==crc
     entries=[]
     for i in range(count):

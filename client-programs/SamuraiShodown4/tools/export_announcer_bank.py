@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 from audio_codec import encode_precedent,decode_precedent
 
-ROOT=Path(__file__).resolve().parents[1];RATE=15180;SLOT=0x3b2000
+ROOT=Path(__file__).resolve().parents[1];RATE=15720;SLOT=0x3b2000
 NAMES=('round','1','2','3','fight','ko','time_over','you_win','draw_game','game_over')
 MISC=('hit_light','hit_med','hit_hard','hit_hard2','block_light','block_med','block_hard','dizzy','super_charge','super_ko','super_level','gui_move','gui_select')
 

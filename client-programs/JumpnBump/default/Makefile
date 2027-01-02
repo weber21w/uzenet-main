@@ -185,6 +185,11 @@ endif
 ifeq ($(JNB_MODE18),0)
 LDFLAGS += -Wl,--relax
 endif
+ifeq ($(JNB_AUDIO),1)
+# The sample ring owns the last page of SRAM: 256-aligned, which the line mixer's
+# clock budget needs, with no padding. The stack starts right below it.
+LDFLAGS += -Wl,--defsym=jnb_audio_ring=0x801000 -Wl,--defsym=__stack=0x800fff
+endif
 
 HEX_FLASH_FLAGS = -R .eeprom
 HEX_EEPROM_FLAGS = -j .eeprom --set-section-flags=.eeprom="alloc,load" --change-section-lma .eeprom=0 --no-change-warnings
@@ -301,6 +306,9 @@ audio-assets music:
 audio-test: $(GAME).uze
 	cd .. && cc -std=c99 -Wall -Wextra -Werror -O2 -Itests/audio_stubs -Itests/stubs tests/audio_harness.c -o tests/build/audio_test
 	cd .. && tests/build/audio_test default/JUMPNBMP.UZE
+	cd .. && cc -std=gnu99 -Wall -Wextra -Werror -O2 -Itests/audio_stubs -Itests/stubs tests/audio_feed_test.c -o tests/build/audio_feed_test
+	cd .. && tests/build/audio_feed_test
+	python3 ../tests/run_stream_asm.py $(GAME).elf
 
 # Bare AVR test cartridge for the production blit/SPI assembly routines.
 # blit_result=0xa5 and blit_cases=265868 indicate success in an AVR emulator.

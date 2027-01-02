@@ -7,7 +7,7 @@
 #include <string.h>
 #include "vendor/nuked-opl3/opl3.h"
 static opl3_chip chip;
-static const uint32_t rate=45540; /* exact 3x the game's 15180 Hz */
+static const uint32_t rate=47160; /* exact 3x the game's 15720 Hz */
 static uint64_t ticks, samples;
 static uint16_t le16(const uint8_t *p){return p[0]|((uint16_t)p[1]<<8);}
 static uint32_t le32(const uint8_t *p){return le16(p)|((uint32_t)le16(p+2)<<16);}

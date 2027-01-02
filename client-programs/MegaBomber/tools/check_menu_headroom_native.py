@@ -19,7 +19,7 @@ for index,values in enumerate(phases):
    cap.emu.cmd('AUDIO_DEBUG ENABLE');cap.emu.cmd('AUDIO_DEBUG CLEAR')
    for first in range(0,fields,240):cap.emu.frames(min(240,fields-first))
    status=cap.emu.cmd('AUDIO_DEBUG STATUS');cap.emu.cmd('AUDIO_DEBUG DISABLE')
-   assert status['event_total']==fields*253,status
+   assert status['event_total']==fields*262,status
    assert cap.emu.cmd('GET_ROM_INFO')['live_flash_crc32']==zlib.crc32(cap.image)
    row={'song':label,'phases':values,'native_DAC_writes':status['event_total'],
         'rail_samples':status['rail_low_total']+status['rail_high_total'],

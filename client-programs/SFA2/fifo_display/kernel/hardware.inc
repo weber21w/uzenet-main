@@ -23,7 +23,7 @@
 #if F_CPU != 28636360UL
 #error SFA2 kernel requires 28.63636 MHz
 #endif
-#if AUDIO_OUT_HSYNC_CYCLES != 240 || AUDIO_OUT_VSYNC_CYCLES != 62
-#error SFA2 kernel requires the 240/62-clock three-lane mixer
+#if AUDIO_OUT_HSYNC_CYCLES != 240 || AUDIO_OUT_VSYNC_CYCLES != 240
+#error SFA2 kernel requires the 240/240-clock three-lane mixer
 #endif
 #endif

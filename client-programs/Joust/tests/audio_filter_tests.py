@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 import numpy as np
 from optimize_adpcm_filters import spectrum, compare
-t=np.arange(4096)/15180
+t=np.arange(4096)/15720
 def pcm(x):return np.clip(np.rint(128+x),0,255).astype(np.uint8).tobytes()
 low=35*np.sin(2*np.pi*500*t); high=35*np.sin(2*np.pi*5500*t)
 original=pcm(low+high); ref=spectrum(original)

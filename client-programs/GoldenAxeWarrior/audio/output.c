@@ -23,9 +23,9 @@ void sms_audio_commit(const SmsPsg *p) {
         amp[i]=pgm_read_byte(gain+p->attenuation[i]);
         /* Measured game traces don't use audible dividers below 13. */
         if(amp[i] && p->period[i]<8) unsupported=1;
-        /* 253 synthesis HSYNCs / 262 output slots per field; EQ holds the
-         * preceding sample, as in the Zelda3 custom mixer. Compensate pitch. */
-        step[i]=p->period[i]>=8 ? (482494UL+p->period[i]/2)/p->period[i] : 0;
+        /* Every line of the field synthesizes a sample, vertical sync included:
+         * round(3579545/32 * 65536 / 15734.26). */
+        step[i]=p->period[i]>=8 ? (465920UL+p->period[i]/2)/p->period[i] : 0;
     }
     amp[3]=pgm_read_byte(gain+p->attenuation[3]);
     noise_period=(p->noise&3)==3 ? p->period[2] : (16U<<(p->noise&3));
@@ -36,7 +36,7 @@ void sms_audio_commit(const SmsPsg *p) {
     if(noise_period<8) {
         if(p->noise&4) step[3]=65535;
         else { step[3]=0; if(amp[3]) unsupported=1; }
-    } else step[3]=(482494UL+noise_period/2)/noise_period;
+    } else step[3]=(465920UL+noise_period/2)/noise_period;
     /* Never mask video interrupts. Publish the complete block with one byte;
      * process_music installs it in the kernel's VSYNC callback. */
     pending_ready=0;

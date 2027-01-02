@@ -47,11 +47,8 @@ JnbUiControl:                 /* pressed=24, held=22; caller owns loading gate *
     rjmp .Luc_store
     cpi r18,2
     brne .Luc_close
-    lds r24,jnb_un_active
-    tst r24
-    breq 1f
-    rcall JnbUzeNet_Leave
-1:  jmp JnbUzeNet_Title
+    call JnbUzeNet_Quit       /* restarts the music; nothing to do offline */
+    jmp JnbUzeNet_Title
 .Luc_store:
     sts jnb_ui_menu,r18
 .Luc_return:

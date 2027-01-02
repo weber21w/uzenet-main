@@ -12,12 +12,12 @@ from audio_encode4 import encode4_continuous
 R=Path(__file__).resolve().parents[1];O=movie_dir();O.mkdir(parents=True,exist_ok=True)
 OLD=output_dir()
 audio=bytearray();segments=[]
-raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(R/'assets/music/flac/S150.flac'),'-ac','1','-ar','15180','-f','u8','-'])
-raw=raw[:3060*253];raw+=bytes([128])*max(0,3060*253-len(raw))
+raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(R/'assets/music/flac/S150.flac'),'-ac','1','-ar','15720','-f','u8','-'])
+raw=raw[:3060*262];raw+=bytes([128])*max(0,3060*262-len(raw))
 from export_intro import announcement
 announcement()
-raw+=subprocess.check_output(['ffmpeg','-v','error','-i',str(announcement()),'-ac','1','-ar','15180','-f','u8','-'])
-raw=raw[:3420*253]+bytes([128])*max(0,3420*253-len(raw))
+raw+=subprocess.check_output(['ffmpeg','-v','error','-i',str(announcement()),'-ac','1','-ar','15720','-f','u8','-'])
+raw=raw[:3420*262]+bytes([128])*max(0,3420*262-len(raw))
 raw=raw[:len(raw)//8*8]
 for start in range(0,len(raw),240000):
  cache=O/f'audio-{start}-{hashlib.sha256(raw[start:start+240000]).hexdigest()[:12]}.ad4'

@@ -57,6 +57,76 @@ update_sound_buffer_2:
     nop
     ret
 
+#if JNB_AUDIO
+.equ JNB_UNDERRUNS,_SFR_IO_ADDR(OCR0B) /* timer 0 uses only OCR0A */
+.global jnb_audio_underruns            /* its data address, for the tools */
+.equ jnb_audio_underruns,0x800000+_SFR_MEM_ADDR(OCR0B)
+/*
+ * Sound and UART service for one line, equalizing lines included, so all 262
+ * lines of a field play a sample. The sync decision stays at clock 59 and the
+ * hsync path at 135, as in the stock mixer; two UART slots fill the time that
+ * used to be padding. A 256-byte SRAM ring holds up to 255 samples.
+ */
+update_sound:
+    push r16                         /* 2 */
+    push r17                         /* 4 */
+    push r18                         /* 6 */
+    mov r0,ZL                        /* 7: sync edge flags */
+    in r16,_SFR_IO_ADDR(GPIOR1)      /* 8: previous sample */
+    nop                              /* 9 */
+    sts _SFR_MEM_ADDR(OCR2A),r16     /* 11 */
+    rcall jnb_uart_slot              /* 57 */
+    rjmp .                           /* 59 */
+
+    /* Stock VSYNC sync edge. */
+    sbrc r0,0
+    sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
+
+.global jnb_audio_tick
+.global jnb_audio_tick_end
+jnb_audio_tick:                      /* 65 clocks to jnb_audio_tick_end */
+    rcall jnb_uart_slot              /* 46 */
+    in ZL,_SFR_IO_ADDR(GPIOR0)       /* 47 */
+    lds r17,jnb_audio_write          /* 49 */
+    cp ZL,r17                        /* 50 */
+    breq .Ljnb_audio_empty           /* 51 / 52 */
+    ldi ZH,hi8(jnb_audio_ring)       /* 52: page aligned */
+    ld r17,Z                         /* 54 */
+    out _SFR_IO_ADDR(GPIOR1),r17     /* 55 */
+    inc ZL                           /* 56 */
+    out _SFR_IO_ADDR(GPIOR0),ZL      /* 57 */
+    nop                              /* 58 */
+.Ljnb_audio_played:
+    mov ZL,r0                        /* 59 */
+    pop r18                          /* 61 */
+    pop r17                          /* 63 */
+    pop r16                          /* 65 */
+jnb_audio_tick_end:
+
+    sbrc ZL,1
+    sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
+    sbrs ZL,1
+    rjmp .
+    ret
+
+.Ljnb_audio_empty:                   /* 52: hold the last sample */
+    in ZL,JNB_UNDERRUNS              /* 53 */
+    inc ZL                           /* 54 */
+    out JNB_UNDERRUNS,ZL             /* 55 */
+    nop                              /* 56 */
+    rjmp .Ljnb_audio_played          /* 58 */
+
+#if UART
+#include "jnbStream.inc"
+#else
+jnb_uart_slot:                       /* 3 */
+    ldi ZL,13                        /* 4 */
+1:  dec ZL
+    brne 1b                          /* 42 */
+    ret                              /* 46 */
+#endif
+
+#else /* !JNB_AUDIO */
 /*
  * Match soundMixerVsyncControl.s instruction timing exactly at the sync
  * decision point.  The stock routine reaches its first SBRC 59 clocks after
@@ -69,11 +139,7 @@ update_sound:
     push r18                         /* 6 */
     push ZL                          /* 8 */
 
-#if JNB_AUDIO
-    in r16,_SFR_IO_ADDR(GPIOR1)       /* 9: previous decoded sample */
-#else
     ldi  r16,128                     /* 9 */
-#endif
     sts  _SFR_MEM_ADDR(OCR2A),r16   /* 11 */
 #if UART
 	lds   r16,      _SFR_MEM_ADDR(UCSR0A)	;2
@@ -105,52 +171,28 @@ update_sound:
     cbi _SFR_IO_ADDR(DDRA),7			;29
     nop						;30
 .Ljnb_uart_end:					;30
-#if !JNB_AUDIO
     ldi r17,3
 1:  dec r17
     brne 1b
     nop
-#endif
 #else
-    ldi  r17,(13 - (4 * JNB_AUDIO))                      /* 12 */
+    ldi  r17,13                      /* 12 */
 1:  dec  r17                         /* 13*1 */
     brne 1b                          /* 12*2 + final 1 */
     nop                              /* body through here = 51 clocks */
 #endif
 
-#if JNB_AUDIO
-    /* Ten clocks with UART, twelve without. The final CP flags
-     * survive POP/SBRC/SBI to the normal-line decoder's first BREQ. */
-    in ZL,_SFR_IO_ADDR(GPIOR0)
-    ldi ZH,0
-    subi ZL,lo8(-(jnb_audio_ring))
-    sbci ZH,hi8(-(jnb_audio_ring))
-    ld r0,Z
-#if !UART
-    nop
-#endif
-    in r16,_SFR_IO_ADDR(GPIOR0)
-    lds r17,jnb_audio_write
-#if !UART
-    nop
-#endif
-    cp r16,r17
-#endif
 
     pop ZL                           /* 53 */
     pop r18                          /* 55 */
     pop r17                          /* 57 */
     pop r16                          /* 59 */
 
-    /* Byte-for-byte stock VSYNC sync tail. */
+    /* Stock VSYNC sync edge. */
     sbrc ZL,0
     sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
     sbrs ZL,0
-#if JNB_AUDIO
-    rjmp jnb_audio_tick
-#else
     rjmp .Ljnb_no_audio_tick
-#endif
     ret
 
 #if UART
@@ -193,14 +235,10 @@ update_sound:
 	rjmp  .Ljnb_uart_end			;30
 #endif
 
-#if JNB_AUDIO
-#include "jnbAudioTick.inc"
-#else
 .Ljnb_no_audio_tick:
     ldi ZH,20
 2:  dec ZH
     brne 2b
-#endif
     rjmp .
 
     sbrc ZL,1
@@ -208,3 +246,4 @@ update_sound:
     sbrs ZL,1
     rjmp .
     ret
+#endif /* JNB_AUDIO */

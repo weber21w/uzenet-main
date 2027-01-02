@@ -36,5 +36,5 @@ metadata=json.loads((R/'audio/finish_jingle.json').read_text())
 assert samples==metadata['samples'] and pairs==metadata['pairs']
 assert hashlib.sha256((R/'audio/finish.mp3').read_bytes()).hexdigest()==metadata['source_sha256']
 assert hashlib.sha256(image[offset:offset+pairs*2]).hexdigest()==metadata['packed_sha256']
-assert 0<samples/15180<34.5 and max(abs(s-128) for s in pcm)<=52
+assert 0<samples/15720<34.5 and max(abs(s-128) for s in pcm)<=52
 print('PASS results SD checksum/layout, flash car source, black-screen solo completion, solo menu and supplied MP3 finish jingle')

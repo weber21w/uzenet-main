@@ -3,10 +3,8 @@
 #include <util/atomic.h>
 #include <string.h>
 
-/* 253 full HSYNC calls / 262 line-equivalents in this kernel's NTSC frame.
- * EQ/serration calls hold the preceding sample (as in the 2A03 backend).
- */
-#define SAMPLE_RATE ((28636360UL*253ULL)/(1820UL*262UL))
+/* One sample per line, including the EQ/serration lines of vertical sync. */
+#define SAMPLE_RATE (28636360UL/1820UL)
 typedef struct { uint16_t phase,step; uint8_t duty,amp; } Pulse;
 volatile Pulse GbPulses[2];
 volatile uint16_t GbWavePhase,GbWaveStep;

@@ -30,7 +30,7 @@ for(const line of fs.readFileSync(path.join(root,'tests/build/release-symbols.tx
  await p.waitForFunction(()=>read('jnb_un_stage')===3);
  await p.keyboard.down('ArrowRight');await p.keyboard.down('ArrowUp');
  const samples=[];
- for(let i=0;i<20;i++){await p.waitForTimeout(100);samples.push(await p.evaluate(()=>({underruns:read('jnb_audio_underruns'),frame:read('jnb_frame_counter'),wr:read('jnb_audio_write'),rd:io(0x3e),dac:io(0xb3),acc:io(0x4a),state:read('jnb_audio_decode_state')})));}
+ for(let i=0;i<20;i++){await p.waitForTimeout(100);samples.push(await p.evaluate(()=>({underruns:read('jnb_audio_underruns'),frame:read('jnb_frame_counter'),wr:read('jnb_audio_write'),rd:io(0x3e),dac:io(0xb3),acc:io(0x4a),state:io(0x4b)})));}
  const video=await visibility(p,path.join(root,`tests/build/audio-visible-${banks}.png`));
  if(video.visible<Math.ceil(video.total/3)){
   await p.screenshot({path:path.join(root,`tests/build/audio-failed-${banks}.png`)});

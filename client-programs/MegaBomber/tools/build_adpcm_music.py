@@ -2,8 +2,8 @@
 """Build MegaBomber EX's direct-scanline 2-bit ADPCM assets.
 
 MegaBomber's EX mixer produces one sample on each of the 253 normal NTSC
-scanlines.  The 18 double-rate vertical-sync half-lines remain timing-only,
-so the exact playback rate is 253*60 = 15,180 Hz.
+scanlines and one on every second of the 18 vertical-sync half-lines, so the
+playback rate is 262*60 = 15,720 Hz.
 
 The Tower scanline mixer owns a 16-bit count of two-byte refill pairs.  Long
 music is therefore encoded as independently-reset segments no longer than
@@ -15,8 +15,8 @@ import argparse, subprocess, tempfile, struct, sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from adpcm_codec import encode_precedent, decode_precedent
 
-RATE = 15180
-SAMPLES_PER_FRAME = 253
+RATE = 15720
+SAMPLES_PER_FRAME = 262
 SECTOR = 512
 HEADER = SECTOR
 CRITICAL_SAMPLES = 60 * RATE

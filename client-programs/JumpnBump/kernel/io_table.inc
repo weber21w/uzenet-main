@@ -8,8 +8,8 @@
 io_table:
     .byte 0x81,0x00 /* TCCR1B: stop sync timer */
     .byte 0x45,0x00 /* TCCR0B: stop color-clock timer */
-    .byte 0x5d,0xff /* SPL: hardware stack top 0x10ff */
-    .byte 0x5e,0x10 /* SPH */
+    .byte 0x5d,0xff /* SPL: stack top 0x0fff, below the sample ring */
+    .byte 0x5e,0x0f /* SPH */
     .byte 0x27,0xff /* DDRC: video DAC */
     .byte 0x2a,0xd2 /* DDRD: audio, SD CS, LED, UART TX */
     .byte 0x2b,0x7d /* PORTD: SD CS high, LED on, input pullups */

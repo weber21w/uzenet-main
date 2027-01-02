@@ -33,8 +33,8 @@ for phase in range(4):
    for eof in (0,1):
     for reset in (0,1,2):
      for wrap in (0,1):
-      for sample in range(3):
-       cpu.mem[:]=bytes(len(cpu.mem));cpu.r[:]=[0]*32;cpu.r[30]=2
+      for sample in range(9):
+       cpu.mem[:]=bytes(len(cpu.mem));cpu.r[:]=[0]*32;mode=(2,1,4)[sample%3];cpu.r[30]=mode
        cpu.cycles=0;cpu.calls=[];cpu.stack=[];cpu.outputs=[];cpu.sync_rises=[];cpu.expected=None
        cpu.mem[32+0x2b]=phase;cpu.mem[32+0x1e]=rng.randrange(256);cpu.mem[32+0x2a]=rng.randrange(256);put('audio_sfx_packed1',rng.randrange(256))
        for lane,sz,offset in [('music',192,0),('sfx',96,0),('sfx',96,1)]:
@@ -56,11 +56,11 @@ for phase in range(4):
        assert cpu.expected is not None and cpu.mem[0xb3]==cpu.expected
        assert not cpu.calls and not cpu.stack and cpu.r[1]==0
        key=(phase,status,empty,eof,reset,wrap)
-       durations.setdefault(cpu.cycles+8,key);edges.add(tuple(cpu.sync_rises));cases+=1
+       durations.setdefault(cpu.cycles+8,key);edges.add((mode,tuple(cpu.sync_rises)));cases+=1
        groups.setdefault((phase%2,status,empty,eof,reset),set()).add(cpu.cycles+8)
 print('Timing paths:',durations,'edges:',edges,flush=True)
 if set(durations)!={244}:print({str(k):list(v) for k,v in groups.items() if v!={244}})
-assert set(durations)=={244} and edges=={(127,)},(durations,edges)
+assert set(durations)=={244} and edges=={(2,(127,)),(1,(60,)),(4,())},(durations,edges)
 assert aux_states==set(range(90))
-report=dict(passed=True,rom_sha256=hashlib.sha256((O/'SFA2.uze').read_bytes()).hexdigest(),cases=cases,channels=3,hsync_body_cycles=240,hsync_edge_from_entry=127,all_90_aux_states=True,saturated_mix=True,spi_accesses=0,all_reachable_decoder_bytes_and_addresses_unchanged=True,next_states_checked=True)
+report=dict(passed=True,rom_sha256=hashlib.sha256((O/'SFA2.uze').read_bytes()).hexdigest(),cases=cases,channels=3,hsync_body_cycles=240,hsync_edge_from_entry=127,vsync_edge_from_entry=60,all_90_aux_states=True,saturated_mix=True,spi_accesses=0,all_reachable_decoder_bytes_and_addresses_unchanged=True,next_states_checked=True)
 (O/'three-mixer-checks.json').write_text(json.dumps(report,indent=2));print(report)

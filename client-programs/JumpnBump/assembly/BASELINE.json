@@ -35,7 +35,7 @@
     "videoModeRcProAm/videoMode.h": "55be1ad4c2d7ae977a0c4ba334844d38b975a7d0a34dd39b2f08bfc5e181ac02",
     "rcproam_spivram_mode.h": "f16a5e69575059ced6000389ae0fda80b006bd20c6cfe9ed6a7796864cef1469",
     "audio/m18_bootfs.h": "ee48c2559ac956afca230aabb4e02b24ad2bd2d7688fcda3f484e38e4d39cb05",
-    "audio/JnbAudio.h": "1316f4d52569503d4bd4a801757de15a208624c0f27076c2b08f1306b334bb68",
+    "audio/JnbAudio.h": "bd2bd4796f8dacdb177f33555807c7b85e01a33a149787e490edf4928456527a",
     "audio/jnb_edge_cache.h": "22ab05438e5db48305b61e37dfc7eb01a19ee6d225a9ff4de4637400d40d0118",
     "network/jnb_net_memory.h": "cd2fb23b715415e0f9bceabec4c94b49c898111f269a888ff494707c362854e8",
     "data/mode18_foreground_presence.inc": "355accdc019e4f0f4bf177cdaae15b3c54e87e554b4c021bc24aeaafc2b41ed1",
@@ -59,7 +59,7 @@
     "videoModeRcProAm/m18_material_frame.inc": "40711433e569e3a242668d2769e895d3c890de9913ea1447fee759f9476191bb",
     "videoModeRcProAm/m18_frame.h": "786daf3280ce2675fe9bac27b1106f80f9a35337820087d54560ce9eab637d01",
     "videoModeRcProAm/m18_collect.h": "80821f67774d8b73574c45e4a452eb90973c7587e7d3fd1466565489a2d3b27b",
-    "scanlineMixer/jnbAudioTick.inc": "8e4550be41b0a4eaec2bc836d9a62cdfcccc387ce487754e01052648a59444dc",
+    "scanlineMixer/jnbStream.inc": "3a7d38aa6434039d625e2a8d5955e729c7e2aa7532a1237b5582f4ac2b898a43",
     "gameplay/jnb_butterfly_ref.c": "23e4d8287adafae9c689891882877202bca12a479f8a1ebc3841242801e98a51",
     "gameplay/jnb_hud_score_ref.c": "0f6e18cfdc4c40d7426d77b39e1444f2d019f03962d3dfa320917311cff0634c",
     "data/butterflies.inc": "353edbc9f076b6f3107b8270c6c0a09611a3930ca23127c633c915818d13de2a",
@@ -67,16 +67,17 @@
     "gameplay/jnb_bot_routes.h": "5c3f782fb3e3ce6bcf75bf31cccc11b5e2b8be8872c0223f05657a7249fa0a45",
     "gameplay/BOT_ROUTES_BASELINE.json": "a8fbd608f8dd37dcc182fbe373659fc60e60febb54032cd2a93357fb663d47e5",
     "gameplay/jnb_bot_waypoints.json": "4801e4e6a528c83b699782e25a1947ce783a81c7d5bb89df50a81d3437baa8b8",
-    "gameplay/jnb_bot_route_policy.json": "831e3438d8d1a7285eaf97b44da12308055d37209e1a3e27678abbc28768ea05"
+    "gameplay/jnb_bot_route_policy.json": "831e3438d8d1a7285eaf97b44da12308055d37209e1a3e27678abbc28768ea05",
+    "audio/jnb_stream.h": "ba2f79c85ccf3cee4315d5e97197fcc32b2912894d6b930dcd61cb7b98be11c7"
   },
   "reference_c_sources": {
     "videoModeRcProAm/videoMode.c": "a13c902018784d793195f1fb559c6722d68610e037a01f0c5bb33fd8041bb024",
     "JumpnBump.c": "2300c71704f22596878d3e2746041f5f6e6cb580c741385954f8db6c40b4e727",
     "kernel/uzeboxCore.c": "5befb2102aa53206000ea79f586522c412994a0b2599612f00ac59b84201547e",
     "audio/jnb_bootfs.c": "52f2e3a762639ea447b511882f8be22b1c1ed4ad286e279ea7e3e5aa9eaad4dd",
-    "JnbUzeNet.c": "39a4b69aa11659c3aaa7e41841e039179ae03dc50e624c94fabe18b6f07e18bf",
-    "audio/JnbAudio.c": "1bc8a1e406b8d0f76796d655b41c6c3d656cf0c2a45156e2798b44c2d82b16ee",
-    "rcproam_spivram_mode.c": "1eac09ceafb289c748734ff80d191868ecbd977f2fdbf9e5ecfdf22d36b7ab99",
+    "JnbUzeNet.c": "98dd1af2493b543d2915f2206686a6c07fa6cda7f1169dd018db8077ea2270c9",
+    "audio/JnbAudio.c": "c4616560ccda02b8e6ed640fbec410d1695d72b93458f06c09a852c1cefeeafd",
+    "rcproam_spivram_mode.c": "7090e67293545024b40a6fc3c4425a51e54530b06cfa17517a577776dd52d634",
     "audio/jnb_diskio.c": "9ed1d64c76bf2e2829877bcd5dd46e5b8a2b1706389292de2456c3569998b6c6"
   }
 }
