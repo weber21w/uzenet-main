@@ -84,8 +84,8 @@ with tempfile.TemporaryDirectory(prefix='kitty-room-') as directory:
             now=1000
             for i in range(consoles):
                 # Exact KittyBros START layout: ROM ID, compatibility, room zero,
-                # selected local/total seats / one-byte deferred / auto max4 / no rollback.
-                args=b'KITTYBR1'+struct.pack('<II', compat, 0)+bytes([local_counts[i],a.players,0x41,0x84,0])
+                # selected local/total seats / one-byte deferred with repeats / auto max4 / no rollback.
+                args=b'KITTYBR1'+struct.pack('<II', compat, 0)+bytes([local_counts[i],a.players,0xc1,0x84,0])
                 request=buf(25); assert lib.kb_start(i,args,now,request)
                 s=control(i); controls.append(s); s.sendall(request.raw)
                 ticket=read_record(s,b'UNCT',68); assert ticket[5]==0
@@ -114,21 +114,23 @@ with tempfile.TemporaryDirectory(prefix='kitty-room-') as directory:
                 out=buf(26); n=lib.probe_command(i,0x30,payload,len(payload),now,out)
                 return out.raw[:n]
             def pump():
-                def send(packet,i,destination):
+                def send(packet,size,i,destination):
                     traffic['outgoing']+=1
                     if a.drop_every and traffic['outgoing']%a.drop_every==0:
                         traffic['dropped']+=1; return
-                    sockets[i].sendto(packet.raw[:48+8*(packet.raw[23]>>6)],destination)
+                    sockets[i].sendto(packet.raw[:size],destination)
                 for i in range(consoles):
                     lib.probe_tick(i,now)
-                    packet=buf(72); dst=buf(6)
-                    if lib.probe_next(i,now,packet):
-                        send(packet,i,('127.0.0.1',port))
+                    packet=buf(256); dst=buf(6)
+                    size=lib.probe_next(i,now,packet)
+                    if size>0:
+                        send(packet,size,i,('127.0.0.1',port))
                     for fn in (lib.probe_pacing_next,lib.probe_oob_next):
-                        if fn(i,now,packet,dst):
-                            send(packet,i,(socket.inet_ntoa(dst.raw[:4]),struct.unpack('<H',dst.raw[4:])[0]))
+                        size=fn(i,now,packet,dst)
+                        if size>0:
+                            send(packet,size,i,(socket.inet_ntoa(dst.raw[:4]),struct.unpack('<H',dst.raw[4:])[0]))
                     for _ in range(64):
-                        try: data,source=sockets[i].recvfrom(100)
+                        try: data,source=sockets[i].recvfrom(512)
                         except BlockingIOError: break
                         assert source in {('127.0.0.1',port),*(s.getsockname() for s in sockets)}, (source, port, [s.getsockname() for s in sockets])
                         lib.probe_receive(i,data,len(data),now)

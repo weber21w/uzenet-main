@@ -39,8 +39,8 @@ int8_t UartSendChar(uint8_t byte){
  if(p[0]==UN_CANCEL){uint8_t yes=1;un_send(UN_CANCEL_REPLY,&yes,1);cancels++;return 0;}
  if(p[0]==UM_REQUEST){
   assert(p[1]==(uint8_t)(last_tag+1));last_tag=p[1];uint8_t r[10]={last_tag,UM_OK};unsigned len=2;
-  if(p[2]==UM_START){assert(n==24&&p[19]==1&&p[20]==4&&p[21]==(2|UM_DEFER)&&!p[22]&&!p[23]);r[2]=1u<<seat;r[3]=bad_mask?7:15;r[4]=2;memset(r+5,0x3a,4);len=9;}
-  else {assert(p[2]==UM_INPUT_STREAM);if(n==3){r[2]=1;r[3]=8;r[4]=24;len=5;}else assert(n==4&&p[3]==1);}
+  if(p[2]==UM_START){assert(n==25&&p[19]==1&&p[20]==4&&p[21]==(0x80|UM_DEFER|2)&&!p[22]&&!p[23]&&p[24]==UM_START_OPT_INPUT_STREAM);r[2]=1u<<seat;r[3]=bad_mask?7:15;r[4]=2;memset(r+5,0x3a,4);len=9;}
+  else assert(!"START arms the input stream; nothing else is requested");
   assert(un_send(UM_REPLY,r,len));return 0;
  }
  assert(p[0]==UN_INPUT_WRITE && n==10u+p[9]*2u);uploads++;
