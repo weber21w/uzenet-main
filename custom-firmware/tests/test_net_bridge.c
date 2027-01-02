@@ -29,6 +29,22 @@ static void endpoint_cmd(uint8_t op,const uint8_t *p,unsigned n){
     uint8_t input[24];input[0]=un_endpoint.tag+1;input[1]=op;if(n)memcpy(input+2,p,n);
     un_tx_used=un_tx_pos=0;assert(un_session_extension(UE_REQUEST,input,n+2));
 }
+/* The worker asks Room about existing seats only, and sends nothing in a live match. */
+static void peer_queries(void){
+    for(unsigned live=0;live<2;live++){
+        assert(un_net_acquire());uc_reset(&un_client);un_transparent=true;un_session.active=1;
+        un_client.state=UC_READY;un_client.protocol=live?UR_PROFILE_LIVE:UR_PROFILE;un_client.lease_ms=3600000;
+        un_client.config[16]=1;un_client.config[17]=2;un_client.born=un_client.last_rx=un_client.last_tx=mock_ticks;
+        assert(ur_history_init(&un_client.history,3,1,2));
+        for(unsigned i=0;i<4;i++){
+            un_inject_count=un_inject_pos=un_control_used=0;un_capture=un_ticket_pending=false;
+            un_peer_query_at=mock_ticks-250;un_net_poll();
+            assert(un_client.state==UC_READY && un_inject_count==(live?0:2) && un_ticket_pending==!live);
+            if(!live)assert(un_inject[0]==UR_PEER_INFO && un_inject[1]==1);
+        }
+        un_inject_count=un_inject_pos=0;un_capture=un_ticket_pending=false;un_net_close();un_session.active=0;
+    }
+}
 static void start_relay(uint8_t ticket[68]) {
     uint8_t cfg[21]={'S','F','A','2','T','E','S','T',1,0,0,0,1,0,0,0,1,2,2},request[25];
     un_at_status(1);enter_ready();un_tx_used=0;
@@ -407,7 +423,7 @@ int main(void) {
     {uint8_t reply[22],submit[]={USCORE_SUBMIT24|16,1,0,0};assert(ue_scores(submit,4,mock_ticks,reply)==1 && reply[0]==USCORE_ERROR);}
     puts("PASS: every score frame split is filtered, ticket interleaving, score-only to START, offline compact submission");
 
-    input_recovery_worker();fresh_network_clock();
+    input_recovery_worker();fresh_network_clock();peer_queries();
     puts("PASS: passthrough precondition, internal TLS injection, ticket and peer-key filtering at all 138 EXIT boundaries, close fencing, unchanged legacy bytes, local actual inputs without relay ACK latency, paused OOB queue without unsolicited UART delivery");
     return 0;
 }

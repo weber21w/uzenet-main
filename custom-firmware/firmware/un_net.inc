@@ -439,9 +439,11 @@ static void un_net_poll(void) {
     }
     if(un_session.active && un_transparent && un_client.protocol>=UR_PROFILE && un_client.state>=UC_WAITING && un_client.state<=UC_READY &&
        !un_inject_count && !un_ticket_pending && now-un_peer_query_at>=(now-un_client.born<5000?250u:2000u)){
-        un_peer_query_at=now;un_peer_query=(un_peer_query+1)&3;
-        if(un_peer_query==un_client.peer)un_peer_query=(un_peer_query+1)&3;
-        un_inject[0]=UR_PEER_INFO;un_inject[1]=un_peer_query;un_inject_pos=0;un_inject_count=2;un_capture=un_ticket_pending=true;
+        uint8_t peer=ud_query_peer(&un_client,un_peer_query);
+        un_peer_query_at=now;
+        if(peer<4){
+            un_inject[0]=UR_PEER_INFO;un_inject[1]=un_peer_query=peer;un_inject_pos=0;un_inject_count=2;un_capture=un_ticket_pending=true;
+        }
     }
     if(un_client.state==UC_FAILED)un_net_disconnect();
     un_profile_end(&un_profile.schedule,profile_at);

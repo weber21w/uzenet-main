@@ -437,6 +437,69 @@ static void test_auto_sta_probe_promotes_to_sta_host(void) {
     ulr_stop();
 }
 
+/* AUTO keeps its room for a rematch, but another game searches again and hosts under its own name. */
+static void test_auto_switches_game(void) {
+    uint8_t a[UR_CONFIG], b[UR_CONFIG], req[UR_REQUEST], tkt[UR_TICKET];
+    uint8_t nonce[4] = { 0x21, 0x22, 0x23, 0x24 };
+    char name_a[16], name_b[16];
+    UrClient c;
+    make_cfg(a);
+    memcpy(b, a, UR_CONFIG);
+    b[0] ^= 1u;
+    ur_core_derive_ssid(a, 0u, name_a);
+    ur_core_derive_ssid(b, 0u, name_b);
+    assert(strcmp(name_a, name_b) != 0);
+
+    /* SoftAP host */
+    reset_mocks();
+    ulr_port = pick_free_port();
+    ulr_slot = 0u;
+    ulr_mode = UNROOM_MODE_AUTO;
+    uc_reset(&c);
+    assert(uc_begin(&c, a, nonce, mock_ms, req) == 1);
+    assert(un_lan_room_begin(a, req, tkt, mock_ms) == 1);
+    mock_ms += ULR_AP_SCAN_MAX_MS + 10u;
+    un_lan_room_tick();
+    assert(ulr_softap_active == 1u && strcmp(ulr_ssid, name_a) == 0);
+    un_lan_room_on_close();
+    uc_reset(&c);
+    assert(uc_begin(&c, a, nonce, mock_ms, req) == 1);
+    int modes = mock_set_mode_calls, scans = mock_scan_calls;
+    assert(un_lan_room_begin(a, req, tkt, mock_ms) == 0); /* rematch: same room, no Wi-Fi change */
+    assert(mock_set_mode_calls == modes && mock_scan_calls == scans);
+    un_lan_room_on_close();
+    uc_reset(&c);
+    assert(uc_begin(&c, b, nonce, mock_ms, req) == 1);
+    assert(un_lan_room_begin(b, req, tkt, mock_ms) == 1);
+    assert(ulr_state == ULR_ST_AP_SCAN && mock_scan_calls == scans + 1);
+    assert(!ulr_started && !ulr_host && !ulr_softap_active);
+    mock_ms += ULR_AP_SCAN_MAX_MS + 10u;
+    un_lan_room_tick();
+    assert(ulr_softap_active == 1u && strcmp(ulr_ssid, name_b) == 0);
+    assert(un_lan_room_take_ticket(tkt) == 1 && uc_ticket(&c, tkt, mock_ms) == 1);
+    ulr_stop();
+    assert(mock_wifi_mode == WIFI_MODE_STA && mock_wifi_storage == WIFI_STORAGE_FLASH);
+
+    /* Host on the home router: look for the other game's host before hosting it */
+    reset_mocks();
+    ulr_port = pick_free_port();
+    mock_sta_ip[0] = 127u; mock_sta_ip[3] = 1u;
+    ulr_mode = UNROOM_MODE_AUTO;
+    uc_reset(&c);
+    assert(uc_begin(&c, a, nonce, mock_ms, req) == 1);
+    assert(un_lan_room_begin(a, req, tkt, mock_ms) == 1);
+    for (unsigned i = 0; i < 6u; i++) { mock_ms += 120u; un_lan_room_tick(); }
+    assert(ulr_state == ULR_ST_HOST_READY && !ulr_softap_active);
+    un_lan_room_on_close();
+    uc_reset(&c);
+    assert(uc_begin(&c, b, nonce, mock_ms, req) == 1);
+    assert(un_lan_room_begin(b, req, tkt, mock_ms) == 1 && ulr_state == ULR_ST_STA_PROBE);
+    for (unsigned i = 0; i < 6u; i++) { mock_ms += 120u; un_lan_room_tick(); }
+    assert(ulr_state == ULR_ST_HOST_READY && !ulr_softap_active && mock_set_mode_calls == 0);
+    assert(un_lan_room_take_ticket(tkt) == 1 && uc_ticket(&c, tkt, mock_ms) == 1);
+    ulr_stop();
+}
+
 static void test_endpoint_status_text_hook(void) {
     reset_mocks();
     UnEndpoint ep;
@@ -466,6 +529,7 @@ int main(void) {
     test_same_router_sta_host_probe_nonblocking_tcp_and_zerocopy();
     test_offline_auto_scan_and_wifi_join_and_restore();
     test_auto_sta_probe_promotes_to_sta_host();
+    test_auto_switches_game();
     test_endpoint_status_text_hook();
     puts("PASS: un_lan_room (STA discovery UNLP/UNLB, non-blocking TCP accept+client, zero-copy host TX/RX, rematch, offline AUTO scan/join/restore, LAN UM_STATUS_TEXT)");
     return 0;

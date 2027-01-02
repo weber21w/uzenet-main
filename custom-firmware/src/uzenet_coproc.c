@@ -2520,19 +2520,20 @@ static void fb_line(coproc_ctx_t *ctx, int16_t x0, int16_t y0, int16_t x1, int16
         return;
     }
 #endif
-    int16_t dx = (x1 > x0) ? (x1 - x0) : (x0 - x1);
-    int16_t sx = (x0 < x1) ? 1 : -1;
-    int16_t dy = (y1 > y0) ? (y0 - y1) : (y1 - y0);
-    int16_t sy = (y0 < y1) ? 1 : -1;
+    /* 32-bit: in 16 bits 2 * err wraps on long lines and the walk never reaches its end. */
+    int32_t dx = (x1 > x0) ? (x1 - x0) : (x0 - x1);
+    int32_t sx = (x0 < x1) ? 1 : -1;
+    int32_t dy = (y1 > y0) ? (y0 - y1) : (y1 - y0);
+    int32_t sy = (y0 < y1) ? 1 : -1;
     COPROC_ADD_CYC(ctx, COPROC_CYC_FB_LINE_BASE +
                    (uint32_t)((dx > -dy ? dx : -dy) + 1) * COPROC_CYC_FB_LINE_PER_PX);
-    int16_t err = (int16_t)(dx + dy);
+    int32_t err = dx + dy;
     for (;;) {
         fb_put(ctx, x0, y0, c);
         if (x0 == x1 && y0 == y1) break;
-        int16_t e2 = (int16_t)(2 * err);
-        if (e2 >= dy) { err = (int16_t)(err + dy); x0 = (int16_t)(x0 + sx); }
-        if (e2 <= dx) { err = (int16_t)(err + dx); y0 = (int16_t)(y0 + sy); }
+        int32_t e2 = 2 * err;
+        if (e2 >= dy) { err += dy; x0 = (int16_t)(x0 + sx); }
+        if (e2 <= dx) { err += dx; y0 = (int16_t)(y0 + sy); }
     }
 }
 
@@ -2789,7 +2790,8 @@ static void fb_sphere_z(coproc_ctx_t *ctx, const coproc_fb_op_sphere_z_t *sp) {
 
 static void fb_flood_fill(coproc_ctx_t *ctx, int16_t sx, int16_t sy,
                           uint8_t fill_c, uint8_t border_c, uint8_t mode) {
-    if (!ctx->fb_pixels || sx < 0 || sy < 0 || (uint16_t)sx >= ctx->fb_w || (uint16_t)sy >= ctx->fb_h) return;
+    /* The clip window is a border too: pixels past it never change, so a fill there has no end. */
+    if (!ctx->fb_pixels || sx < ctx->clip_x0 || sy < ctx->clip_y0 || sx >= ctx->clip_x1 || sy >= ctx->clip_y1) return;
     if (fb_is_2bpp(ctx)) { fill_c &= 3u; border_c &= 3u; }
     else if (fb_is_4bpp(ctx)) { fill_c &= 0x0Fu; border_c &= 0x0Fu; }
     uint8_t target = fb_get(ctx, sx, sy);
@@ -2798,18 +2800,19 @@ static void fb_flood_fill(coproc_ctx_t *ctx, int16_t sx, int16_t sy,
     /* Heap/platform stack instead of 512B on ESP8266 worker stack */
     int16_t *st = (int16_t *)cp_alloc(ctx, 256u * sizeof(int16_t));
     if (!st) return;
+    const uint8_t blend = ctx->blend_mode;
     int sp = 0;
     st[sp * 2] = sx; st[sp * 2 + 1] = sy; sp++;
     while (sp > 0) {
         sp--;
         int16_t x = st[sp * 2], y = st[sp * 2 + 1];
         int16_t lx = x, rx = x;
-        while (lx > 0) {
+        while (lx > ctx->clip_x0) {
             uint8_t pv = fb_get(ctx, (int16_t)(lx - 1), y);
             if ((mode == 0 && pv != target) || (mode == 1 && (pv == border_c || pv == fill_c))) break;
             lx--;
         }
-        while ((uint16_t)(rx + 1) < ctx->fb_w) {
+        while (rx + 1 < ctx->clip_x1) {
             uint8_t pv = fb_get(ctx, (int16_t)(rx + 1), y);
             if ((mode == 0 && pv != target) || (mode == 1 && (pv == border_c || pv == fill_c))) break;
             rx++;
@@ -2817,13 +2820,21 @@ static void fb_flood_fill(coproc_ctx_t *ctx, int16_t sx, int16_t sy,
         int up_on = 0, dn_on = 0;
         for (int16_t i = lx; i <= rx; i++) {
             fb_put(ctx, i, y, fill_c);
-            if (y > 0) {
+            if (blend != COPROC_BLEND_REPLACE) { /* a blend can leave a pixel that still counts as unfilled */
+                uint8_t v = fb_get(ctx, i, y);
+                if ((mode == 0) ? (v == target) : (v != border_c && v != fill_c)) {
+                    ctx->blend_mode = COPROC_BLEND_REPLACE;
+                    fb_put(ctx, i, y, fill_c);
+                    ctx->blend_mode = blend;
+                }
+            }
+            if (y > ctx->clip_y0) {
                 uint8_t u = fb_get(ctx, i, (int16_t)(y - 1));
                 int m = (mode == 0) ? (u == target) : (u != border_c && u != fill_c);
                 if (m && !up_on && sp < 128) { st[sp * 2] = i; st[sp * 2 + 1] = (int16_t)(y - 1); sp++; up_on = 1; }
                 else if (!m) up_on = 0;
             }
-            if ((uint16_t)(y + 1) < ctx->fb_h) {
+            if (y + 1 < ctx->clip_y1) {
                 uint8_t d = fb_get(ctx, i, (int16_t)(y + 1));
                 int m = (mode == 0) ? (d == target) : (d != border_c && d != fill_c);
                 if (m && !dn_on && sp < 128) { st[sp * 2] = i; st[sp * 2 + 1] = (int16_t)(y + 1); sp++; dn_on = 1; }
@@ -7857,6 +7868,7 @@ static void coproc_handle_packet_inner(coproc_ctx_t *ctx, const coproc_hdr_t *hd
             ctx->fb_w = cfg.width; ctx->fb_h = cfg.height;
             ctx->fb_row_stride = rstride; ctx->fb_bytes = (uint16_t)bytes;
             ctx->fb_fmt = fmt; ctx->fb_clear = cfg.clear_color; ctx->fb_flags = cfg.flags;
+            if (packed2) ctx->fb_flags &= (uint8_t)~COPROC_FB_FLAG_PACKED_4BPP; /* 2bpp wins: one layout only */
             fb_set_clip(ctx, 0, 0, 0, 0);
             ctx->blend_mode = COPROC_BLEND_REPLACE;
             ctx->blend_flags = 0u;
@@ -8125,11 +8137,12 @@ static void coproc_handle_packet_inner(coproc_ctx_t *ctx, const coproc_hdr_t *hd
                 uint32_t nb = (uint32_t)bw * bh;
                 int delta = (rflags & COPROC_FB_READ_DELTA) != 0;
                 uint16_t mask_bytes = delta ? (uint16_t)((nb + 7u) / 8u) : 0u;
-                if (delta && !ctx->fb_prev) {
-                    uint32_t need = (uint32_t)ctx->fb_w * ctx->fb_h;
+                uint32_t need = (uint32_t)ctx->fb_w * ctx->fb_h;
+                if (delta && (!ctx->fb_prev || ctx->fb_prev_cap < need)) { /* KEEP_PREV sizes it for fb_fmt */
+                    cp_free(ctx, ctx->fb_prev);
                     ctx->fb_prev = (uint8_t *)cp_alloc(ctx, need);
                     if (ctx->fb_prev) { memset(ctx->fb_prev, 0, need); ctx->fb_prev_cap = need; }
-                    else { delta = 0; mask_bytes = 0; }
+                    else { ctx->fb_prev_cap = 0; delta = 0; mask_bytes = 0; }
                 }
                 if (mask_bytes > avail) {
                     send_err_hdr(send_fn, u, hdr, COPROC_ERR_ARENA_OOM, mask_bytes); return;
@@ -12512,7 +12525,13 @@ static void cmd_apu_config(coproc_ctx_t *ctx, const coproc_hdr_t *hdr,
     uint32_t os = c.oversample ? c.oversample : 1u;
     if (os > 4u) os = 4u;
     a->synth_rate = c.synth_rate ? c.synth_rate : (a->out_rate * os);
+    /* The resampler adds both rates in 32 bits and keeps the synth samples of each output
+     * sample in 16: limit the rates and their ratio so neither can wrap. */
+    if (a->out_rate > 0x7FFFFFFFu) a->out_rate = 0x7FFFFFFFu;
+    if (a->synth_rate > 0x7FFFFFFFu) a->synth_rate = 0x7FFFFFFFu;
     if (a->synth_rate < a->out_rate) a->synth_rate = a->out_rate;
+    if (a->synth_rate / a->out_rate >= COPROC_APU_MAX_SYNTH_RATIO)
+        a->synth_rate = a->out_rate * COPROC_APU_MAX_SYNTH_RATIO;
     a->tick_hz = c.tick_hz ? c.tick_hz : 60u;
     a->master_vol = c.master_vol ? c.master_vol : 255u;
     a->lut_slot = c.lut_slot;

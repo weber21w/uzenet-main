@@ -24,9 +24,21 @@ static void pump(UrClient *c,unsigned count,uint32_t now) {
         }
     }
 }
+/* Ask Room only about seats that exist, and never in a match it referees itself. */
+static void query_seats(void) {
+    UrClient c;
+    init(&c,0,2);assert(ud_query_peer(&c,0)==1 && ud_query_peer(&c,1)==1);
+    init(&c,1,2);assert(ud_query_peer(&c,0)==0 && ud_query_peer(&c,3)==0);
+    init(&c,2,4);assert(ud_query_peer(&c,0)==1 && ud_query_peer(&c,1)==3 && ud_query_peer(&c,3)==0);
+    c.protocol=UR_PROFILE_LIVE;assert(ud_query_peer(&c,0)==4);
+    init(&c,0,2);c.config[17]=1;assert(ud_query_peer(&c,0)==4);
+    init(&c,0,4);memcpy(c.config,"RCF1SNP2",8);assert(ud_query_peer(&c,0)==1);
+    c.config[12]='R';c.config[13]='C';c.config[14]=1;assert(ud_query_peer(&c,0)==4);
+}
 int main(void) {
     UrClient c[4];uint8_t p[UV3_PACKET_MAX],q[UV3_PACKET_MAX],d[6],a[6],pads[8]={0x12,0x34};
     int pn,qn;
+    query_seats();
     for(unsigned i=0;i<4;i++){init(&c[i],i,4);for(unsigned j=0;j<4;j++)if(i!=j)offer(&c[i],j);}
     for(uint32_t now=1000;now<1150;now+=5)pump(c,4,now);
     for(unsigned i=0;i<4;i++)assert(ud_mask(&c[i],1150)==(15u^(1u<<i)));

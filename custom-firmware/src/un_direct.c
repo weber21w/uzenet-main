@@ -19,10 +19,23 @@ void ud_reset_peer(UrClient *c,unsigned peer){
 }
 /* Pair-specific keys arrive only over the existing authenticated TLS stream.
  * Direction domain (2+sender) and the match ID bind every peer packet. */
+/* Room referees these matches itself and never offers a direct link. */
+static int ud_relay_only(const UrClient *c) {
+    return un_snapshot_arena(c->config) || un_recovery_enabled(c->config) ||
+        c->protocol==UR_PROFILE_LIVE || c->protocol<UR_PROFILE;
+}
+/* Every console holds at least one of the config[17] players, so higher seats stay empty. */
+uint8_t ud_query_peer(const UrClient *c,uint8_t last) {
+    uint8_t seats=c->config[17]<4?c->config[17]:4;
+    if(ud_relay_only(c))return 4;
+    for(unsigned i=0;i<seats;i++){
+        last=(uint8_t)(last+1u<seats?last+1u:0u);
+        if(last!=c->peer)return last;
+    }
+    return 4;
+}
 int ud_offer(UrClient *c,const uint8_t t[68],uint32_t now) {
-    if(un_snapshot_arena(c->config))return 0;
-    if(un_recovery_enabled(c->config))return 0;
-    if(c->protocol==UR_PROFILE_LIVE || c->protocol<UR_PROFILE || c->state<UC_BINDING || c->state>UC_READY || memcmp(t,"UNCP",4) || t[4]!=1 || t[5] ||
+    if(ud_relay_only(c) || c->state<UC_BINDING || c->state>UC_READY || memcmp(t,"UNCP",4) || t[4]!=1 || t[5] ||
        t[6]>=4 || t[6]==c->peer || t[7]!=c->peer || memcmp(t+8,c->match,8) || t[17]!=c->history.width ||
        !t[16] || (t[16]&~c->history.all) || (t[16]&c->history.local) || !ur_get32(t+18) || !(t[22]|t[23]))return 0;
     UrPeer *p=&c->peers[t[6]];uint32_t generation=ur_get32(t+30);

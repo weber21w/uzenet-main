@@ -3904,13 +3904,15 @@ enum {
     COPROC_APU_P_TREM_DEPTH  = 28  /* own tremolo depth: attenuates by up to n/256 (0 => the LFO's) */
 };
 
+#define COPROC_APU_MAX_SYNTH_RATIO 256u /* most synth samples per output sample */
+
 typedef struct COPROC_PACKED {
     uint8_t  num_voices;  /* 0 => free APU, else 1..64 (lazy pool) */
     uint8_t  flags;       /* COPROC_APU_FLAG_* */
     uint8_t  out_fmt;     /* COPROC_APU_OUT_* */
     uint8_t  oversample;  /* 0 or 1 => 1x; 2..4 => synth at out_rate*N */
     uint32_t out_rate;    /* 0 => 15734 Hz (Uzebox native) */
-    uint32_t synth_rate;  /* 0 => out_rate * oversample */
+    uint32_t synth_rate;  /* 0 => out_rate * oversample; limited to out_rate * COPROC_APU_MAX_SYNTH_RATIO */
     uint16_t tick_hz;     /* 0 => 60 Hz; e.g. 60, 120, 240, 512 */
     uint8_t  master_vol;  /* 0 => 255 */
     uint8_t  lut_slot;    /* arena slot with 256 B curve LUT (USE_LUT) */
