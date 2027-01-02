@@ -19,6 +19,14 @@ candidate patch, strict reproduction command, exact sprite-header ablation,
 and new original CPU/raster measurements. Do not treat the older local
 `work/native-port` draft's Build47 prose as a published or parity-qualified release.
 
+The next exact building block is now in
+[experiments/transfer-timing](experiments/transfer-timing/README.md): whole-entry
+queue budgeting, deferred OAM, and phase-local master-cycle/refresh timing match
+20,406 independently initialized original observations with zero state or clock
+mismatches. This is not continuous gameplay evidence. It must be integrated with
+the virtual renderer's ordered workload and the remaining NMI work before it can
+replace the earlier aggregate approximation; production is still Build46.
+
 ## User priorities and constraints
 
 - Prioritize original gameplay, timing, RNG, rules, AI, goalie behavior, ratings,
@@ -95,6 +103,7 @@ do not establish continuous timing.
 | Original restored phases | 17,630 historical phases; 124 fields, zero mismatches | State restored before every phase |
 | Targeted rules / live goalie | 15,033 / 2,547 restored phases; 124 fields | Controlled scenarios; not complete matches |
 | Penalty-shot continuity | 1,000 deployed packets across even/odd timer cases; zero mismatches | Controlled segments; no cadence injection after initial restoration |
+| NMI transfer component | 20,406 independent queue outcomes and phase-clock endpoints; zero mismatches | Queue and starting state supplied per case; experimental component, not deployed scheduling |
 | C/VM and firmware adapter | 21,000 packets per configuration, icons off/on; zero state mismatches | Execution equivalence of this model |
 | Native stress and memory | 128 seeds / 3.2M calls; captured recovery + 50,000 sanitizer calls | Robustness and time-budget invariants, not original equivalence |
 | Four native AVR peers | Four matching checkpoints at packets119/239/359/479, icon passing exercised | Private software/emulator integration, not four browsers or hardware |

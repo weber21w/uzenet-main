@@ -1,0 +1,128 @@
+{
+  "passed": true,
+  "cases": {
+    "active": {
+      "passed": true,
+      "cases": 9985,
+      "state_mismatches": 0,
+      "budget_blocked": 11,
+      "palette_transfers": 321,
+      "oam_sent": 4492,
+      "oam_deferred": 9,
+      "old_oam_order_mismatches": 9,
+      "ring_wraps": 109,
+      "observed_types": [
+        {
+          "type": 1,
+          "entries": 14080
+        },
+        {
+          "type": 250,
+          "entries": 5
+        },
+        {
+          "type": 251,
+          "entries": 60
+        }
+      ],
+      "latency_cases": 9985,
+      "clock_mismatches": 0
+    },
+    "idle": {
+      "passed": true,
+      "cases": 9985,
+      "state_mismatches": 0,
+      "budget_blocked": 13,
+      "palette_transfers": 323,
+      "oam_sent": 4735,
+      "oam_deferred": 14,
+      "old_oam_order_mismatches": 14,
+      "ring_wraps": 75,
+      "observed_types": [
+        {
+          "type": 1,
+          "entries": 9872
+        },
+        {
+          "type": 250,
+          "entries": 5
+        },
+        {
+          "type": 251,
+          "entries": 60
+        }
+      ],
+      "latency_cases": 9985,
+      "clock_mismatches": 0
+    },
+    "controlled": {
+      "passed": true,
+      "cases": 436,
+      "state_mismatches": 0,
+      "budget_blocked": 180,
+      "palette_transfers": 90,
+      "oam_sent": 58,
+      "oam_deferred": 184,
+      "old_oam_order_mismatches": 184,
+      "ring_wraps": 68,
+      "observed_types": [
+        {
+          "type": 0,
+          "entries": 40
+        },
+        {
+          "type": 1,
+          "entries": 136
+        },
+        {
+          "type": 250,
+          "entries": 40
+        },
+        {
+          "type": 251,
+          "entries": 40
+        },
+        {
+          "type": 252,
+          "entries": 40
+        },
+        {
+          "type": 253,
+          "entries": 40
+        },
+        {
+          "type": 254,
+          "entries": 30
+        },
+        {
+          "type": 255,
+          "entries": 30
+        }
+      ],
+      "latency_cases": 436,
+      "clock_mismatches": 0
+    }
+  },
+  "total_cases": 20406,
+  "total_state_mismatches": 0,
+  "total_clock_mismatches": 0,
+  "source_sha256": {
+    "transfer_queue.c": "f1578123099c61746c3a8760d403845dc274f1524a5e7dcb09d9920e41533747",
+    "transfer_queue.h": "b1ea3ca43009e5b8120b0c4da000c07cbb5eb894e91308f643f922694951fc75",
+    "check_transfers.c": "ca74cc37a89f89d271b8efd502fbffdf12e979a9b34e7e8338f7325111515b2f",
+    "check_transfers.py": "d2a82cd9f455124884b6ebad84c31cc49f2ba8361aaa951a8749073b29c9fa03"
+  },
+  "reference_manifest_sha256": "548a69c3c3d3f71d5c1e79f39d763005ce7f93647f4376416fcc1ce1b074cd33",
+  "sanitizers": [
+    "address",
+    "undefined"
+  ],
+  "natural_workload_queue_states_supplied": true,
+  "controlled_boundary_fixture_included": true,
+  "initial_state_and_descriptor_workload_supplied_per_case": true,
+  "phase_local_reference_clock_prediction": true,
+  "elapsed_clock_unit": "original_system_master_cycles",
+  "runtime_schedule_prediction": false,
+  "whole_match_gameplay_parity_certified": false,
+  "scope": "Exact final head, budget, palette-length, OAM-ready, raster, refresh phase, field bit and elapsed master cycles for the original NMI transfer-drain component. Descriptor workloads and initial state are supplied per observation; no complete NMI, continuous gameplay scheduling or ESP8266 performance claim."
+}

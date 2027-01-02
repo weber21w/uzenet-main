@@ -1,0 +1,100 @@
+--- a/tools/capture_stream_reference.cpp
++++ b/tools/capture_stream_reference.cpp
+@@ -15,6 +15,13 @@
+ #include "cpuexec.h"
+ 
+ static unsigned frame, mask, total, interval;
++static FILE *beam_trace,*transfer_trace,*nmi_trace;
++static unsigned transfer_pending,nmi_return,transfer_header[8];
++struct DmaCase{unsigned h[6];unsigned short rows[128][2];};
++static std::vector<DmaCase> dma_cases;static unsigned dma_case_index;
++static unsigned short transfer_rows[128][2];
++static unsigned raster_position(){return (unsigned)(CPU.V_Counter*1364+CPU.Cycles);}
++
+ static FILE *pad_nmi_trace;static unsigned pad_nmi_return;
+ static FILE *input_trace,*resource_trace;
+ static unsigned input_sequence,input_return,input_stage_count,phase_index;
+@@ -39,6 +46,42 @@
+ void sfa_instruction_cpp() {
+     ++instructions;
+     unsigned pc=Registers.PBPC;
++    if(nmi_trace){
++      if((pc&0x7fffff)==0x8147){unsigned sp=Registers.S.W;nmi_return=rw(sp+2)|(unsigned(Memory.RAM[sp+4])<<16);}
++      if((pc&0x7fffff)==0x8147||pc==0x808186||pc==0x8083dd||pc==0x80ad9d||pc==0x9c9981||(nmi_return&&pc==nmi_return)){
++        unsigned voices=0;for(unsigned v=0;v<8;v++)if(Memory.RAM[0x8f2+v])voices++;
++        fprintf(nmi_trace,"%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n",frame,phase_frame,pc,rw(0x83),raster_position(),rw(0x3e),Memory.RAM[0x766],Memory.RAM[0x7e5],rw(0x7f3),voices,rw(0x3a),rw(0x3c),unsigned(Timings.WRAMRefreshPos),unsigned(Memory.FillRAM[0x213f]>>7)&1);
++      }
++      if(nmi_return&&pc==nmi_return)nmi_return=0;
++    }
++    if(pc==0x808186&&dma_case_index<dma_cases.size()){
++      const DmaCase &c=dma_cases[dma_case_index++];
++      ww(0x3a,c.h[0]);ww(0x3c,c.h[1]);ww(0x3e,c.h[2]);ww(0x768,c.h[3]);Memory.RAM[0x766]=c.h[4];
++      ww(0x76c,0x4000);Memory.RAM[0x76e]=0x7e;ww(0x76a,0);
++      unsigned at=c.h[0];for(unsigned i=0;i<c.h[5];i++){
++        unsigned p=0x100+at;Memory.RAM[p]=c.rows[i][0];ww(p+1,0x4000);Memory.RAM[p+3]=0x7e;ww(p+4,c.rows[i][1]);ww(p+6,0x4000);
++        if(c.rows[i][0]==0xfe||c.rows[i][0]==0xff){ww(p+2,0x4000);ww(p+4,0);ww(p+6,0);}
++        at=(at+8)&0x3ff;
++      }
++    }
++    if(transfer_trace){
++      if(pc==0x808186){
++        if(transfer_pending){fprintf(stderr,"Unfinished transfer observation\n");exit(7);}
++        transfer_header[0]=frame;transfer_header[1]=rw(0x3a);transfer_header[2]=rw(0x3c);transfer_header[3]=rw(0x3e);
++        transfer_header[4]=rw(0x768);transfer_header[5]=Memory.RAM[0x766];transfer_header[6]=raster_position();
++        unsigned n=0,at=transfer_header[1];while(at!=transfer_header[2]&&n<128){transfer_rows[n][0]=Memory.RAM[0x100+at];transfer_rows[n][1]=rw(0x100+at+4);n++;at=(at+8)&0x3ff;}
++        if(at!=transfer_header[2])exit(7);transfer_header[7]=n;transfer_pending=1;
++      }
++      if(pc==0x8083dd&&transfer_pending){
++        unsigned after[]={rw(0x3a),rw(0x3e),rw(0x768),Memory.RAM[0x766],raster_position()};
++        fwrite(transfer_header,4,8,transfer_trace);fwrite(transfer_rows,4,transfer_header[7],transfer_trace);fwrite(after,4,5,transfer_trace);transfer_pending=0;
++      }
++    }
++    if(getenv("NHL_IDLE_SEED")){
++      if(pc==0x9fe0e8){ww(0x1c98,11);ww(0x1c9a,10);unsigned seed=strtoul(getenv("NHL_IDLE_SEED"),0,0);ww(0x792,seed);ww(0x792+2,seed>>16);}
++      if(pc==0x9f833c)ww(0x34c2,0);
++      if(pc==0x9f8625){idle_phases++;if(!rw(RAM_OFF_gmclock))idle_live=true;}
++    }
+     if(pc==0x9f833c && getenv("NHL_ORACLE_RULES")){
+         unsigned pen=0,line=0,goalie=0;
+         if(sscanf(getenv("NHL_ORACLE_RULES"),"%u,%u,%u",&pen,&line,&goalie)==3){
+@@ -94,6 +137,12 @@
+       if(pc==0x80a2e0)kind=2;
+       if(pc==10263167)kind=0x300+Registers.A.W;
+       if(kind<3||kind>=0x300)fprintf(boundary_trace,"%u,%u,%u,%u\n",phase_frame,kind,rw(RAM_OFF_vcount),(Memory.FillRAM[0x213f]>>7)&1);
++    }
++    if(beam_trace){
++        static const unsigned tags[]={0x9f8511,0x9b8017,0x9f8625,0x80af7b,0x9c9fed,0x9f8646,0x9f8686,0x9fc090,0x9ba8db,0x9fbaaa,0x80afde,0x80ad9d,0x9c9981};
++        bool selected=oracle_return&&pc==oracle_return;
++        for(unsigned tag:tags)if(pc==tag)selected=true;
++        if(selected)fprintf(beam_trace,"%u,%u,%u,%u,%d,%d,%u,%u\n",frame,phase_frame,pc,rw(0x83),CPU.V_Counter,CPU.Cycles,rw(0x792),rw(0x794));
+     }
+     if(oracle){
+         if(oracle_return&&pc==oracle_return){
+@@ -197,9 +246,18 @@
+ static void poll() {}
+ static int16_t input(unsigned port,unsigned device,unsigned,unsigned id) {
+     if(port||device!=RETRO_DEVICE_JOYPAD)return 0;
++    if(getenv("NHL_IDLE_SEED")&&idle_live)return rw(0x1a10)&&frame%120<2&&id==RETRO_DEVICE_ID_JOYPAD_START;
+     return id<16?((mask>>id)&1):0;
+ }
+ int main(int argc,char **argv) {
++    if(const char *path=getenv("NHL_DMA_CASES")){
++      FILE *f=fopen(path,"rb");unsigned char magic[8];unsigned n;
++      if(!f||fread(magic,1,8,f)!=8||memcmp(magic,"NH94DMI1",8)||fread(&n,4,1,f)!=1||n>4096)return 7;
++      for(unsigned i=0;i<n;i++){DmaCase c={};if(fread(c.h,4,6,f)!=6||c.h[5]>127||fread(c.rows,4,c.h[5],f)!=c.h[5])return 7;dma_cases.push_back(c);}if(fgetc(f)!=EOF)return 7;fclose(f);
++    }
++    if(const char *p=getenv("NHL_TRANSFER_TRACE")){transfer_trace=fopen(p,"wb");if(!transfer_trace)return 5;fwrite("NH94DMA1",1,8,transfer_trace);}
++    if(const char *p=getenv("NHL_NMI_COST_TRACE")){nmi_trace=fopen(p,"w");if(!nmi_trace)return 5;fprintf(nmi_trace,"frame,phase_frame,pc,vcount,raster,budget,oam_ready,lock,music,voices,head,tail,refresh_pos,field_bit\n");}
++    if(const char *p=getenv("NHL_BEAM_TRACE")){beam_trace=fopen(p,"w");if(!beam_trace)return 5;fprintf(beam_trace,"frame,phase_frame,pc,vcount,scanline,cycles,seed0,seed1\n");}
+     if(const char *path=getenv("NHL_RESOURCE_TRACE")){resource_trace=fopen(path,"w");if(!resource_trace)return 5;fprintf(resource_trace,"phase_frame,phase_active,queue_ordinal,vcount,id,frame,nmi\n");}
+     if(const char *path=getenv("NHL_PAD_NMI_TRACE")){pad_nmi_trace=fopen(path,"wb");if(!pad_nmi_trace)return 5;fwrite("NH94PE45",1,8,pad_nmi_trace);}
+     if(const char *path=getenv("NHL_INPUT_TRACE")){input_trace=fopen(path,"wb");if(!input_trace)return 5;fwrite("NH94IP45",1,8,input_trace);}
+@@ -234,7 +292,7 @@
+     retro_game_info info={};info.path=argv[1];info.data=rom.data();info.size=rom.size();
+     if(!retro_load_game(&info))return 3;
+     for(frame=0;frame<total;frame++){
+-        mask=masks[frame];instructions=0;retro_run();if(idle_live&&rw(RAM_OFF_gsp)==4){fprintf(stderr,"IDLE game complete frame=%u score%u:%u shots%u:%u\n",frame,rw(RAM_OFF_tmscore),rw(RAM_OFF_tmscore+2),rw(RAM_OFF_tmPerShots+16),rw(RAM_OFF_tmPerShots+18));break;}
++        mask=masks[frame];instructions=0;retro_run();if(!dma_cases.empty()&&dma_case_index==dma_cases.size()&&!transfer_pending)break;if(idle_live&&rw(RAM_OFF_gsp)==4){fprintf(stderr,"IDLE game complete frame=%u score%u:%u shots%u:%u\n",frame,rw(RAM_OFF_tmscore),rw(RAM_OFF_tmscore+2),rw(RAM_OFF_tmPerShots+16),rw(RAM_OFF_tmPerShots+18));break;}
+         if(frame%interval==0){std::vector<unsigned char> state(retro_serialize_size());
+             if(retro_serialize(state.data(),state.size()))dump("state",state.data(),state.size());}
+     }

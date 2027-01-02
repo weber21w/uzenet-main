@@ -1,0 +1,76 @@
+{
+  "rom_sha256": "5132e1c0d466963e6adc09e8a608ebd90619ab94f7fc908d626bbaf6a99dfa19",
+  "capture_source_sha256": "5794bd48847b753b75a68eb70cceee380f93a86fcb24061edeae03226bd2784b",
+  "controlled_input_sha256": "85cedd7acef989854d67ccf8abc12568e973f5848bac5a5e8736931e7f035dcb",
+  "comparison_boundary": "NMI_HookReturn input to NMI_Tick entry, before Vcount/fade/pads/resource work",
+  "compared_fields": [
+    "DMA queue head",
+    "DMA budget",
+    "pending palette length",
+    "OAM-ready byte",
+    "raster endpoint",
+    "revision-2 refresh position",
+    "field bit",
+    "elapsed reference master cycles"
+  ],
+  "fixtures": {
+    "active": {
+      "file": "active.zlib",
+      "sha256": "a7073ec1f8b4fc33d83330026f71f61f78f7b41a999bed5292daeca8045da698",
+      "uncompressed_sha256": "d2ef10289a8c3e9bf469f5793c0d532f11a396df7a584a4e6d25901e780af891",
+      "cases": 9985,
+      "compressed_bytes": 112138,
+      "scope": "Natural original NMI queue observations",
+      "display_fields": 10000,
+      "completed_gameplay_phases_byte_identical": 4051,
+      "phase_trace_sha256": "3b4cba2ed821475719ceee5fa2370c17a5d18371a028d99db48bb460b0cd9499",
+      "clock_file": "active-clock.zlib",
+      "clock_sha256": "46addaab82f7e043b5e3ee01d743f81e0dbd6a86ac42d3a6656a0038a6299283",
+      "clock_uncompressed_sha256": "17aa05f4db97070aace8f9598c5b6c96038fb85140f6a84e167336952a9103c9",
+      "clock_cases": 9985,
+      "latency_observer_sha256": "5794bd48847b753b75a68eb70cceee380f93a86fcb24061edeae03226bd2784b",
+      "latency_trace_sha256": "9668abed658d42945bae12ffbcb34aa5f9e760818dc10e9dd193f3428b1bcf78",
+      "state_observation_bytes_identical_with_latency_observer": true
+    },
+    "idle": {
+      "file": "idle.zlib",
+      "sha256": "703a0f1d36234c9d04e766d248a7eec6e0dcf6c8e17c7a5737ea40e63969ce04",
+      "uncompressed_sha256": "186691379fad6e2df8232c5ecaf3d78c23b8ec9ee9d76852b780e2fece5435ca",
+      "cases": 9985,
+      "compressed_bytes": 98866,
+      "scope": "Natural original NMI queue observations",
+      "display_fields": 10000,
+      "completed_gameplay_phases_byte_identical": 4296,
+      "phase_trace_sha256": "a6807f979b492d148ea0c8f40b774d8f832754d7a4e208ac09910a8aac7d31bd",
+      "clock_file": "idle-clock.zlib",
+      "clock_sha256": "9ee0e02aea4929add03f5412a4a96be90ad178a5581cfa72ec9588ad03d41036",
+      "clock_uncompressed_sha256": "4b3cec1896dde8282178e060376311c63734bbb43de91d3c3f415172e840dac8",
+      "clock_cases": 9985,
+      "latency_observer_sha256": "5794bd48847b753b75a68eb70cceee380f93a86fcb24061edeae03226bd2784b",
+      "latency_trace_sha256": "1480b43d65691965fc4240242025157d4a54fea206512843bcda4204ca123937",
+      "state_observation_bytes_identical_with_latency_observer": true
+    },
+    "controlled": {
+      "file": "controlled.zlib",
+      "sha256": "f7e583ecb4c1c9132ff6bc77b43b52a92d4b5a5f42578fd0510cc09b9a510e3c",
+      "uncompressed_sha256": "4bb17464d1f36dabe34107d05f27cdab15fbe517bcec4e8e7d48357d38a8c900",
+      "cases": 436,
+      "compressed_bytes": 4627,
+      "scope": "Original execution with deliberately injected queue/budget/palette/OAM boundary inputs; not a natural gameplay trace",
+      "clock_file": "controlled-clock.zlib",
+      "clock_sha256": "62bd06c15e619f2d855150527a782716be5da067238fc4906b8cdeedfcf65619",
+      "clock_uncompressed_sha256": "dbfd06434700db5ce4094a467a97782376fb2e200a1dd374548251dc78037cbe",
+      "clock_cases": 436,
+      "latency_observer_sha256": "5794bd48847b753b75a68eb70cceee380f93a86fcb24061edeae03226bd2784b",
+      "latency_trace_sha256": "cb31103f2d13a143cd8f1b8b4713bfd46da8a7b85a15a800f20e1560ecc05c52",
+      "state_observation_bytes_identical_with_latency_observer": true
+    }
+  },
+  "coverage": "Natural types 01/FA/FB; controlled cases also exercise00/FC/FD/FE/FF, exact budget boundaries, ring wrapping, palette subtract borrow and OAM deferral. No source addresses, graphics, sound data or reference runtime in these fixtures.",
+  "latency_scope": "Original master-cycle work/refresh phase from NMI_HookReturn to NMI_Tick entry. Input raster, revision-2 refresh position and field bit supplied per independent observation; endpoint and reference elapsed master cycles compared, never injected. No complete NMI, continuous runtime scheduling or ESP execution-time claim.",
+  "published_capture_source_sha256": "5794bd48847b753b75a68eb70cceee380f93a86fcb24061edeae03226bd2784b",
+  "state_capture_source_sha256": {
+    "natural": "fff2685c5678ce5f8ee3cbf7f3f371a7eb755fa4352ca398c4d1ce61eb90ebb2",
+    "controlled": "082bd5615c291d9aab5c77b194b3584d5cac8fc7344de2d9727d6605aff03eff"
+  }
+}

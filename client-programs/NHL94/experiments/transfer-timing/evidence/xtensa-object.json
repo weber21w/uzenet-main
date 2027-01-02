@@ -1,0 +1,32 @@
+{
+  "architecture": "xtensa-lx106",
+  "compiler": "xtensa-lx106-elf-gcc (crosstool-NG esp-2020r3-49-gd5524c1) 8.4.0",
+  "text_bytes": 822,
+  "data_bytes": 0,
+  "bss_bytes": 0,
+  "static_stack_bytes": {
+    "nhl_transfer_drain": 48,
+    "nhl_transfer_advance": 16
+  },
+  "undefined_symbols": [
+    "         U memset"
+  ],
+  "flags": [
+    "-std=c11",
+    "-Os",
+    "-fwrapv",
+    "-fno-common",
+    "-mlongcalls",
+    "-mtext-section-literals",
+    "-ffunction-sections",
+    "-fdata-sections",
+    "-fstack-usage"
+  ],
+  "source_sha256": {
+    "transfer_queue.c": "f1578123099c61746c3a8760d403845dc274f1524a5e7dcb09d9920e41533747",
+    "transfer_queue.h": "b1ea3ca43009e5b8120b0c4da000c07cbb5eb894e91308f643f922694951fc75"
+  },
+  "firmware_linked": false,
+  "hardware_tested": false,
+  "scope": "Object-only component size and compiler stack-usage report; not total call-stack or physical performance."
+}
