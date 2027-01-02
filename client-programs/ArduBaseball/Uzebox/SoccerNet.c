@@ -91,8 +91,9 @@ static void prepare_start_request(void){
     memcpy(net.request+3,"ARDUBAS1",8);
     uint32_t compat=SOCCER_NET_COMPAT;memcpy(net.request+11,&compat,4);
     memcpy(net.request+15,"FOUR",4);net.request[19]=1;net.request[20]=4;
-    /* Four required humans, two bytes per seat, confirmed input only. */
-    net.request[21]=2u|UM_DEFER;
+    /* Four required humans, two bytes per seat, confirmed input only. 0x80:
+     * every packet repeats recent inputs, so a lost one rarely stalls play. */
+    net.request[21]=0x80u|UM_DEFER|2u;
     /* Streaming owns explicit frame numbers and a two-tick local capture
      * horizon. Auto-arm full-duplex UN_INPUT_WRITE/FRAME right inside UM_START. */
     net.request[22]=net.request[23]=0;

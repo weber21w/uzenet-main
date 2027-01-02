@@ -109,7 +109,7 @@ def main(emulator=None,fault=None,room10_only=False,room11_only=False,output=Non
                 run_to('live_render')
                 assert not read('live_busy'), {k:read(k) for k in ('live_busy','live_enabled','live_missed','live_count','live_peak','live_error')}
                 scene=read('scene_id');visible=read('visible')
-                ids=api.memory('SPIRAM',0x2d00,360)
+                ids=api.memory('SPIRAM',0xdd00 if read('live_framebuffer')==0x20 else 0x1dd00,360)
                 desc=api.memory('SRAM',symbols['mole_sprites'],128)
                 bank=arrays[scenes[scene-1][2]]
                 expected=bytearray(23040)
@@ -280,14 +280,14 @@ def main(emulator=None,fault=None,room10_only=False,room11_only=False,output=Non
                         # Debugger setup teleports actors between unrelated
                         # cases. Treat that setup as a scene load; measure all
                         # subsequent game-driven pose/movement transitions.
-                        write('scene_id',0);write('live_enabled',0)
+                        write('scene_id',0);write('resident',0,2);write('live_enabled',0)
                         report['timing'].append(timing(f'vs-dir{direction}-hoe{state}',16))
                         picture(f'vs-dir{direction}-hoe{state}')
                 if not vs_unaligned:
                     for name,value in {'round_ticks':899,'seconds':90,'muddy.x':64,'muddy.y':32,
                                        'jinbe.x':128,'jinbe.y':48,'hoe_state':0,'jinbe.cooldown':0,
                                        'maggie_tick':0,'hurt':255}.items():vswrite(name,value)
-                    write('scene_id',0);write('live_enabled',0)
+                    write('scene_id',0);write('resident',0,2);write('live_enabled',0)
                     report['timing'].append(timing('vs-maggie-full-visit',420))
                     picture('vs-maggie-hole')
                 report['vs']=dict(directional_actions=16,maggie_visit=not vs_unaligned,unaligned=vs_unaligned,
@@ -325,12 +325,12 @@ def main(emulator=None,fault=None,room10_only=False,room11_only=False,output=Non
                 picture('boss-defeated')
                 press(8);write('player_cell_x',4);write('player_cell_y',7);write('player_x',64);write('target_x',64)
                 write('player_y',108,2);write('target_y',108,2);press(1,wait=5)
-                # Release on the handoff so held Down cannot start another step.
+                # Release while the next room loads. At the end of the load, one field more or
+                # less decides whether held Down starts another step.
                 api.command('SET_INPUT 0 32 1000000')
                 for _ in range(80):
-                    run_to('mole_prepare_end')
+                    api.frames(1)
                     if read('current_room')==14:break
-                    run_to('mole_prepare_begin')
                 api.command('CLEAR_INPUT 0');settle(5)
                 assert read('current_room')==14 and read('player_cell_y')==5
                 picture('boss-safe-return')
@@ -482,7 +482,7 @@ def main(emulator=None,fault=None,room10_only=False,room11_only=False,output=Non
                 write('quest_cabbages',14)
                 safe_press(8);picture('surrender-menu');safe_press(16);picture('surrender-selected')
                 digits=arrays['room13_menu_digits']
-                assert list(api.memory('SPIRAM',0x2d00+9*20+5,2))==[digits[12],digits[15]]
+                assert list(api.memory('SPIRAM',0xdd00+9*20+5,2))==[digits[12],digits[15]]
                 safe_press(256);picture('surrender-confirm-yes')
                 safe_press(128);picture('surrender-confirm-no');safe_press(256)
                 assert read('screen',2)==4 and read('quest_surrender')==3 and not read('room13_door_open')
@@ -510,7 +510,7 @@ def main(emulator=None,fault=None,room10_only=False,room11_only=False,output=Non
                 write('quest_cabbages',14)
                 safe_press(8);picture('recovery-menu');safe_press(16);picture('recovery-selected')
                 digits=arrays['room12_menu_digits']
-                assert list(api.memory('SPIRAM',0x2d00+9*20+5,2))==[digits[11+1],digits[11+4]]
+                assert list(api.memory('SPIRAM',0xdd00+9*20+5,2))==[digits[11+1],digits[11+4]]
                 safe_press(256);assert read('screen',2)==7;picture('recovery-confirm-yes')
                 safe_press(128);picture('recovery-confirm-no');safe_press(256)
                 assert read('screen',2)==4 and read('quest_recovery')==3 and read('player_health')==1

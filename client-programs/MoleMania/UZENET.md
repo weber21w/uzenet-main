@@ -15,9 +15,9 @@ connection must already be provisioned; the game does not install firmware or
 write credentials. PA7 connects to ESP GPIO0; PD3 is the module reset fallback.
 SPI RAM uses PA4, so its chip select remains independent of PA7.
 
-The USART starts at the module's saved 9600 baud, escapes transparent mode,
-switches the current session to 57600 baud, restores the transparent link and
-enters the PA7 protocol. RX/TX rings are 64/8 bytes. An exit barrier waits for both consoles at the
+The USART starts at the module's saved 9600 baud, enters the PA7 protocol and
+switches the session to 57600 baud with one binary request. No AT commands are
+sent. RX/TX rings are 64/8 bytes. An exit barrier waits for both consoles at the
 same completed step, preserving delayed input for a slower peer; END then
 acknowledges session termination. A successful cancel preserves the controlled session for rejoining; a failed cancel resets the module and
 returns to its saved baud. B returns from the waiting/error screen.
@@ -114,12 +114,14 @@ The test suite distinguishes native rules, graphics, real AVR code and hardware:
   and scanline budgets. `tools/test_spi_emulator.py` checks actual scanout and
   Quest frame deadlines with UART enabled.
 - `python3 tools/test_vs_network.py` under Linux/WSL: the actual game adapter,
-  minimal v4 client and ESP endpoint/services, with dropped/corrupt replies,
-  tag wrap, CHECK WAIT, malformed RUN, peer timeout and checksum divergence.
+  minimal v4 client and ESP endpoint/services, with lost, corrupt and malformed
+  events, a stalled player, a silent module and checksum divergence.
 - `python3 tools/test_vs_network_avr.py` under Linux/WSL: two actual ROMs, timed
-  USART delivery, module bootstrap/PA7 handshake, real endpoint/services,
-  paired gameplay state comparisons, audible mixer output with VS music
-  selected on both seats, a lost reply, both rounds and stack measurement.
+  USART delivery, the PA7 login and baud change answered by the firmware's own
+  session code, real endpoint/services, paired gameplay state comparisons,
+  audible mixer output with VS music selected on both seats, a lost event,
+  damaged uploads, both rounds, leaving and rejoining, a silent module, missed
+  video deadlines and stack measurement.
   Only round timer expiration is accelerated by the fixture;
   the native rules test runs complete rounds without acceleration.
 
@@ -134,13 +136,20 @@ Both consoles must use build 10. Quest now reaches room 1-15 with the optional
 bonus branch; Kangaroon, level completion and saving remain unfinished.
 See GAMEPLAY_CHECKLIST.md for remaining Quest and VS fidelity work.
 
-The Linux network tests require a C compiler/OpenSSL and the local UzeNet
-`custom-firmware` source tree (default `/mnt/c/uzenet-master/custom-firmware`).
-The AVR test also requires AVR GCC and the existing Amoebax UART/stack-probe
-CUzeBox fixture. Its `--firmware` and `--emulator` options override these paths.
-These fixtures use deterministic in-process peer delivery and a modeled AT
-interface. They do not test Wi-Fi, live Room/TLS/relay traffic, or physical
-hardware. Live two-console testing remains outstanding. The release is identified as `MOLENET1`, development build 10; its catalog
+`make test-network` in `default/` builds the ROM and runs both network tests. They
+require Linux/WSL, a C compiler, OpenSSL and this repository's `custom-firmware`.
+The AVR test also requires AVR GCC, and SDL2 for its emulator. It
+builds that emulator in `build/vs-network/` on first use, from the source in
+`../Amoebax/default/network-test/emulator`. Run alone, it accepts `--emulator`
+for one that is already built, `--firmware` for another firmware tree and `--out`
+for another scratch folder. `UZEBOX_ROOT` selects the kernel, as for the ROM.
+`--seed N --ticks T` plays a longer random match on arena N mod 16, with much
+more digging and throwing. Any video field that misses its deadline, and so is
+shown black, fails the test. That includes Muddy's console while he digs in or
+comes up: both layers of the arena are loaded before the round starts.
+These fixtures use deterministic in-process peer delivery. They do not test
+Wi-Fi, live Room/TLS/relay traffic, or physical hardware. Live two-console
+testing remains outstanding. The release is identified as `MOLENET1`, development build 10; its catalog
 publication receipt is recorded separately.
 
 To regenerate graphics from the user supplied DX cartridge and the official

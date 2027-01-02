@@ -58,7 +58,8 @@ void kn_begin(uint8_t setup[25],uint8_t local,uint8_t total) {
     memcpy_P(setup+3,PSTR("KITTYBR1"),8);
     uint32_t compat=KITTY_NET_COMPAT;
     for(uint8_t i=0;i<4;i++) setup[11+i]=(uint8_t)(compat>>(i*8));
-    setup[19]=dropin?1:local; setup[20]=total; setup[21]=dropin?0x11:1; setup[22]=dropin?2:UM_AUTO_DELAY|4;
+    /* 0x80: packets repeat recent inputs, so a lost one rarely stalls play. */
+    setup[19]=dropin?1:local; setup[20]=total; setup[21]=dropin?0x11:0x81; setup[22]=dropin?2:UM_AUTO_DELAY|4;
     kn_boot_setup=setup; net.pad.phase=UMP_ENTER; net.pad.local_bytes=dropin?local:0;
     if((local!=1 && local!=2) || (total!=2 && total!=4) || local>total) { fail(); return; }
     net.boot=1; net.stage_at=net.last_reply=now();

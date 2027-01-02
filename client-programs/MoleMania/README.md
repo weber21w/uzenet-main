@@ -546,9 +546,12 @@ takes precedence over the bundled data. Normal FAT file reads support
 fragmented files. A flash-only diagnostic displays missing storage or corrupt
 asset errors. No original Game Boy ROM is needed at runtime.
 
-The 148,372-byte pack streams one scene at a time into SPI RAM. Clean background
-tiles, preflipped sprite tiles, and the packed 160×144 framebuffer stay there;
-56 temporary tiles in AVR SRAM restore and redraw sprite-covered cells.
+The 148,372-byte pack streams into SPI RAM: one scene at a time, or both layers
+of a VS arena together. Each layer then keeps its own tiles and its own packed
+160×144 framebuffer, so digging and surfacing swap the two without the SD card.
+Preflipped sprite tiles stay there as well;
+48 temporary tiles in AVR SRAM restore and redraw sprite-covered cells. A VS
+field changes at most 20 cells and finishes the rest in the next field.
 Each 8×8 cell selects one of eight palettes, preserving the original RGB332
 colors exactly. Only changed background rows are inspected. Room loads may
 blank while SD data arrives; normal frames must finish before SPI scanout.
@@ -913,8 +916,8 @@ described in [UZENET.md](UZENET.md). The local video mode, compositor and USART
 configuration are built together by `tools/build_spi.py`.
 
 `make test-emulator` runs the hidden CUzeBox scanout checks. `make test-network`
-runs the Linux/WSL fault and paired-AVR tests; their external test dependencies
-are documented in [UZENET.md](UZENET.md).
+runs the Linux/WSL fault and paired-AVR tests and builds the emulator they need
+on first use; their other requirements are in [UZENET.md](UZENET.md).
 
 The previous nine-room flash prototype remains available through
 `make BACKEND=flash`. It uses the older Mode 14 installation/build flow and does

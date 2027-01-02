@@ -97,7 +97,7 @@ static void request(uint8_t n) {
         assert(n==24 && !memcmp(v+3,"KITTYBR1",8));
         uint32_t compat=(uint32_t)v[11]|(uint32_t)v[12]<<8|(uint32_t)v[13]<<16|(uint32_t)v[14]<<24;
         assert(compat==KITTY_NET_COMPAT);
-        assert(v[19]==localCount && v[20]==totalCount && v[21]==(1|UM_DEFER));
+        assert(v[19]==localCount && v[20]==totalCount && v[21]==(0x80|UM_DEFER|1));
         assert(v[22]==(UM_AUTO_DELAY|4) && v[23]==0);
         lastReply[2]=wrongRoom==1?16:seatMask; lastReply[3]=(1<<totalCount)-1; lastReply[4]=1;
         lastReply[5]=0x78; lastReply[6]=0x56; lastReply[7]=0x34; lastReply[8]=0x12;

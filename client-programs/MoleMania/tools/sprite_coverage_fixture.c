@@ -14,7 +14,7 @@ static void reference_piece(uint8_t *expected,uint8_t *seen,uint8_t *nominal,
 }
 static void coverage_case(unsigned tile,unsigned flags,int x,int y,unsigned overlap){
  uint8_t expected[11520],seen[360]={0},nominal[360]={0};
- memset(expected,0x22,sizeof(expected));memset(spi_memory,0x22,11520);
+ memset(expected,0x22,sizeof(expected));memset(spi_memory+bank*65536+CLEAN_PIXELS,0x22,11520);
  memset(vram,255,360);memset(attributes,128,360);live_count=live_error=0;
  reference_piece(expected,seen,nominal,tile,flags,x,y);
  struct MoleSprite piece={(uint8_t)x,(uint8_t)y,tile,flags};DrawSprite(&piece);

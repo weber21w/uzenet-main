@@ -25,7 +25,7 @@ static struct {
     uint8_t request[26];
     uint32_t seed,produced,accepted,consumed,remote_until,check_frame,check_hash;
     uint16_t local_ring[8],remote_ring[8];
-    uint16_t sent_at,last_peer,upload_at;
+    uint16_t sent_at,upload_at; /* sent_at: last request, or last word from the module */
     uint8_t phase,op,error,seat,ready,check_due,dirty;
     uint16_t preview[4];
     uint8_t preview_count,preview_prefix,preview_latched;
@@ -73,6 +73,7 @@ static void accept(uint8_t length) {
         net.phase=MOLE_NET_FINISHED;net.op=0;return;
     }
     if(v[0]==UN_INPUT_SLIM_FRAME) {
+        if(net.phase==MOLE_NET_ENDING)return; /* only the exit replies matter now */
         if(length<4u || (v[1]&UM_ERROR) || !(v[1]&UM_OK)) {
             fail((length>=3u && (v[1]&UM_ERROR) && v[2]) ? v[2] : 4u); return;
         }
@@ -88,7 +89,7 @@ static void accept(uint8_t length) {
             memcpy(&net.remote_ring[f&7u],v+4u+i*2u,2);
             if(f==net.remote_until) net.remote_until++;
         }
-        net.last_peer=now();
+        net.sent_at=now();
         return;
     }
     if(length<3 || v[0]!=UM_REPLY || (v[2]&(UM_ERROR|UM_REPAIR)) || (v[2] && v[2]!=UM_OK)) {
@@ -106,7 +107,7 @@ static void accept(uint8_t length) {
     } else if(net.op==UM_END) {
         if(length!=3) {fail(5);return;}net.phase=MOLE_NET_FINISHED;
     } else {fail(5);return;}
-    net.last_peer=now();net.op=0;
+    net.sent_at=now();net.op=0;
 }
 void MoleNetPoll(void) {
     if(!net.phase || net.phase==MOLE_NET_ERROR) return;
@@ -127,9 +128,11 @@ void MoleNetPoll(void) {
         if(net.phase==MOLE_NET_ERROR) return;
     }
     um_flow(&net.serial,(uint8_t)(net.phase==MOLE_NET_ENTER && net.op==3u ? 0u : (63u-UartUnreadCount())));
+    /* Matching may wait indefinitely. In play the module speaks at least once a
+     * second, even while the other player is stalled, so silence means it died. */
+    if((net.phase==MOLE_NET_PLAY || (net.serial.pending && net.phase!=MOLE_NET_MATCH)) &&
+       (uint16_t)(time-net.sent_at)>5000u) {fail(3);return;}
     if(net.serial.pending) {
-        /* Matching may wait indefinitely; gameplay never advances on a lost peer. */
-        if(net.phase!=MOLE_NET_MATCH && (uint16_t)(time-net.sent_at)>5000u) {fail(3);return;}
         if((uint16_t)(time-net.serial.since)>=250 && um_retry(&net.serial))net.serial.since=time;
         return;
     }
@@ -141,10 +144,12 @@ void MoleNetPoll(void) {
             }
             return;
         }
+        if(net.op)return; /* the USART has not changed speed yet */
         uint8_t *p=net.request;
         p[2]=UM_START;memcpy(p+3,"MOLENET1",8);
         uint32_t compat=MOLE_VS_COMPAT;memcpy(p+11,&compat,4);memset(p+15,0,4);
-        p[19]=1;p[20]=2;p[21]=2|UM_DEFER;p[22]=3;p[23]=0;p[24]=UM_START_OPT_INPUT_SLIM;
+        /* 0x80: packets repeat recent inputs, so a lost one rarely stalls play. */
+        p[19]=1;p[20]=2;p[21]=0x80|UM_DEFER|2;p[22]=3;p[23]=0;p[24]=UM_START_OPT_INPUT_SLIM;
         if(request(UM_START,p+3,22))net.phase=MOLE_NET_MATCH;
     } else if(net.phase==MOLE_NET_MATCH)request(UM_POLL,0,0);
     else if(net.phase==MOLE_NET_FENCE) {uint8_t label=1;request(UM_BARRIER,&label,1);}
