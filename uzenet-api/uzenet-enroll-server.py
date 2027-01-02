@@ -90,9 +90,14 @@ def prune() -> None:
             STORE.clear_invite_bundle(invite_id, file_name)
 
 
-def read_line(sock: socket.socket) -> str:
+def read_line(sock: socket.socket, timeout: float = 12.0) -> str:
     data = bytearray()
+    deadline = time.monotonic() + timeout
     while len(data) < MAX_REQUEST:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("request timed out")
+        sock.settimeout(remaining)
         chunk = sock.recv(1)
         if not chunk:
             break
@@ -115,14 +120,32 @@ def _safe_sendall(sock: socket.socket, payload: bytes) -> bool:
         return False
 
 
+# Cap concurrent enrollment/pairing handlers to prevent thread exhaustion.
+MAX_CONCURRENT_HANDLERS = int(os.environ.get("UZENET_ENROLL_MAX_HANDLERS", "32"))
+HANDLER_SLOTS = threading.BoundedSemaphore(max(1, MAX_CONCURRENT_HANDLERS))
+TLS_HANDSHAKE_TIMEOUT = float(os.environ.get("UZENET_ENROLL_TLS_TIMEOUT", "10.0"))
+
+
 class Handler(socketserver.BaseRequestHandler):
     def handle(self) -> None:
+        if not HANDLER_SLOTS.acquire(blocking=False):
+            audit.emit("enroll.tls_failed", component="enroll", ip=self.client_address[0], port=self.client_address[1])
+            return
         token=audit.CONTEXT.set(dict(component="enroll",connection_id=audit.new_id(),ip=self.client_address[0]))
-        audit.emit("enroll.connected")
-        try:self._handle()
+        try:
+            self.request.settimeout(TLS_HANDSHAKE_TIMEOUT)
+            try:
+                self.request.do_handshake()
+            except Exception:
+                audit.emit("enroll.tls_failed", component="enroll", ip=self.client_address[0], port=self.client_address[1])
+                return
+            audit.emit("enroll.connected")
+            try:self._handle()
+            finally:
+                audit.emit("enroll.disconnected")
         finally:
-            audit.emit("enroll.disconnected")
             audit.CONTEXT.reset(token)
+            HANDLER_SLOTS.release()
 
     def _handle(self) -> None:
         remote_ip = str(self.client_address[0])[:64]
@@ -239,7 +262,8 @@ class TLSServer(socketserver.ThreadingTCPServer):
         raw, addr = super().get_request()
         audit.emit("enroll.tls_attempt",component="enroll",ip=addr[0],port=addr[1])
         try:
-            return self.context.wrap_socket(raw, server_side=True), addr
+            raw.settimeout(TLS_HANDSHAKE_TIMEOUT)
+            return self.context.wrap_socket(raw, server_side=True, do_handshake_on_connect=False), addr
         except Exception:
             audit.emit("enroll.tls_failed",component="enroll",ip=addr[0],port=addr[1])
             raw.close()

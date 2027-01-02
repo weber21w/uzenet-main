@@ -75,6 +75,7 @@
       if (Module.installBundledFiles) Module.installBundledFiles(bytes, '/user/roms');
       Module.FS.writeFile(path, bytes);
       if (!Module.ccall('mainui_load_rom_file', 'number', ['string'], [path])) throw new Error('The emulator could not load this ROM.');
+      document.dispatchEvent(new CustomEvent('uzenet-rom-loaded', {detail:{roomRomId:game.room_rom_id}}));
       if ((game.room_rom_id === 'UNOS0002' || game.room_rom_id === 'UZTUBE01' || game.room_rom_id === 'UZWB0001') && Module._web_uart_unmux) Module._web_uart_unmux(1);
       upload.value = '';
       progress.textContent = game.room_rom_id === 'UNOS0002'

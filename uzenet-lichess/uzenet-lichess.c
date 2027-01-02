@@ -78,6 +78,7 @@ typedef struct{
 	client_state_t	state;
 
 	u16				user_id;
+	time_t			last_active;
 	LichessPrefs	prefs;
 	int				prefs_loaded;
 
@@ -775,7 +776,7 @@ static int lichess_send_chat(const char *token, const char *game_id, const char 
 	hdr = curl_slist_append(hdr, auth);
 	hdr = curl_slist_append(hdr, "Content-Type: application/x-www-form-urlencoded");
 
-	enc = curl_easy_escape(curl, text, 0);
+	enc = curl_easy_escape(curl, text, (int)strnlen(text, LCH_CHAT_MAX_LEN));
 	if(!enc){
 		curl_slist_free_all(hdr);
 		curl_easy_cleanup(curl);
@@ -898,26 +899,46 @@ static int lichess_stream_game(const char *token, const char *game_id, LichessSt
 /* client lifecycle                                                      */
 /* --------------------------------------------------------------------- */
 
+static void free_client(client_t *c);
+
 static client_t *find_or_alloc_client(u16 uid){
 	int i;
+	time_t now = time(NULL);
 
-	for(i=0;i<LCH_MAX_CLIENTS;i++)
-		if(g_clients[i].state == CLST_ACTIVE && g_clients[i].user_id == uid)
-			return &g_clients[i];
 	for(i=0;i<LCH_MAX_CLIENTS;i++){
-		client_t *c = &g_clients[i];
-		if(c->state == CLST_UNUSED){
-			memset(c, 0, sizeof(*c));
-			c->state    = CLST_ACTIVE;
-			c->user_id  = uid;
-			c->my_side  = -1;
-			c->move_count = 0;
-			c->chat_count = 0;
-			pthread_mutex_init(&c->outq_mutex, NULL);
-			return c;
+		if(g_clients[i].state == CLST_ACTIVE && g_clients[i].user_id == uid){
+			g_clients[i].last_active = now;
+			return &g_clients[i];
 		}
 	}
-	return NULL;
+	client_t *slot = NULL;
+	for(i=0;i<LCH_MAX_CLIENTS;i++){
+		if(g_clients[i].state == CLST_UNUSED){
+			slot = &g_clients[i];
+			break;
+		}
+	}
+	if(!slot){
+		/* Reclaim the least-recently-active idle client so slots never wedge at 64. */
+		for(i=0;i<LCH_MAX_CLIENTS;i++){
+			client_t *c = &g_clients[i];
+			if(c->state != CLST_ACTIVE) continue;
+			if(c->in_game || c->stream_running || c->seek_running) continue;
+			if(!slot || c->last_active < slot->last_active)
+				slot = c;
+		}
+		if(slot) free_client(slot);
+	}
+	if(!slot) return NULL;
+	memset(slot, 0, sizeof(*slot));
+	slot->state       = CLST_ACTIVE;
+	slot->user_id     = uid;
+	slot->last_active = now;
+	slot->my_side     = -1;
+	slot->move_count  = 0;
+	slot->chat_count  = 0;
+	pthread_mutex_init(&slot->outq_mutex, NULL);
+	return slot;
 }
 
 static void free_client(client_t *c){
@@ -1775,8 +1796,12 @@ static void handle_chat(client_t *c, const LCH_MsgClChat *m){
 	}
 
 	/* build "You: text" for local log */
-	L = (m->len > LCH_CHAT_MAX_LEN) ? LCH_CHAT_MAX_LEN : m->len;
-	snprintf(line, sizeof(line), "You: %.*s", (int)L, m->text);
+	size_t raw_len = (m->len > LCH_CHAT_MAX_LEN) ? LCH_CHAT_MAX_LEN : m->len;
+	char clean_text[LCH_CHAT_MAX_LEN + 1];
+	memcpy(clean_text, m->text, raw_len);
+	clean_text[raw_len] = '\0';
+	L = strnlen(clean_text, raw_len);
+	snprintf(line, sizeof(line), "You: %.*s", (int)L, clean_text);
 	append_chat_line(c, line);
 
 	/* immediately echo back to client as chat (so they see it without waiting
@@ -1784,14 +1809,14 @@ static void handle_chat(client_t *c, const LCH_MsgClChat *m){
 	memset(&ch, 0, sizeof(ch));
 	ch.type  = LCH_SV_CHAT;
 	ch.flags = 1;	/* bit0 = local player */
-	L = strlen(line);
-	if(L > LCH_CHAT_MAX_LEN) L = LCH_CHAT_MAX_LEN;
-	ch.len = (u8)L;
-	memcpy(ch.text, line, L);
+	size_t echo_len = strlen(line);
+	if(echo_len > LCH_CHAT_MAX_LEN) echo_len = LCH_CHAT_MAX_LEN;
+	ch.len = (u8)echo_len;
+	memcpy(ch.text, line, echo_len);
 	lch_enqueue_to_client(c, &ch, sizeof(ch));
 
-	/* forward to Lichess */
-	rc = lichess_send_chat(token, c->game_id, m->text);
+	/* forward to Lichess (explicitly bounded; never over-read unterminated m->text) */
+	rc = lichess_send_chat(token, c->game_id, clean_text);
 	if(rc != 0){
 		send_error(c, LCH_ERR_LICHESS_HTTP, (u8)(-rc), 0);
 	}

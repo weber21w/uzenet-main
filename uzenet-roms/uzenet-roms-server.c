@@ -394,10 +394,16 @@ static int transfer_current(uint16_t uid, uint32_t generation)
     return current;
 }
 
-static void transfer_finish(void)
+static void transfer_finish(uint16_t uid, uint32_t generation)
 {
     pthread_mutex_lock(&transfer_lock);
     if(active_transfers != 0u) active_transfers--;
+    for(size_t i = 0u; i < TRANSFER_SLOTS; ++i){
+        if(transfers[i].uid == uid && transfers[i].generation == generation){
+            transfers[i].uid = 0u;
+            break;
+        }
+    }
     pthread_mutex_unlock(&transfer_lock);
 }
 
@@ -544,7 +550,7 @@ static void *send_rom_worker(void *opaque)
     }
 out:
     if(f != NULL) fclose(f);
-    transfer_finish();
+    transfer_finish(arg->uid, arg->generation);
     free(arg);
     return NULL;
 }
@@ -558,7 +564,7 @@ static void start_get(uint32_t epoch, uint16_t uid, const char id[9], uint32_t b
     }
     get_arg_t *arg = calloc(1u, sizeof(*arg));
     if(arg == NULL){
-        transfer_finish();
+        transfer_finish(uid, generation);
         send_status(epoch, uid, UZENET_ROMS_STATUS_ERROR, "SERVER BUSY");
         return;
     }
@@ -572,7 +578,7 @@ static void start_get(uint32_t epoch, uint16_t uid, const char id[9], uint32_t b
     arg->room_epoch = epoch;
     pthread_t thread;
     if(pthread_create(&thread, NULL, send_rom_worker, arg) != 0){
-        transfer_finish();
+        transfer_finish(uid, generation);
         free(arg);
         send_status(epoch, uid, UZENET_ROMS_STATUS_ERROR, "SERVER BUSY");
         return;

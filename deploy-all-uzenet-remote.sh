@@ -235,5 +235,5 @@ EOS
 )
 
 echo "[deploy] Running remote build/install..."
-run_ssh "bash -lc '$(printf "%q" "$REMOTE_SCRIPT")' -- '$REMOTE_TAR' $(printf "%q" "$REMOTE_DIR") $(printf "%q" "$SUBDIRS") $(printf "%q" "$CONTINUE") $(printf "%q" "$SUDO_PASS")"
+run_ssh "bash -s -- $(printf '%q ' "$REMOTE_TAR" "$REMOTE_DIR" "$SUBDIRS" "$CONTINUE" "$SUDO_PASS")" <<<"$REMOTE_SCRIPT"
 echo "[deploy] Complete."

@@ -1639,6 +1639,23 @@ static void source_observation(worker_arg_t *w,int event,int phase,int error)
     pthread_mutex_unlock(&g_session_lock);
 }
 
+static int (*g_ffmpeg_default_io_open)(AVFormatContext *, AVIOContext **,
+                                       const char *, int, AVDictionary **) = NULL;
+
+static int radio_ffmpeg_io_open(AVFormatContext *s, AVIOContext **pb,
+                                const char *url, int flags,
+                                AVDictionary **options)
+{
+    /* Re-validate every URL FFmpeg opens (including HLS segments/keys) against
+       the public-destination policy so playlists/redirects cannot pivot to
+       loopback, RFC1918, or link-local metadata endpoints. */
+    if(!url || !uzenet_radio_url_destination_allowed(url))
+        return AVERROR(EACCES);
+    if(g_ffmpeg_default_io_open)
+        return g_ffmpeg_default_io_open(s, pb, url, flags, options);
+    return avio_open2(pb, url, flags, &s->interrupt_callback, options);
+}
+
 static __attribute__((unused)) int stream_attempt(worker_arg_t *w, const char *source_url,
                                                   int *had_audio)
 {
@@ -1670,6 +1687,9 @@ static __attribute__((unused)) int stream_attempt(worker_arg_t *w, const char *s
     if(!fmt){exit_phase=SOURCE_ALLOC;exit_error=-ENOMEM;goto done;}
     fmt->interrupt_callback.callback = ffmpeg_interrupt;
     fmt->interrupt_callback.opaque = w;
+    if(!g_ffmpeg_default_io_open && fmt->io_open && fmt->io_open != radio_ffmpeg_io_open)
+        g_ffmpeg_default_io_open = fmt->io_open;
+    fmt->io_open = radio_ffmpeg_io_open;
 
     AVDictionary *opts = NULL;
     av_dict_set(&opts, "protocol_whitelist", "http,https,tcp,tls,crypto", 0);
@@ -2394,6 +2414,9 @@ static int hub_producer_attempt(radio_hub_t *hub, const char *source_url,
     if(!fmt){ exit_phase = SOURCE_ALLOC; exit_error = -ENOMEM; goto done; }
     fmt->interrupt_callback.callback = hub_ffmpeg_interrupt;
     fmt->interrupt_callback.opaque = hub;
+    if(!g_ffmpeg_default_io_open && fmt->io_open && fmt->io_open != radio_ffmpeg_io_open)
+        g_ffmpeg_default_io_open = fmt->io_open;
+    fmt->io_open = radio_ffmpeg_io_open;
 
     AVDictionary *opts = NULL;
     av_dict_set(&opts, "protocol_whitelist", "http,https,tcp,tls,crypto", 0);

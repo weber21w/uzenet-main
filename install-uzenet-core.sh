@@ -424,14 +424,17 @@ runuser -u uzenet -- /bin/bash -c \
 # Runtime Room TLS has its own long-lived private root.  The public runtime root
 # is distributed as CA index 1 in ESP-AT client_ca; public web TLS remains
 # independent under Let's Encrypt.
-if [[ ! -s /etc/uzenet/runtime/runtime-ca.crt || \
-      ! -s /etc/uzenet/runtime/runtime-ca.key || \
-      ! -s /etc/uzenet/runtime/room-server.crt || \
-      ! -s /etc/uzenet/runtime/room-server.key ]]; then
+# Never wipe an existing CA just because a leaf certificate is missing.
+if [[ ! -s /etc/uzenet/runtime/runtime-ca.crt && ! -s /etc/uzenet/runtime/runtime-ca.key ]]; then
 	echo "[uzenet] Generating stable Room/runtime CA..."
 	rm -rf /etc/uzenet/runtime
 	install -d -o root -g uzenet -m 0750 /etc/uzenet/runtime
 	python3 "$SCRIPT_DIR/uzenet-api/runtime_ca.py" --base /etc/uzenet/runtime create --domain "$DOMAIN"
+elif [[ ! -s /etc/uzenet/runtime/runtime-ca.crt || ! -s /etc/uzenet/runtime/runtime-ca.key ]]; then
+	die "incomplete /etc/uzenet/runtime CA (one of runtime-ca.crt/key is missing); refusing to destroy root CA"
+elif [[ ! -s /etc/uzenet/runtime/room-server.crt || ! -s /etc/uzenet/runtime/room-server.key ]]; then
+	echo "[uzenet] Reissuing Room leaf certificate from existing runtime CA..."
+	python3 "$SCRIPT_DIR/uzenet-api/runtime_ca.py" --base /etc/uzenet/runtime renew-server --domain "$DOMAIN"
 fi
 chown root:root /etc/uzenet/runtime/runtime-ca.key
 chmod 0600 /etc/uzenet/runtime/runtime-ca.key
@@ -442,18 +445,21 @@ chmod 0640 /etc/uzenet/runtime/room-server.key
 chmod 0644 /etc/uzenet/runtime/runtime-ca.crt /etc/uzenet/runtime/room-server.crt \
 	/etc/uzenet/runtime/runtime.json
 
-if [[ ! -s /etc/uzenet/enrollment/enroll-ca.crt || \
-      ! -s /etc/uzenet/enrollment/enroll-ca.key || \
-      ! -s /etc/uzenet/enrollment/enroll-server.crt || \
-      ! -s /etc/uzenet/enrollment/enroll-server.key || \
-      ! -s /etc/uzenet/enrollment/UZCA.BIN ]]; then
+if [[ ! -s /etc/uzenet/enrollment/enroll-ca.crt && ! -s /etc/uzenet/enrollment/enroll-ca.key ]]; then
 	echo "[uzenet] Generating dedicated UNTool enrollment CA..."
 	rm -rf /etc/uzenet/enrollment
 	install -d -o root -g uzenet -m 0750 /etc/uzenet/enrollment /etc/uzenet/runtime
 	python3 "$SCRIPT_DIR/uzenet-api/enrollment_ca.py" create \
 		--output /etc/uzenet/enrollment --domain "$DOMAIN" \
 		--runtime-ca /etc/uzenet/runtime/runtime-ca.crt
+elif [[ ! -s /etc/uzenet/enrollment/enroll-ca.crt || ! -s /etc/uzenet/enrollment/enroll-ca.key ]]; then
+	die "incomplete /etc/uzenet/enrollment CA (one of enroll-ca.crt/key is missing); refusing to destroy enrollment root CA"
 else
+	if [[ ! -s /etc/uzenet/enrollment/enroll-server.crt || ! -s /etc/uzenet/enrollment/enroll-server.key ]]; then
+		echo "[uzenet] Reissuing enrollment leaf certificate from existing enrollment CA..."
+		python3 "$SCRIPT_DIR/uzenet-api/enrollment_ca.py" rotate-server \
+			--output /etc/uzenet/enrollment --domain "$DOMAIN"
+	fi
 	# Non-destructively upgrade/rebuild the public ESP-AT V2 client_ca image.
 	# The existing enrollment CA and TLS leaf are verified before anything is replaced.
 	python3 "$SCRIPT_DIR/uzenet-api/enrollment_ca.py" refresh-client-ca \

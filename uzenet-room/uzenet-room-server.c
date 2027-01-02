@@ -687,6 +687,7 @@ typedef struct{
 	uint8_t game_profile;
 	uint8_t rom8[8];
 	uint8_t connection_epoch; /* increments whenever this server client slot is reused */
+	uint8_t closing;          /* protected by send_lock: teardown in progress */
 
 	/* Linux Room can afford a full 16-bit variable control payload.  Gameplay
 	 * PAD_DATA remains fixed width and never touches this large-path parser. */
@@ -758,7 +759,7 @@ static const room_game_profile_t room_game_profiles[] = {
 	{ {'R','C','P','R','O','A','M','1'}, ROOM_GAME_PROFILE_PAIR8,
 	  ROOM_PAIR_FIFO_MAX_FRAMES, 1, 4, UN_FRAME_MODE_FIXED_SLOTS, 1, 1 },
 	{ {'M','E','G','A','B','M','B','R'}, ROOM_GAME_PROFILE_PAIR8,
-	  ROOM_PAIR_FIFO_MEGABOMBER_FRAMES, 1, 4, UN_FRAME_MODE_FIXED_SLOTS, 1, 0 },
+	  ROOM_PAIR_FIFO_MEGABOMBER_FRAMES, 1, 4, UN_FRAME_MODE_FIXED_SLOTS, 1, 1 },
 };
 
 static room_game_profile_t room_game_profile_for_rom(const uint8_t rom8[8]){
@@ -799,6 +800,8 @@ typedef struct{
 
 	uint64_t created_us;
 	uint64_t armed_us;
+	uint64_t empty_since_us;
+	uint64_t slot_detached_us[UN_MAX_SLOTS];
 
 	/* lockstep runtime */
 	uint8_t run_mask;			/* participating slots (bits) */
@@ -807,6 +810,10 @@ typedef struct{
 	uint8_t k;				/* 1..31 */
 	uint8_t in_bytes;			/* derived from UDP INPUT len (0 until first INPUT) */
 	uint8_t cur_in[UN_MAX_SLOTS][UN_IN_BYTES_MAX];
+	uint8_t last_frame_valid;
+	uint16_t last_frame_num;
+	uint8_t last_frame_pkt[3 + (UN_MAX_SLOTS * UN_IN_BYTES_MAX)];
+	int last_frame_len;
 
 	/* Shared match parameters supplied by seat 0 for compact TCP games. */
 	uint8_t tcp_rules;
@@ -850,6 +857,11 @@ static rsvp_t rsvps[256]; /* index by rsvp_id */
 static pthread_mutex_t pair_locks[256];
 static uint64_t g_pair_fifo_overflows = 0;
 
+#define RSVP_DISCONNECT_GRACE_US 10000000ULL /* 10 s grace for handoff/reconnect */
+#define RSVP_ARMED_TTL_US        60000000ULL /* 1 min max lifetime for empty ARMED RSVP */
+#define RSVP_MAX_PER_UID         4
+#define RSVP_MAX_GUEST_TOTAL     16
+
 static uint8_t rsvp_alloc_id_locked(void);
 static int rsvp_find_reserved_slot_locked(const rsvp_t *r, uint16_t uid);
 static int rsvp_find_open_slot_locked(const rsvp_t *r);
@@ -857,8 +869,10 @@ static int rsvp_find_cpu_slot_locked(const rsvp_t *r);
 static int rsvp_take_slot_locked(rsvp_t *r, int slot, uint16_t uid,
 				 int client_index, uint8_t out_token[8]);
 static uint8_t rsvp_client_local_mask_locked(const rsvp_t *r, int client_index);
-static void rsvp_detach_client(int client_index);
 static void rsvp_detach_client_locked(int client_index);
+static void rsvp_detach_client(int client_index);
+static void rsvp_reap_expired_locked(uint64_t now);
+static int rsvp_can_create_locked(uint16_t uid, int is_guest);
 static void rsvp_abort_locked(rsvp_t *r, int send_disc);
 static uint8_t rsvp_connected_human_mask_locked(const rsvp_t *r);
 static uint64_t now_us(void);
@@ -1105,6 +1119,9 @@ static void write_room_status(void){
 static void *room_status_thread(void *arg){
 	(void)arg;
 	while(!quitting){
+		pthread_mutex_lock(&g_lock);
+		rsvp_reap_expired_locked(now_us());
+		pthread_mutex_unlock(&g_lock);
 		write_room_status();
 		for(int i=0; i<10 && !quitting; ++i) usleep(100000);
 	}
@@ -1174,11 +1191,17 @@ static void set_linger_rst(int fd){
 
 /* send all bytes (or fail). Returns 1 success, 0 fail */
 #include "room_tls_diagnostics.h"
-static int send_data_all(client_t *c, const void *buf, size_t len){
+static int send_data_all_checked(client_t *c, uint8_t expected_epoch, const void *buf, size_t len){
 	int ok = 0;
 	if(len == 0) return 1;
 
 	pthread_mutex_lock(&c->send_lock);
+	if(c->fd < 0 || c->closing)
+		goto done;
+	if(expected_epoch && c->connection_epoch != expected_epoch)
+		goto done;
+	if(c->using_tls && !c->ssl)
+		goto done;
 	if(c->boot_active && !pthread_equal(pthread_self(), c->boot_owner))
 		goto done;
 
@@ -1205,6 +1228,7 @@ static int send_data_all(client_t *c, const void *buf, size_t len){
 		int w;
 
 		if(c->using_tls){
+			if(!c->ssl) goto done;
 			ERR_clear_error();
 			w = SSL_write(c->ssl, p + sent, (int)(len - sent));
 			if(w > 0){
@@ -1243,11 +1267,19 @@ done:
 	return ok;
 }
 
+static int send_data_all(client_t *c, const void *buf, size_t len){
+	return send_data_all_checked(c, 0, buf, len);
+}
+
 static int recv_data(client_t *c, void *buf, size_t len){
 	if(c->using_tls){
 		/* SSL objects and their error state cannot be read while a
 		 * different Room thread writes a frame to the same connection. */
 		pthread_mutex_lock(&c->send_lock);
+		if(!c->ssl || c->closing){
+			pthread_mutex_unlock(&c->send_lock);
+			return 0;
+		}
 		ERR_clear_error();
 		int r=SSL_read(c->ssl, buf, (int)len);
 		int system_error=errno;
@@ -1525,8 +1557,11 @@ static void mm_send_ack_locked(int client_index, uint8_t st){
 static void mm_handle_cmd_locked(int client_index, const uint8_t *data, int len){
 	if(len < 1) return;
 
+	rsvp_reap_expired_locked(now_us());
+
 	client_t *c = &clients[client_index];
 	uint16_t uid = (uint16_t)c->ident.user_id;
+	int is_guest = (uid == 0xffff || (c->ident.permissions & UZ_ID_BROWSER_GUEST) != 0);
 
 	uint8_t cmd = data[0];
 
@@ -1554,6 +1589,13 @@ static void mm_handle_cmd_locked(int client_index, const uint8_t *data, int len)
 
 		uint8_t token[8];
 		token8_zero(token);
+
+		/* Detach any prior seat owned by this connection before creating a new RSVP. */
+		rsvp_detach_client_locked(client_index);
+		if(!rsvp_can_create_locked(uid, is_guest)){
+			mm_send_create_or_join_locked(client_index, MM_R_CREATE, MM_ST_NOSLOTS, 0, token);
+			return;
+		}
 
 		uint8_t id = rsvp_alloc_id_locked();
 		if(id == 0){
@@ -1605,6 +1647,9 @@ static void mm_handle_cmd_locked(int client_index, const uint8_t *data, int len)
 		uint8_t rsvp_id = data[1];
 		uint8_t token[8];
 		token8_zero(token);
+
+		if(c->rsvp_id && c->rsvp_id != rsvp_id)
+			rsvp_detach_client_locked(client_index);
 
 		rsvp_t *r = &rsvps[rsvp_id];
 		if(!r->active){
@@ -2115,6 +2160,7 @@ static void rsvp_reset_slots(rsvp_t *r){
 		r->slot_uid[s] = 0;
 		r->slot_client[s] = -1;
 		r->slot_guest_index[s] = 0;
+		r->slot_detached_us[s] = 0;
 		memset(r->slot_device_sha256[s], 0, PUBKEY_SHA256_LEN);
 		memset(r->slot_token[s], 0, 8);
 	}
@@ -2122,7 +2168,95 @@ static void rsvp_reset_slots(rsvp_t *r){
 	r->slot_has_token_mask = 0;
 }
 
+static void rsvp_release_slot_locked(rsvp_t *r, int s){
+	r->slot_kind[s] = SLOT_OPEN;
+	r->slot_cpu_level[s] = 0;
+	r->slot_uid[s] = 0;
+	r->slot_client[s] = -1;
+	r->slot_guest_index[s] = 0;
+	r->slot_detached_us[s] = 0;
+	r->slot_has_device_mask &= (uint8_t)~(1u << s);
+	r->slot_has_token_mask &= (uint8_t)~(1u << s);
+	memset(r->slot_device_sha256[s], 0, PUBKEY_SHA256_LEN);
+	memset(r->slot_token[s], 0, 8);
+}
+
+static int rsvp_has_any_human_slot_locked(const rsvp_t *r){
+	for(int s=0; s<r->slot_count && s<UN_MAX_SLOTS; s++)
+		if(r->slot_kind[s] == SLOT_HUMAN) return 1;
+	return 0;
+}
+
+static int rsvp_can_create_locked(uint16_t uid, int is_guest){
+	int owned = 0;
+	int total_legacy_guest = 0;
+	for(int id=1; id<256; id++){
+		const rsvp_t *r = &rsvps[id];
+		if(!r->active) continue;
+		int has_uid = 0;
+		int has_legacy_guest = 0;
+		for(int s=0; s<r->slot_count && s<UN_MAX_SLOTS; s++){
+			if(r->slot_kind[s] != SLOT_HUMAN) continue;
+			if(r->slot_uid[s] == uid) has_uid = 1;
+			if(r->slot_uid[s] == 0xffff) has_legacy_guest = 1;
+		}
+		if(has_uid) owned++;
+		if(has_legacy_guest) total_legacy_guest++;
+	}
+	if(uid == 0xffff)
+		return total_legacy_guest < RSVP_MAX_GUEST_TOTAL;
+	if(is_guest)
+		return owned < 1;
+	return owned < RSVP_MAX_PER_UID;
+}
+
+static void rsvp_reap_expired_locked(uint64_t now){
+	for(int id=1; id<256; id++){
+		rsvp_t *r = &rsvps[id];
+		if(!r->active) continue;
+
+		int aborted = 0;
+		for(int s=0; s<r->slot_count && s<UN_MAX_SLOTS; s++){
+			if(r->slot_kind[s] != SLOT_HUMAN || r->slot_client[s] >= 0) continue;
+			if(r->slot_detached_us[s] == 0) continue;
+			uint64_t grace = (r->slot_uid[s] == 0xffff) ? 0ULL
+				: (r->st == RSVP_ARMED ? RSVP_ARMED_TTL_US : RSVP_DISCONNECT_GRACE_US);
+			if(now >= r->slot_detached_us[s] + grace){
+				if(r->st == RSVP_RUNNING && (r->run_mask & (1u << s))){
+					rsvp_abort_locked(r, 1);
+					aborted = 1;
+					break;
+				}
+				rsvp_release_slot_locked(r, s);
+			}
+		}
+		if(aborted || !r->active) continue;
+
+		uint8_t connected = rsvp_connected_human_mask_locked(r);
+		if(connected != 0){
+			r->empty_since_us = 0;
+			continue;
+		}
+
+		if(!rsvp_has_any_human_slot_locked(r)){
+			rsvp_abort_locked(r, 0);
+			continue;
+		}
+
+		if(r->empty_since_us == 0)
+			r->empty_since_us = now;
+
+		uint64_t ttl = (r->st == RSVP_ARMED) ? RSVP_ARMED_TTL_US : RSVP_DISCONNECT_GRACE_US;
+		uint64_t base = r->empty_since_us;
+		if(r->st == RSVP_ARMED && r->armed_us && r->armed_us < base)
+			base = r->armed_us;
+		if(now >= base + ttl)
+			rsvp_abort_locked(r, 0);
+	}
+}
+
 static uint8_t rsvp_alloc_id_locked(void){
+	rsvp_reap_expired_locked(now_us());
 	for(int i=1; i<256; i++){
 		if(!rsvps[i].active){
 			rsvp_free_sync_data(&rsvps[i]);
@@ -2133,6 +2267,8 @@ static uint8_t rsvp_alloc_id_locked(void){
 			rsvps[i].st = RSVP_OPEN;
 			rsvps[i].created_us = now_us();
 			rsvps[i].armed_us = 0;
+			rsvps[i].empty_since_us = 0;
+			rsvps[i].last_frame_valid = 0;
 
 			/* safe defaults (important if created by other code later) */
 			rsvps[i].slot_count = UN_MAX_SLOTS;
@@ -2251,6 +2387,8 @@ static int rsvp_take_slot_locked(rsvp_t *r, int slot, uint16_t uid, int client_i
 	r->slot_cpu_level[slot] = 0;
 	r->slot_uid[slot] = uid;
 	r->slot_client[slot] = client_index;
+	r->slot_detached_us[slot] = 0;
+	r->empty_since_us = 0;
 	if(c->has_client_certificate){
 		memcpy(r->slot_device_sha256[slot], c->client_pubkey_sha256, PUBKEY_SHA256_LEN);
 		r->slot_has_device_mask |= (uint8_t)(1u << slot);
@@ -2352,6 +2490,9 @@ static void rsvp_pick_for_probe(uint16_t uid, const uint8_t rom8[8], uint8_t mod
 	if(want > (uint8_t)req_slots) want = (uint8_t)req_slots;
 
 	pthread_mutex_lock(&g_lock);
+	rsvp_reap_expired_locked(now_us());
+	if(pc->rsvp_id)
+		rsvp_detach_client_locked(client_index);
 
 	/* 0) Exact physical-device reclaim beats every matchmaking rule, including
 	 * a RUNNING match. This is what lets a certificate/device recover its couch
@@ -2441,7 +2582,8 @@ static void rsvp_pick_for_probe(uint16_t uid, const uint8_t rom8[8], uint8_t mod
 
 	/* 4) Create if missing */
 	if(create_if_missing){
-		uint8_t id = rsvp_alloc_id_locked();
+		int is_guest = (uid == 0xffff || (pc->ident.permissions & UZ_ID_BROWSER_GUEST) != 0);
+		uint8_t id = rsvp_can_create_locked(uid, is_guest) ? rsvp_alloc_id_locked() : 0;
 		if(id != 0){
 			rsvp_t *r = &rsvps[id];
 
@@ -3236,6 +3378,7 @@ static void compact_game_loaded(int client_index, uint8_t epoch){
 
 static void compact_frame_input(int client_index, const uint8_t data[UN_MAX_SLOTS]){
 	int send_ci[UN_MAX_SLOTS];
+	uint8_t send_ep[UN_MAX_SLOTS];
 	int send_n = 0;
 	uint8_t out[1 + UN_MAX_SLOTS] = { UN_EVT_FRAME_DATA, 0, 0, 0, 0 };
 	int have = 0;
@@ -3291,17 +3434,19 @@ static void compact_frame_input(int client_index, const uint8_t data[UN_MAX_SLOT
 					r->frame++;
 					for(int x=0; x<r->tcp_max_players && x<UN_MAX_SLOTS; x++)
 						if(r->run_mask & (1u << x)) append_unique_client(send_ci, &send_n, r->slot_client[x]);
+					for(int i=0; i<send_n; i++)
+						send_ep[i] = clients[send_ci[i]].connection_epoch;
 				}
 			}
 		}
 	}
 	pthread_mutex_unlock(&g_lock);
-	if(have) for(int i=0; i<send_n; i++) (void)send_data_all(&clients[send_ci[i]], out, sizeof(out));
+	if(have) for(int i=0; i<send_n; i++) (void)send_data_all_checked(&clients[send_ci[i]], send_ep[i], out, sizeof(out));
 	pthread_mutex_unlock(&pair_locks[id]);
 }
 
 static void compact_sync(int client_index, uint8_t flags, const uint8_t *data, uint16_t len){
-	int send_ci[UN_MAX_SLOTS]; int send_n = 0;
+	int send_ci[UN_MAX_SLOTS]; uint8_t send_ep[UN_MAX_SLOTS]; int send_n = 0;
 	uint8_t state[11]; int send_state = 0;
 	uint8_t *sync_copy[UN_MAX_SLOTS] = {0};
 	uint16_t sync_len[UN_MAX_SLOTS] = {0};
@@ -3351,6 +3496,8 @@ static void compact_sync(int client_index, uint8_t flags, const uint8_t *data, u
 					clients[ci].tcp_phase = ROOM_TCP_PHASE_LOBBY;
 					append_unique_client(send_ci, &send_n, ci);
 				}
+				for(int i=0; i<send_n; i++)
+					send_ep[i] = clients[send_ci[i]].connection_epoch;
 				for(int sl=0; sl<UN_MAX_SLOTS; sl++){
 					sync_flags[sl] = r->tcp_sync_flags[sl];
 					sync_len[sl] = r->tcp_sync_len[sl];
@@ -3367,13 +3514,13 @@ static void compact_sync(int client_index, uint8_t flags, const uint8_t *data, u
 	pthread_mutex_unlock(&g_lock);
 
 	if(send_state){
-		for(int i=0; i<send_n; i++) pair8_send_state(send_ci[i], state);
+		for(int i=0; i<send_n; i++) (void)send_data_all_checked(&clients[send_ci[i]], send_ep[i], state, 11);
 		for(int sl=0; sl<UN_MAX_SLOTS; sl++) if(sync_len[sl]){
 			uint8_t hdr[5] = { UN_EVT_SYNC_DATA, (uint8_t)sl, sync_flags[sl],
 				(uint8_t)sync_len[sl], (uint8_t)(sync_len[sl] >> 8) };
 			for(int i=0; i<send_n; i++){
-				(void)send_data_all(&clients[send_ci[i]], hdr, sizeof(hdr));
-				(void)send_data_all(&clients[send_ci[i]], sync_copy[sl], sync_len[sl]);
+				(void)send_data_all_checked(&clients[send_ci[i]], send_ep[i], hdr, sizeof(hdr));
+				(void)send_data_all_checked(&clients[send_ci[i]], send_ep[i], sync_copy[sl], sync_len[sl]);
 			}
 			free(sync_copy[sl]);
 		}
@@ -3701,6 +3848,7 @@ static void rsvp_abort_locked(rsvp_t *r, int send_disc){
 	int send_ci[UN_MAX_SLOTS];
 	int send_n = 0;
 	int send_tcp_ci[UN_MAX_SLOTS];
+	uint8_t send_tcp_ep[UN_MAX_SLOTS];
 	int send_tcp_n = 0;
 
 	if(send_disc && r->st == RSVP_RUNNING){
@@ -3713,6 +3861,8 @@ static void rsvp_abort_locked(rsvp_t *r, int send_disc){
 			else if(clients[ci].udp_ready)
 				append_unique_client(send_ci, &send_n, ci);
 		}
+		for(int i=0; i<send_tcp_n; i++)
+			send_tcp_ep[i] = clients[send_tcp_ci[i]].connection_epoch;
 	}
 
 	/* free */
@@ -3721,6 +3871,7 @@ static void rsvp_abort_locked(rsvp_t *r, int send_disc){
 	r->st = RSVP_FREE;
 	r->run_mask = 0;
 	r->have_mask = 0;
+	r->last_frame_valid = 0;
 	r->slot_has_token_mask = 0;
 
 	for(int s=0; s<UN_MAX_SLOTS; s++)
@@ -3747,7 +3898,7 @@ static void rsvp_abort_locked(rsvp_t *r, int send_disc){
 	if(send_disc && send_tcp_n > 0){
 		const uint8_t out_left = UN_EVT_ROOM_LEFT;
 		for(int i=0; i<send_tcp_n; i++)
-			(void)send_data_all(&clients[send_tcp_ci[i]], &out_left, 1);
+			(void)send_data_all_checked(&clients[send_tcp_ci[i]], send_tcp_ep[i], &out_left, 1);
 	}
 
 	pthread_mutex_lock(&g_lock);
@@ -3790,6 +3941,7 @@ static void rsvp_try_start(uint8_t rsvp_id){
 	r->tcp_network_mask = ready_mask;
 	r->have_mask = 0;
 	r->frame = 0;
+	r->last_frame_valid = 0;
 	gen_token8(r->elo_match_key);
 	memset(r->elo_result, 0, sizeof(r->elo_result));
 	r->elo_result_mask = 0;
@@ -3841,43 +3993,71 @@ static void rsvp_try_start(uint8_t rsvp_id){
 
 /* Caller must hold g_lock. */
 static void rsvp_detach_client_locked(int client_index){
+	const uint64_t now = now_us();
+	client_t *c = &clients[client_index];
+	const int is_guest = (c->ident.user_id == 0xffff ||
+			      (c->ident.permissions & UZ_ID_BROWSER_GUEST) != 0);
+	const int allow_handoff_grace = (!is_guest && c->has_client_certificate &&
+					 c->tcp_phase == ROOM_TCP_PHASE_LOADING);
 	for(int id=1; id<256; id++){
 		rsvp_t *r = &rsvps[id];
 		if(!r->active) continue;
 
+		int touched = 0;
+		int aborted = 0;
 		for(int s=0; s<UN_MAX_SLOTS; s++){
 			if(r->slot_client[s] != client_index) continue;
+			touched = 1;
 
-			/* Drop this socket but keep both account and certificate reservation so a
-			 * ROM reload/reconnect on the same physical Uzebox gets the same seats. */
 			r->slot_client[s] = -1;
 			r->slot_has_token_mask &= (uint8_t)~(1u << s);
 			memset(r->slot_token[s], 0, 8);
 
 			if(r->st == RSVP_RUNNING){
-				room_game_profile_t departure_profile=room_game_profile_for_rom(r->rom8);
-				if(departure_profile.abort_on_leave && (r->run_mask & (1u << s))){
-					/* RC Pro-Am cannot resume a reset console inside an old race. */
-					rsvp_abort_locked(r, 1);
-					break;
-				}else if(r->game_profile == ROOM_GAME_PROFILE_PAIR8){
-					/* Deterministic fixed-input games pause naturally because this seat can
-					 * no longer contribute a complete frame. Preserve run membership and
-					 * certificate ownership so the physical console can reclaim it. */
+				room_game_profile_t departure_profile = room_game_profile_for_rom(r->rom8);
+				if(r->game_profile == ROOM_GAME_PROFILE_PAIR8 && allow_handoff_grace &&
+				   (r->run_mask & (1u << s))){
+					/* Planned ROM chainload handoff: preserve for 10 s grace. */
 					r->tcp_loaded_mask &= (uint8_t)~(1u << s);
 					r->tcp_pad_head[s] = r->tcp_pad_tail[s] = 0;
+					r->slot_detached_us[s] = now;
+				}else if(departure_profile.abort_on_leave && (r->run_mask & (1u << s))){
+					rsvp_abort_locked(r, 1);
+					aborted = 1;
+					break;
 				}else if(r->flags & RSVP_F_DROP_SOFT){
 					r->run_mask &= (uint8_t)~(1u << s);
 					r->have_mask &= (uint8_t)~(1u << s);
-				}else{
+					rsvp_release_slot_locked(r, s);
+				}else if(r->run_mask & (1u << s)){
 					rsvp_abort_locked(r, 1);
+					aborted = 1;
+					break;
+				}else{
+					/* Pending late-joiner left before being admitted: free seat. */
+					rsvp_release_slot_locked(r, s);
+				}
+			}else{
+				if(is_guest || !c->has_client_certificate){
+					/* Guests and non-cert clients release their seat immediately. */
+					rsvp_release_slot_locked(r, s);
+				}else{
+					r->slot_detached_us[s] = now;
 				}
 			}
 		}
+		if(touched && !aborted && r->active){
+			if(rsvp_connected_human_mask_locked(r) == 0){
+				if(!rsvp_has_any_human_slot_locked(r))
+					rsvp_abort_locked(r, 0);
+				else if(r->empty_since_us == 0)
+					r->empty_since_us = now;
+			}
+		}
 	}
-	clients[client_index].rsvp_id = 0;
-	clients[client_index].local_mask = 0;
-	clients[client_index].tcp_ready = 0;
+	c->rsvp_id = 0;
+	c->local_mask = 0;
+	c->tcp_ready = 0;
 }
 
 static void rsvp_detach_client(int client_index){
@@ -4148,7 +4328,16 @@ static void handle_udp_input(const uint8_t *pkt, int len, const struct sockaddr_
 	}
 
 	if(frame != r->frame){
+		uint8_t resend[3 + (UN_MAX_SLOTS * UN_IN_BYTES_MAX)];
+		int resend_len = 0;
+		if(r->last_frame_valid && frame == r->last_frame_num && clients[ci].udp_ready &&
+		   r->last_frame_len > 0 && r->last_frame_len <= (int)sizeof(resend)){
+			memcpy(resend, r->last_frame_pkt, (size_t)r->last_frame_len);
+			resend_len = r->last_frame_len;
+		}
 		pthread_mutex_unlock(&g_lock);
+		if(resend_len > 0)
+			udp_send_to_client(ci, resend, resend_len);
 		return;
 	}
 
@@ -4194,6 +4383,11 @@ static void handle_udp_input(const uint8_t *pkt, int len, const struct sockaddr_
 				memset(&out_frame[p], 0, (size_t)in_bytes);
 			p += in_bytes;
 		}
+
+		r->last_frame_valid = 1;
+		r->last_frame_num = send_frame;
+		r->last_frame_len = out_frame_len;
+		memcpy(r->last_frame_pkt, out_frame, (size_t)out_frame_len);
 
 		r->have_mask = 0;
 		r->frame++;
@@ -4482,14 +4676,32 @@ boot_login:
     unfs_session_close(&c->unfs);
 #endif
 
-	if(c->using_tls && c->ssl)
-		SSL_free(c->ssl);
+	SSL *old_ssl = NULL;
+	int old_fd = -1;
+	pthread_mutex_lock(&c->send_lock);
+	c->closing = 1;
+	if(c->using_tls && c->ssl){
+		old_ssl = c->ssl;
+		c->ssl = NULL;
+		c->using_tls = 0;
+	}
+	old_fd = c->fd;
+	if(++c->connection_epoch == 0) c->connection_epoch = 1;
+	pthread_mutex_unlock(&c->send_lock);
 
-	set_linger_rst(c->fd);
-	close(c->fd);
+	if(old_ssl)
+		SSL_free(old_ssl);
+
+	if(old_fd >= 0){
+		set_linger_rst(old_fd);
+		close(old_fd);
+	}
 
 	pthread_mutex_lock(&g_lock);
+	pthread_mutex_lock(&c->send_lock);
 	c->fd = -1;
+	c->closing = 0;
+	pthread_mutex_unlock(&c->send_lock);
 	pthread_mutex_unlock(&g_lock);
 
 	return NULL;
@@ -4683,6 +4895,7 @@ int main(void){
 
 			c->using_tls = 0;
 			c->ssl = NULL;
+			c->closing = 0;
 			c->has_client_certificate = 0;
 			c->boot_active = c->boot_requested = 0;
 			c->un_control_mode = 0;
