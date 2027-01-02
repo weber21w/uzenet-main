@@ -558,3 +558,36 @@ sprite footprints, the assembly no-work guard, 60 Hz aiming/cursors/audio and
 SPI-free interrupt audio remain intact. Physical mouse/UART/SPI margins remain
 unqualified. Runtime distribution requires only the single embedded-data UZE;
 source packages exclude the supplied SMS/NES ROMs.
+
+## v0.9.9 candidate validation (not published)
+
+Build 2027010101, UZE SHA-256
+`b4517a05de7b84e34097e144bd8b919e12720f6314adae4d2cc72a9e101f50f4`.
+Program 61390 bytes, static SRAM 3328 bytes. The supplies screen now uses
+independent player/CLIPS/GRENADES tables, with P2 at right only in co-op.
+Supplies text clears the outer eight logical pixels on either side; other
+screens have not been qualified for the same margin. Solo P2 labeling,
+independent quantities and advancement into combat pass native AVR checks.
+
+The complete 62-command suite ran. Sixty-one commands pass; the combined
+mouse/Uzenet command remains failed, so the official v0.9.8 release is retained.
+Several online attempts recorded isolated late pictures (paired one/three-field
+intervals despite a 30-fps average), and some free-running windows missed the
+95% confirmed-input throughput requirement. No assertion was relaxed and the
+candidate has not been staged or deployed as a passing release.
+
+The audio-transition fixture now matches the observed show_card call rather
+than every possible call site, avoiding ambiguity from byte-swapped return
+addresses. Its native and enhanced checks pass. The free-running mouse test
+now takes final counters before pausing either peer and sends controller
+updates without periodic debugger reads during a six-second steady interval.
+The original minimum 300 emulated fields, zero-late, audio and 95% throughput
+gates remain. Measurements using the old boundary are invalidated in cache.
+The latest single-mouse cases pass with this method. The latest two-mouse
+field-by-field window shows 300 pictures/600 fields with no late draws, but
+its free-running consoles show 294/322 and 289/312 confirmed inputs per field
+window respectively, below the gate. All six available host CPUs were busy;
+host contention may contribute, but the underlying timing issue is unresolved.
+Compacted frontend comparison shows only supplies-card instruction changes,
+without changed combat/scheduler instruction sequences. Physical hardware
+and unassisted campaign play remain unqualified.

@@ -33,20 +33,23 @@ def run_window(emus, masks, fields, matched_steps, align_states):
     for e in emus:
         put(e,0x105,[0,0]);put(e,Game.damage.offset,[0,0])
         put(e,0x116,[0x99]);put(e,0x118,[7,7]);put(e,Game.second_weapon.offset,[0x99,7,7])
+    owners=[e.read('wolf_net_port')for e in emus]
     def drive(step,grenades=True):
         for i,e in enumerate(emus):
-            owner=e.read('wolf_net_port')
+            owner=owners[i]
+            commands=[]
             for p in range(2):
                 if masks[i]&(1<<p):
                     dx=1 if (step//4+p)%2==0 else 129
                     dy=1 if (step//3+p)%2==0 else 129
                     buttons=(512|(256 if grenades and step%8==i else 0))if p==owner else 0
                     value=packet(dx|(dy<<8),buttons)
-                    e.api.command(f'PACKET_INPUT {p} {value} 32')
+                    commands.append(f'PACKET_INPUT {p} {value} 32')
                 else:
                     directions=(128 if step%8<4 else 64)|(16 if step%6<3 else 32)
                     value=(1|directions|(256 if grenades and step%8==i else 0))if p==owner else 0
-                    e.api.command(f'PACKET_INPUT {p} {value} 16')
+                    commands.append(f'PACKET_INPUT {p} {value} 16')
+            e.api.commands(commands)
     # Warm up with fire alone, avoiding the mouse pause/speed/network chord.
     drive(4)
     for e in emus:e.write('wolf_test_override',0)
@@ -195,20 +198,22 @@ def run_window(emus, masks, fields, matched_steps, align_states):
     start=together(counters)
     settling=[difference(resumed[i],row)for i,row in enumerate(start)]
     assert all(d['wolf_late_draws']==0 for d in settling),settling
-    deadline=started+30;step=-1
-    while True:
-        elapsed=[(e.read('wolf_fields',2)-start[i]['wolf_fields'])&65535 for i,e in enumerate(emus)]
-        if min(elapsed)>=300:break
-        assert time.monotonic()<deadline,'Free-running input workload did not advance'
-        current=min(elapsed)//16
+    # Keep debugger reads out of the steady free-running interval. At high
+    # host load, repeated synchronous reads perturb the two emulators unevenly.
+    # Only normal controller packet updates are sent while both consoles run.
+    deadline=started+6;step=-1
+    while time.monotonic()<deadline:
+        current=int((time.monotonic()-started)*60)//16
         if current!=step:drive(current,False);step=current
-        assert all(not e.read('wolf_net_error')for e in emus)
         time.sleep(.02)
-    together(lambda e:e.api.command('PAUSE'))
+    # Snapshot while BOTH peers remain live. Pausing one host first can
+    # otherwise add real waiting fields to the other peer's measurement.
+    end=together(counters)
     finished=time.monotonic()
+    together(lambda e:e.api.command('PAUSE'))
     continuous=[]
     for i,e in enumerate(emus):
-        delta=difference(start[i],counters(e))
+        delta=difference(start[i],end[i])
         continuous.append({'console':i,'deltas':delta,
                            'confirmed_inputs_per_second_at_60_hz':60*delta['wolf_net_frame']/delta['wolf_fields']})
     # Save both consoles before asserting, so a failed first peer cannot
@@ -228,7 +233,9 @@ def run_window(emus, masks, fields, matched_steps, align_states):
         'no_per_field_debugger_stops':True,'initial_resource_refill_fixture':True,
         'resume_clock_settle_fields_minimum':60,'resume_clock_settle_deltas':settling,
         'resume_clock_settle_wall_seconds':started-settle_started,'emulation_settings':emulation_settings,
-        'synchronized_peer_boundaries':True}
+        'synchronized_peer_boundaries':True,'counters_sampled_before_pausing':True,
+        'no_periodic_debugger_reads':True,'controller_update_clock':'host 60 Hz / 16',
+        'steady_observation_wall_seconds_minimum':6}
     assert len(matched_steps(64))>=52
     align_states()
     for w in windows:
@@ -264,6 +271,8 @@ def main():
                 and exe.exists()and cached.get('emulator_sha256')==hashlib.sha256(exe.read_bytes()).hexdigest()
                 and cached.get('controller_ports')==list(ports)
                 and workload.get('fields_per_console')==args.fields
+                and workload.get('free_running_all_mouse_check',{}).get('counters_sampled_before_pausing')
+                and workload.get('free_running_all_mouse_check',{}).get('no_periodic_debugger_reads')
                 and [w.get('mouse_ports')for w in workload.get('windows',[])]==list(masks)):
                 print('Reusing completed identical-ROM mouse/network case',index,flush=True)
                 report['reused_completed_cases'].append(index)

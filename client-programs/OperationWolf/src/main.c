@@ -276,10 +276,10 @@ static void show_card(uint8_t id){
             hud_bcd(map,62,ram(0xc192));hud_bcd(map,64,ram(0xc191));hud_bcd(map,66,ram(0xc190));
         }
         if(id==29){
-            map[1]=2+(wolf_players==2);
-            map[9]=1+ram(0xc118);map[20]=1+ram(0xc119);
-            if(wolf_players==3){map[37]=1+wolf_game.second_weapon[1];map[48]=1+wolf_game.second_weapon[2];}
-            else memset(map+28,0,28);
+            map[3]=2+(wolf_players==2);
+            map[37]=1+ram(0xc118);map[67]=1+ram(0xc119);
+            if(wolf_players==3){map[49]=1+wolf_game.second_weapon[1];map[79]=1+wolf_game.second_weapon[2];}
+            else for(uint8_t row=0;row<3;row++)memset(map+row*28+14,0,12);
         }
         wolf_hud_front=next;
         video_high=video_row_base=16;video_row_limit=160;

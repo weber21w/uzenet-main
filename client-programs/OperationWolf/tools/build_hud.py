@@ -22,6 +22,10 @@ ROWS={
 '4':[2,6,10,18,31,2,2],'5':[31,16,16,30,1,1,30],
 '6':[14,16,16,30,17,17,14],'7':[31,1,2,4,8,8,8],
 '8':[14,17,17,14,17,17,14],'9':[14,17,17,15,1,1,14]}
+def colon_tile():
+    return bytes(255 if y in (2,5) and x in (2,3) else 0
+                 for y in range(8) for x in range(8))
+
 def generate():
     from source_game import SourceGame,ROM
     from sms_reference import sms_color
@@ -44,6 +48,8 @@ def generate():
             ((sms.vram[tile*32+y*4+k]>>(7-x))&1)<<k for k in range(4))]))
             for y in range(8) for x in range(8)))
     assert all(tiles[t][56:]==bytes(8) for t in (46,48,50))
+    # Append punctuation so existing letters, bars and icon IDs stay stable.
+    tiles.append(colon_tile())
     emit(tiles)
     return tiles
 

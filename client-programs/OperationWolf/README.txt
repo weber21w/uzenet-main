@@ -1,5 +1,36 @@
-Operation Wolf - Uzebox assembly campaign prototype
-============================================
+Operation Wolf - Uzebox assembly port
+====================================
+
+Development candidate: v0.9.9 (not deployed)
+-------------------------------------------
+Release status: 61 of 62 release commands pass for this candidate. The combined
+mouse/Uzenet gate is still failing, so v0.9.9 has not replaced the official
+v0.9.8 download or web-emulator entry. Earlier online windows also recorded
+isolated late pictures. The final two-mouse observation held 30 Hz rendering
+but confirmed-input throughput remained below the 95% gate. Host CPU contention
+was observed; it has not been established as the sole cause. See verification/
+and SPI-UZENET-AUDIT.md for the exact scope and failed results. Both consoles
+must use matching builds; do not mix this candidate with the official release.
+
+The BEGIN ROUND WITH screen uses compact player, CLIPS and GRENADES rows.
+LOCAL 2P and Uzenet co-op show independent P1/P2 tables side by side;
+single-player shows only the active player. Supplies-screen text stays clear
+of the outer eight logical pixels at either edge for NTSC overscan. This
+margin is checked on this screen; it is not a claim that every screen has
+been qualified for the same safe area. The gameplay rules are unchanged.
+
+The port includes 32 cosmetic breakable glass/wood sites across five missions,
+full life at mission entry, independent co-op resources, either-port mouse or
+joypad input, 30 Hz pictures/world commits and 60 Hz aiming/cursors/audio.
+Local enhanced sound is automatic when a compatible coprocessor is available;
+Uzenet uses the native Contra mixer. Only OPWOLF.UZE is required on the SD card;
+the 128 KiB SPI RAM expansion remains required.
+
+Validation covers assisted campaign comparisons, native presentation flow,
+exact two-field visible pictures, mouse polling, enhanced sound and private
+two-console Uzenet workloads. Physical hardware and unassisted campaign play
+remain unqualified. Hash-matched release reports accompany the download.
+The versioned notes below preserve development history, not extra setup steps.
 
 This build runs all six missions from the supplied Master System ROM:
 Communication Center, Jungle, Village, Ammunition Dump, Concentration Camp and
@@ -12,8 +43,10 @@ endings and final score tally are connected to the campaign. The defeat screens
 include injury, empty supplies and failure to rescue anyone. All text is
 re-rendered for this display. Start/fire advances each presentation screen;
 holding a button does not skip later screens. LOCAL 2P activates both players
-before the opening briefings. These are native presentation routines, not combat
-playback. NES-derived music and effects use Contra's DDS mixer.
+before the opening briefings. The supplies screen shows a three-row player,
+clips and grenades table, with independent P1/P2 tables side by side in co-op.
+Single-player mode shows only the active player. These are native presentation
+routines, not combat playback. NES-derived music and effects use Contra's DDS mixer.
 
 A successful ending keeps the accumulated score and begins another campaign
 with the SMS difficulty byte advanced modulo four. Pause and the original
@@ -502,8 +535,8 @@ Its successful execution alone does not mean the 30 fps target was reached.
 Real Uzebox hardware and physical SNES mice have not yet been validated.
 The campaign performance report measures source ticks 300..900 in each
 mission, solo/co-op, with physical joypad polling and combat inputs. It is not
-an exhaustive late-phase worst-case proof. NES-derived audio is enabled. Original
-the explicit title chooser is implemented. Ending
+an exhaustive late-phase worst-case proof. NES-derived audio is enabled. The
+explicit title chooser is implemented. Ending
 artwork and the repeat-campaign difficulty loop are implemented.
 
 Provenance
@@ -515,8 +548,9 @@ UART-v4 client files are pinned to uzenet-main commit
 vendor/uzenet/snapshot.json. The cartridge uses its AVR assembly transport
 and shared three-byte lockstep policy. Optional voice, streaming snapshots
 and rollback are not enabled. GPL notices are retained in LICENSE and sources.
-Extracted game artwork remains part of the supplied ROM. Legacy Duck Hunt
-files already present in this directory are unused by this build.
+Extracted game artwork remains part of the supplied ROM. Legacy research
+material under data/ is unused by the cartridge build; old output binaries
+have been removed.
 
 Development controls (v0.3.0)
 ---------------------------
@@ -540,8 +574,7 @@ Native foreground jumps/calls are shortened only within range; cycle-shaped
 video, sound and UART routines are excluded from this optimization.
 
 Title lettering is drawn afresh at 128-pixel logical resolution using the
-port font, rather than shrinking source letters. The original WOLF and TAITO
-logo artwork is retained. Defeat messages use native HUD tiles beneath the
+port font, rather than shrinking source letters. The WOLF wordmark is retained; the TAITO text is removed. Defeat messages use native HUD tiles beneath the
 original portrait, preserving readable text within the same 167-line mode.
 
 Presentation verification

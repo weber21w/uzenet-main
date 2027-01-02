@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "uze_sha256": "b00d567e7f8239bf037136aef009b70007ba3c762f2bd00101acc18a09a41224",
+  "uze_sha256": "b4517a05de7b84e34097e144bd8b919e12720f6314adae4d2cc72a9e101f50f4",
   "scope": "Actual AVR original-quota clears; every consumed sample compared with C; solo commits also compared with executed SMS instructions",
   "unassisted_playthrough": false,
   "hardware_tested": false,
@@ -46,7 +46,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 109.35
+      "elapsed_seconds": 135.62
     },
     {
       "stage": 0,
@@ -89,7 +89,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 81.4
+      "elapsed_seconds": 106.49
     },
     {
       "stage": 1,
@@ -144,7 +144,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 143.53
+      "elapsed_seconds": 160.26
     },
     {
       "stage": 1,
@@ -199,7 +199,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 98.06
+      "elapsed_seconds": 121.76
     },
     {
       "stage": 2,
@@ -242,7 +242,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 101.87
+      "elapsed_seconds": 126.98
     },
     {
       "stage": 2,
@@ -285,7 +285,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 72.67
+      "elapsed_seconds": 96.5
     },
     {
       "stage": 3,
@@ -328,7 +328,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 85.83
+      "elapsed_seconds": 78.55
     },
     {
       "stage": 3,
@@ -371,7 +371,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 63.75
+      "elapsed_seconds": 55.94
     },
     {
       "stage": 4,
@@ -426,7 +426,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 184.93
+      "elapsed_seconds": 203.82
     },
     {
       "stage": 4,
@@ -481,7 +481,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 125.66
+      "elapsed_seconds": 138.19
     },
     {
       "stage": 5,
@@ -542,7 +542,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 164.6
+      "elapsed_seconds": 185.17
     },
     {
       "stage": 5,
@@ -603,7 +603,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 128.21
+      "elapsed_seconds": 153.18
     }
   ]
 }

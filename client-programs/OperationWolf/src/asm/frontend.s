@@ -1249,32 +1249,37 @@ show_card:
 	ldi r24,lo8(3)
 .L134:
 	movw r30,r16
-	std Z+1,r24
+	std Z+3,r24
+	adiw r30,28
 	lds r24,wolf_game+280
 	subi r24,lo8(-(1))
 	std Z+9,r24
 	lds r24,wolf_game+281
 	subi r24,lo8(-(1))
-	std Z+20,r24
+	std Z+39,r24
 	lds r24,wolf_players
 	cpi r24,lo8(3)
 	brne .L135
 	lds r24,wolf_game+1416
 	subi r24,lo8(-(1))
-	std Z+37,r24
+	std Z+21,r24
 	lds r24,wolf_game+1417
 	subi r24,lo8(-(1))
-	std Z+48,r24
+	std Z+51,r24
 	rjmp .L129
 .L135:
-	movw r30,r16
-	adiw r30,28
-	ldi r24,lo8(28)
-	movw r26,r30
-	0:
+	movw r26,r16
+	adiw r26,14
+	ldi r19,3
+.Lsupplies_row:
+	ldi r24,12
+.Lsupplies_clear:
 	st X+,__zero_reg__
 	dec r24
-	brne 0b
+	brne .Lsupplies_clear
+	adiw r26,16
+	dec r19
+	brne .Lsupplies_row
 .L129:
 	sts wolf_hud_front,r13
 	ldi r24,lo8(16)

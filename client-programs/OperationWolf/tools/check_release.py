@@ -59,7 +59,8 @@ def main():
     ]
     lanes = {
         'functional': [(name, []) for name in functional]+[
-            ('check_transition_audio',['--enhanced']),('check_retry_graphics',['--enhanced'])],
+            ('check_transition_audio',['--enhanced']),('check_retry_graphics',['--enhanced']),
+            ('check_presentation',['--supplies-only'])],
         'timing': [
             ('check_performance', []), ('check_campaign_performance', []),
             ('check_endurance', ['--jobs', '2']), ('check_mouse_performance', []),

@@ -1,0 +1,31 @@
+{
+  "uze_sha256": "b4517a05de7b84e34097e144bd8b919e12720f6314adae4d2cc72a9e101f50f4",
+  "deltas": {
+    "wolf_fields": 312,
+    "wolf_presented": 156,
+    "wolf_late_draws": 0,
+    "wolf_audio_frames": 312,
+    "wolf_net_frame": 289,
+    "wolf_ticks": 288,
+    "emulator_frames": 312,
+    "cpu_cycles": 148774080
+  },
+  "clock_settle_deltas": {
+    "wolf_fields": 75,
+    "wolf_presented": 38,
+    "wolf_late_draws": 0,
+    "wolf_audio_frames": 75,
+    "wolf_net_frame": 67,
+    "wolf_ticks": 66,
+    "emulator_frames": 76,
+    "cpu_cycles": 35768540
+  },
+  "wall_seconds": 6.032386058999691,
+  "emulation_settings": {
+    "emulation_speed": 100,
+    "effective_emulation_speed": 100,
+    "frame_limiter": 1,
+    "render_path": 3,
+    "fast_flash": 1
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "uze_sha256": "b4517a05de7b84e34097e144bd8b919e12720f6314adae4d2cc72a9e101f50f4",
+  "scope": "Actual AVR supplies-card fixtures and advance into combat, not gameplay performance",
+  "player_modes": [
+    1,
+    2,
+    3
+  ],
+  "independent_quantities": true,
+  "bitmap_edge_margin_pixels": 8,
+  "blank_hud_cells_each_edge": 2,
+  "no_video_misses_or_lost_inputs": true
+}

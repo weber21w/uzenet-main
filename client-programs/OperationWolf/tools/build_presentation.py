@@ -57,7 +57,7 @@ def hud_map(lines):
  result=bytearray(84)
  for row,line in enumerate(lines):
   assert len(line)<=26,line
-  for x,c in enumerate(line):result[row*28+x]=1+int(c)if c.isdigit()else 11+ord(c)-65 if c!=' 'else 0
+  for x,c in enumerate(line):result[row*28+x]=51 if c==':' else 1+int(c)if c.isdigit()else 11+ord(c)-65 if c!=' 'else 0
  return result
 
 def pack(im,palette=None):
@@ -171,7 +171,7 @@ def generate():
   # Preserve the exact already-qualified defeat pixels and palette.
   if i!=2:cards[-1]=block[:7184]+cards[-1][7184:]
  im=Image.new('RGB',(128,72));text(im,'BEGIN ROUND WITH',18,(255,255,0));text(im,'GOOD LUCK.',42)
- add('supplies',im,['P1 CLIPS 0 GRENADES 0','P2 CLIPS 0 GRENADES 0','START OR FIRE TO CONTINUE'],1024,255)
+ add('supplies',im,['  P1:         P2:', '  CLIPS: 0    CLIPS: 0', '  GRENADES:0  GRENADES:0'],1024,255)
  im=Image.new('RGB',(128,72));text(im,'CONTINUE PLAY?',14,(255,255,0));text(im,'BUTTON 1 YES',34);text(im,'BUTTON 2 NO',46)
  add('continue',im,['START OR FIRE TO CONTINUE','GRENADE TO END','SCORE RESETS ON CONTINUE'],512,250)
  im=Image.new('RGB',(128,72));text(im,'STATS',48,(255,255,0))

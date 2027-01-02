@@ -237,7 +237,8 @@ def apply(directory, base, scenes, game, output=OUT):
                 tiles.append(bytes(rgb332(p[:3]) for p in tile.getdata()))
             assert all(tiles[n][56:] == bytes(8) for n in (*range(37), 46, 48, 50)), 'Keep the skipped final HUD glyph/icon scanline black'
             import build_hud
-            build_hud.emit(tiles,output)
+            # Preserve the appended punctuation outside the original editable sheet.
+            build_hud.emit(tiles+[build_hud.colon_tile()],output)
         else:
             raise AssertionError(('Unknown graphics kind', kind))
     required = {'title', 'hud'} | {f'intro-{i:03}' for i in range(172)} | {f'card-{i:02}' for i in range(2, 41)}
