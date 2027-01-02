@@ -60,12 +60,12 @@ for i,(name,_) in enumerate(tiers,start=2):
     off,pairs,samples,decoded=records[i]
     with wave.open(str(ROOT/'audio'/f'engine-{name}_2bit_preview.wav'),'rb') as w:
         preview=w.readframes(w.getnframes())
-        need(w.getframerate()==15180 and w.getnchannels()==1 and w.getsampwidth()==1,
+        need(w.getframerate()==15720 and w.getnchannels()==1 and w.getsampwidth()==1,
              'engine '+name+' packed preview format')
     need(preview==decoded,f'engine {name} preview matches the packed ADPCM record')
     with wave.open(str(ROOT/'audio'/f'engine-{name}_game_preview.wav'),'rb') as w:
         game_preview=w.readframes(w.getnframes())
-        need(w.getframerate()==15180 and w.getnchannels()==1 and w.getsampwidth()==1,
+        need(w.getframerate()==15720 and w.getnchannels()==1 and w.getsampwidth()==1,
              'engine '+name+' game-volume preview format')
     expected=bytes(max(0,min(255,128+round((sample-128)*48/255))) for sample in decoded)
     need(game_preview==expected,f'engine {name} preview uses runtime volume 48/255')

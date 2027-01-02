@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from adpcm_codec import encode_adpcm4_fast16, decode_adpcm4_fast16, encode_precedent, decode_precedent
 
-TARGET_RATE=15180
+TARGET_RATE=15720
 HEADER_BYTES=512
 SECTOR=512
 # Mixer refill count is 16-bit and one music refill pair is two packed bytes = four samples.

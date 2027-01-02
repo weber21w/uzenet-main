@@ -99,6 +99,8 @@ void isr_blank_line_c(void) {
             uint16_t rp = g_audio_rpos;
             AUDIO_PWM_REG = g_audio_ring[rp & AUDIO_RING_MASK];
             g_audio_rpos = (rp + 1u) & AUDIO_RING_MASK;
+        } else {
+            AUDIO_PWM_REG = 128u;
         }
     }
 

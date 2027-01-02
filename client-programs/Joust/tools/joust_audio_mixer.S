@@ -40,7 +40,6 @@ update_sound_buffer_fast:
 .macro JHEAD offset,io
     in r16,\io
     mov r17,r16
-    bst r17,3
     andi r17,7
     swap r16
     out \io,r16
@@ -48,13 +47,13 @@ update_sound_buffer_fast:
     lsr ZH
     or r17,ZH
     mov ZL,r17
+    mov r17,r16         /* bit 7 = sign, after the swap; T belongs to serration */
     ldi ZH,hi8(joust_audio_delta)
 .endm
 .macro JTAIL offset,result
     lpm r16,Z
-    brtc .Lpositive\@
+    sbrc r17,7
     neg r16
-.Lpositive\@:
     subi ZL,128
     lpm r0,Z
     sts joust_audio_voices+\offset+6,r0
@@ -115,17 +114,13 @@ update_sound:
     ldi r17,8
     eor r16,r17
     clr r1
-    JPAD 13
+    JPAD 12
+    bst ZH,2            /* serration: COMPB raises SYNC, so skip the SBI below */
     sbrc ZH,0
     sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
-    sbrs ZH,0
-    rjmp .Lnot_eq
+    /* All three modes consume a sample: 262 per field, no vertical-sync hole.
+     * An equalizing call has raised SYNC already; its later SBI is a no-op. */
     JPAD 4
-    rjmp .Lrestore
-.Lnot_eq:
-    /* Serration phases service UART, but never consume an audio sample. */
-    sbrs ZH,1
-    rjmp .Lserration
     sbrs r0,0
     rjmp .Ldisabled
     out _SFR_IO_ADDR(GPIOR2),r16
@@ -150,12 +145,14 @@ update_sound:
     sbrs r16,0
     rjmp .Lsilent1
     JHEAD 8,_SFR_IO_ADDR(GPIOR1)
+    brts .+2
     sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
     JTAIL 8,r0
     rjmp .Ldecoded1
 .Lsilent1:
     JRESET 8,r0
     JPAD 5
+    brts .+2
     sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
     JPAD 16
     rjmp .Ldecoded1
@@ -233,18 +230,17 @@ update_sound:
     ror r17
     sts _SFR_MEM_ADDR(OCR2A),r17
     rjmp .Lrestore
-.Lserration:
-    JPAD 58
-    rjmp .Lrestore
 .Ldisabled:
     sbrc r0,1
     rjmp .Lsynth
     JPAD 56
+    brts .+2
     sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
     JPAD 99
     rjmp .Lrestore
 .Lsynth:
     JPAD 55
+    brts .+2
     sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
     JSYNTH 0,YL
     JSYNTH 8,r17

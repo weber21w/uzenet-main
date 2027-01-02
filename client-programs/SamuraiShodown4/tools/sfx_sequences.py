@@ -8,7 +8,7 @@ gameplay events so a startup clip cannot announce a hit that never occurred.
 import hashlib,wave
 from audio_codec import encode_precedent,decode_precedent
 
-def runtime_clip(clip,catalog,out,rate=15180):
+def runtime_clip(clip,catalog,out,rate=15720):
     sequence=clip.get('runtime_sequence')
     if not sequence:return clip,(out/(clip['name']+'.ad2')).read_bytes()
     fps=sequence['fps'];parts=sequence['parts'];pcm=bytearray();resolved=[]

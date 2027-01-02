@@ -88,7 +88,7 @@ def tool(name,*args):
     try:return subprocess.check_output([str(BIN/(name+('.exe' if os.name=='nt' else ''))),*map(str,args)],text=True,stderr=subprocess.STDOUT)
     except subprocess.CalledProcessError as e:print(e.output);raise
 # Keep aggregate arguments intact: AVR IPA scalar replacement exceeds the flash budget.
-flags=['-mmcu=atmega644','-Os','-flto','-finline-limit=2','-fno-ipa-sra','-mcall-prologues','-g','-ffunction-sections','-fdata-sections','-DF_CPU=28636360UL','-DVIDEO_MODE=0','-DSFA2_HEIGHT='+str(assets.HEIGHT),'-DSFA2_PLAYABLE='+os.environ.get('SFA2_PLAYABLE','1'),'-DVIDEO_MODE_PATH='+str(ROOT/'fifo_display').replace('\\','/'),'-DINTRO_LOGO=0','-DNO_EEPROM_FORMAT=1','-DSOUND_MIXER=3','-DCUSTOM_SOUND_MIXER=1','-DNO_CHANNELS=1','-DAUDIO_OUT_HSYNC_CYCLES=240','-DAUDIO_OUT_VSYNC_CYCLES=62','-DSCROLLING=0','-DUART=0','-DENABLE_MIXER=0','-DPF_USE_LSEEK=1','-I'+str(KERNEL),'-I'+str(OUT)]
+flags=['-mmcu=atmega644','-Os','-flto','-finline-limit=2','-fno-ipa-sra','-mcall-prologues','-g','-ffunction-sections','-fdata-sections','-DF_CPU=28636360UL','-DVIDEO_MODE=0','-DSFA2_HEIGHT='+str(assets.HEIGHT),'-DSFA2_PLAYABLE='+os.environ.get('SFA2_PLAYABLE','1'),'-DVIDEO_MODE_PATH='+str(ROOT/'fifo_display').replace('\\','/'),'-DINTRO_LOGO=0','-DNO_EEPROM_FORMAT=1','-DSOUND_MIXER=3','-DCUSTOM_SOUND_MIXER=1','-DNO_CHANNELS=1','-DAUDIO_OUT_HSYNC_CYCLES=240','-DAUDIO_OUT_VSYNC_CYCLES=240','-DSCROLLING=0','-DUART=0','-DENABLE_MIXER=0','-DPF_USE_LSEEK=1','-I'+str(KERNEL),'-I'+str(OUT)]
 # The relink path also accepts an existing asset export. Verify its Bison
 # bank before enabling commands that select the four new profiles.
 from bison_warps import verify_archive

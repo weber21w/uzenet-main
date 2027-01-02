@@ -114,6 +114,10 @@ update_sound:
 	 */
 	sbrs NULL_MIXER_PHASE, 0
 	rjmp 1f
+	/* EQ lines still play one sample each: 262 per field, no hole. */
+	push r18
+	rcall qp_pcm_sample
+	pop r18
 #if UART == 3
 	rcall uart_null_fast
 #endif

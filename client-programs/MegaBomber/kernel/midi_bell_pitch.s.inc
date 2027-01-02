@@ -26,21 +26,6 @@ MidiBellTick:
     mov r26,r24
     lds r24,mixer+7
     lds r25,mixer+8
-    /* Nine Hsync slots have no DAC update during blanking. Advance just this
-     * voice through that gap, including its held tail, to avoid split pitch.
-     */
-    ldi r18,9
-    mul r24,r18
-    movw r20,r0
-    mul r25,r18
-    add r21,r0
-    clr r1
-    lds r18,mixer+9
-    lds r19,mixer+10
-    add r20,r18
-    adc r21,r19
-    sts mixer+9,r20
-    sts mixer+10,r21
     lsl r26
     ldi r30,lo8(MidiBellModes)
     ldi r31,hi8(MidiBellModes)

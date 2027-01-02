@@ -23,7 +23,7 @@ for base,items in [(R/'data/sfx',SFX_SOURCES),(R/'data/voice',VOICE_SOURCES)]:
 inc=(R/'data/adpcm4_music.inc').read_text()
 def m(n): return int(re.search(r'^#define\s+'+re.escape(n)+r'\s+(\d+)',inc,re.M).group(1))
 assert m('MB_ADPCM4_TITLE_LOOP_FROM')==255
-assert m('MB_ADPCM4_TITLE_TOTAL_SAMPLES') < 22*15180
+assert m('MB_ADPCM4_TITLE_TOTAL_SAMPLES') < 22*15720
 assert m('MB_ADPCM4_SFX_COUNT')==16
 # Setup/menu compaction.
 assert 'u8 teams = playerteams;' in gui and 'u8 teams[4];' not in gui

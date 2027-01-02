@@ -16,7 +16,7 @@ def mi(text,name):
 hdr=(DATA/'adpcm4_music.inc').read_text(); b=(DATA/'MB4ADPCM.DAT').read_bytes()
 need(b[:8]==b'MB4ADPC8','asset magic is not MB4ADPC8')
 need(mi(hdr,'MB_ADPCM4_FORMAT')==8,'format macro is not 8')
-need(mi(hdr,'MB_ADPCM4_SAMPLE_RATE')==15180,'sample rate changed')
+need(mi(hdr,'MB_ADPCM4_SAMPLE_RATE')==15720,'sample rate changed')
 need(mi(hdr,'MB_ADPCM4_SPI_REQUIRED_BANKS')==64,'ADPCM release no longer requires 4 MiB / 64 banks')
 need(len(b)==mi(hdr,'MB_ADPCM4_FILE_BYTES'),'file size disagrees with generated header')
 
@@ -25,7 +25,7 @@ common_off,common_bytes=struct.unpack_from('<II',b,12)
 menu_off,menu_bytes=struct.unpack_from('<II',b,20)
 game_off,game_bytes=struct.unpack_from('<II',b,28)
 common_used,menu_used,game_used=struct.unpack_from('<III',b,36)
-need(rate==15180,'binary rate changed')
+need(rate==15720,'binary rate changed')
 for n,v in [('MB_ADPCM4_COMMON_SOURCE_OFFSET',common_off),('MB_ADPCM4_COMMON_BYTES',common_bytes),
             ('MB_ADPCM4_MENU_SOURCE_OFFSET',menu_off),('MB_ADPCM4_MENU_BYTES',menu_bytes),
             ('MB_ADPCM4_GAME_SOURCE_OFFSET',game_off),('MB_ADPCM4_GAME_BYTES',game_bytes),

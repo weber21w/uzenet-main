@@ -35,6 +35,13 @@ if not re.search(r'\bupdate_sound$', nm, re.M):
     raise SystemExit('ERROR: Mode-18 sync update_sound symbol missing')
 print('  bufferless Mode-18 sync mixer linked')
 
+if re.search(r'\bjnb_audio_tick$',nm,re.M):
+    # Audio builds: run the linked line mixer itself, every branch of it.
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    import run_stream_asm
+    run_stream_asm.main(str(elf),rounds=6000)
+    sys.exit(0)
+
 # Enumerate every UART RX/TX/idle branch in the actual linked mixer. Its
 # first sync decision must remain at clock 59, including the counted pad.
 body=out.split('<update_sound>:',1)[1].split('\n\n',1)[0]
@@ -71,38 +78,3 @@ while pending:
     pending.append((nxt,cycles+costs[op],r17,zero))
 assert totals and set(totals)=={59}, f'UART mixer sync timing changed: {totals}'
 print(f'  UART/silence mixer: {len(totals)} paths reach sync decision at clock 59')
-
-if re.search(r'\bjnb_audio_tick$',nm,re.M):
-    symbols={m[2]:int(m[1],16) for m in re.finditer(r'^([0-9a-f]+) \w (\S+)$',nm,re.M)}
-    instructions={}
-    for line in out.splitlines():
-        m=re.match(r'\s*([0-9a-f]+):\s+((?:[0-9a-f]{2}\s+)+)\s*(\w+)\s*(.*)',line)
-        if m:instructions[int(m[1],16)]=(len(m[2].split()),m[3],m[4])
-    start,end=symbols['jnb_audio_tick'],symbols['jnb_audio_tick_end']
-    work=[(start,0,None,None)];times=[]
-    timing=dict(costs,out=1,sbi=2,cbi=2,lsr=1,swap=1,mul=2,movw=1)
-    while work:
-        pc,cycles,zh,zero=work.pop()
-        if pc==end:times.append(cycles);continue
-        assert cycles<90,'unexpected audio loop'
-        size,op,arg=instructions[pc];nxt=pc+size
-        if op in ('sbrs','sbrc','sbis'):
-            work.extend([(nxt,cycles+1,zh,zero),(nxt+instructions[nxt][0],cycles+1+instructions[nxt][0]//2,zh,zero)])
-            continue
-        if op=='rjmp':
-            target=int(re.search(r'; 0x([0-9a-f]+)',arg)[1],16)
-            work.append((target,cycles+2,zh,zero));continue
-        if op in ('breq','brne'):
-            target=int(re.search(r'; 0x([0-9a-f]+)',arg)[1],16)
-            take=zero if op=='breq' else None if zero is None else not zero
-            if take is not False:work.append((target,cycles+2,zh,zero))
-            if take is not True:work.append((nxt,cycles+1,zh,zero))
-            continue
-        if op=='ldi' and arg.startswith('r31,'):zh=int(re.search(r'0x([0-9A-Fa-f]+)',arg)[1],16)
-        elif op=='dec' and arg=='r31':
-            assert zh is not None
-            zh=(zh-1)&255;zero=zh==0
-        elif op in ('cp','eor','add','adc','inc','andi','subi','sbci','lsr','mul'):zero=None
-        work.append((nxt,cycles+timing[op],zh,zero))
-    assert set(times)=={60},f'Audio tick timing changed: {times}'
-    print(f'  buffered PCM reader: {len(times)} paths, exactly 60 clocks each')

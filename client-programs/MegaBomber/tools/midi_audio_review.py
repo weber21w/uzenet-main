@@ -9,7 +9,7 @@ import json,re,wave
 import numpy as np
 from music_format import events as music_events
 R=Path(__file__).resolve().parents[1]; D=R/'tools/audio_review'
-RATE=15180; FRAME=253
+RATE=15720; FRAME=262
 
 def parse_patches(text):
     text=text.replace('MB_ALT_RHYTHM_WAVE','16')

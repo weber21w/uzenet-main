@@ -821,6 +821,7 @@ spiram_adpcm_phase0:
     sbrs r16, 0                       /* actual +2, idle +1 */
     rjmp .Lp0_idle                    /* idle +2: actual 21, idle 22 */
     SPIRAM_ADPCM_SEEK_ACTUAL spiram_adpcm_music_refill_pos /* +74 => 95 */
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     SPIRAM_ADPCM_RENDER_OUTPUT
     SPIRAM_ADPCM_SEEK_POST_OPEN              /* 6 */
@@ -831,6 +832,7 @@ spiram_adpcm_phase0:
     SPIRAM_ADPCM_RETURN
 .Lp0_idle:
     SPIRAM_ADPCM_SEEK_IDLE                   /* 73 => 95 */
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     SPIRAM_ADPCM_RENDER_OUTPUT
     SPIRAM_ADPCM_SEEK_POST_CLOSED            /* 6 */
@@ -845,6 +847,7 @@ spiram_adpcm_phase1:
     sbrs r16, 0                       /* actual 4, idle 3 */
     rjmp .Lp1_idle                    /* idle 5 */
     SPIRAM_ADPCM_READ_ACTUAL spiram_adpcm_music_refill_pos /* +91 => 95 */
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     SPIRAM_ADPCM_RENDER_OUTPUT
     SPIRAM_ADPCM_READ_POST_VALID             /* 6 */
@@ -855,6 +858,7 @@ spiram_adpcm_phase1:
     SPIRAM_ADPCM_RETURN
 .Lp1_idle:
     SPIRAM_ADPCM_READ_IDLE                   /* +90 => 95 */
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     SPIRAM_ADPCM_RENDER_OUTPUT
     SPIRAM_ADPCM_READ_POST_INVALID
@@ -870,6 +874,7 @@ spiram_adpcm_phase2:
     .rept 14
     nop
     .endr
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     SPIRAM_ADPCM_RENDER_OUTPUT
     SPIRAM_ADPCM_COMMIT_PAIR spiram_adpcm_music_fifo, spiram_adpcm_music_fifo_valid, spiram_adpcm_music_pair_terminal, spiram_adpcm_music_refill_pairs
@@ -878,6 +883,7 @@ spiram_adpcm_phase2:
 spiram_adpcm_phase3:
     SPIRAM_ADPCM_DECODE_BOTH                 /* 60 */
     SPIRAM_ADPCM_SFX_PHASE3_PRE              /* 35 */
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     SPIRAM_ADPCM_RENDER_OUTPUT
     SPIRAM_ADPCM_MUSIC_PHASE3_POST           /* 41 */
@@ -888,6 +894,7 @@ spiram_adpcm_phase4:
     sbrs r16, 0
     rjmp .Lp4_idle
     SPIRAM_ADPCM_SEEK_ACTUAL spiram_adpcm_sfx_refill_pos
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     SPIRAM_ADPCM_RENDER_OUTPUT
     SPIRAM_ADPCM_SEEK_POST_OPEN              /* 6 */
@@ -896,6 +903,7 @@ spiram_adpcm_phase4:
     SPIRAM_ADPCM_RETURN
 .Lp4_idle:
     SPIRAM_ADPCM_SEEK_IDLE
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     SPIRAM_ADPCM_RENDER_OUTPUT
     SPIRAM_ADPCM_SEEK_POST_CLOSED
@@ -908,6 +916,7 @@ spiram_adpcm_phase5:
     sbrs r16, 0
     rjmp .Lp5_idle
     SPIRAM_ADPCM_READ_ACTUAL spiram_adpcm_sfx_refill_pos
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     SPIRAM_ADPCM_RENDER_OUTPUT
     SPIRAM_ADPCM_READ_POST_VALID             /* 6 */
@@ -915,6 +924,7 @@ spiram_adpcm_phase5:
     SPIRAM_ADPCM_RETURN
 .Lp5_idle:
     SPIRAM_ADPCM_READ_IDLE
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     SPIRAM_ADPCM_RENDER_OUTPUT
     SPIRAM_ADPCM_READ_POST_INVALID
@@ -927,6 +937,7 @@ spiram_adpcm_phase6:
     .rept 14
     nop
     .endr
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     SPIRAM_ADPCM_RENDER_OUTPUT
     SPIRAM_ADPCM_COMMIT_PAIR spiram_adpcm_sfx_fifo, spiram_adpcm_sfx_fifo_valid, spiram_adpcm_sfx_pair_terminal, spiram_adpcm_sfx_refill_pairs
@@ -935,6 +946,7 @@ spiram_adpcm_phase6:
 spiram_adpcm_phase7:
     SPIRAM_ADPCM_DECODE_BOTH                 /* 60 */
     SPIRAM_ADPCM_MUSIC_PHASE7_PRE            /* 35 */
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     SPIRAM_ADPCM_RENDER_OUTPUT
     SPIRAM_ADPCM_SFX_PHASE7_POST             /* 41 */
@@ -979,8 +991,10 @@ update_sound:
      * ZL=4 long equalization/serration. */
     sbrc ZL, 0
     rjmp .Leq_path
-    sbrs ZL, 1
-    rjmp .Ldouble_rate_path
+    /* T = serration. This BST replaces a two-cycle mode test; the BRTS before
+     * each phase's SBI spends the cycle, so HSYNC timing is unchanged. */
+    bst ZL,2
+.Lvsync_sample:
 
     /* Five cycles: preserve the old epoch/phase while advancing the 4-bit
      * scanline epoch.  Low three bits remain the scheduler phase. */
@@ -1022,20 +1036,9 @@ update_sound:
     nop
     .endr
     sbi  SYNC_IO, SYNC_PIN
-    rjmp .Lreturn_short
-
-.Ldouble_rate_path:
-    /* Serration/double-rate pulse termination is timer controlled; keep UART RX
-     * serviced every line here too (total 56 cycles <= AUDIO_OUT_VSYNC_CYCLES). */
-    SPIRAM_ADPCM_UART_RX
-.Lreturn_short:
-    clr  r1
-    pop  r21
-    pop  r20
-    pop  r19
-    pop  r18
-    pop  r17
-    pop  r16
-    ret
+    /* The phase then runs as on any other line, so all 262 lines of a field
+     * play one sample. Its own SBI finds SYNC already high. */
+    clt
+    rjmp .Lvsync_sample
 
 #include "generated/spiram_adpcm_lut.inc"

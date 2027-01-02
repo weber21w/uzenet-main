@@ -22,9 +22,9 @@ assert 'if(ok)loaded_set=set;' in audio
 # Verify the shipped Trophy source is centered after the baked terminal taper.
 with tempfile.NamedTemporaryFile(suffix='.raw') as t:
     subprocess.check_call(['ffmpeg','-v','error','-y','-i',str(R/'data/music/trophy.flac'),
-                           '-ac','1','-ar','15180','-f','u8',t.name])
+                           '-ac','1','-ar','15720','-f','u8',t.name])
     raw=Path(t.name).read_bytes()
-a=int(2.56*15180); b=int(2.68*15180)
+a=int(2.56*15720); b=int(2.68*15720)
 assert raw[a:b] and max(abs(x-128) for x in raw[a:b]) <= 1
 
 print('PASS: Trophy taper is source-baked and GAME audio is cached before chainload')

@@ -25,7 +25,7 @@ ATTACK_VOICES = {
 }
 IMPACTS = set(range(0xc0, 0xd0)) | {0xdd}
 SWINGS = set(range(0xd3, 0xd9))
-RATE = 15180
+RATE = 15720
 
 
 def decode(data):

@@ -173,7 +173,7 @@ class Capture:
   self.emu.cmd('AUDIO_DEBUG ENABLE');cycles=[];values=[]
   for first in range(0,frames,8):
    n=min(8,frames-first);self.emu.cmd('AUDIO_DEBUG CLEAR');self.emu.frames(n)
-   status=self.emu.cmd('AUDIO_DEBUG STATUS');assert status['count']==status['event_total']==n*253 and status['count']<status['capacity'],status
+   status=self.emu.cmd('AUDIO_DEBUG STATUS');assert status['count']==status['event_total']==n*262 and status['count']<status['capacity'],status
    seq=0;count=0
    while count<status['count']:
     page=self.emu.cmd(f'AUDIO_DEBUG READ {seq} 256');block=page['events'];assert block

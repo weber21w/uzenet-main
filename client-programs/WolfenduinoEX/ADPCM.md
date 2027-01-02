@@ -116,7 +116,7 @@ table. See [ORIGINAL_AUDIO.md](ORIGINAL_AUDIO.md) for extraction and provenance.
 
 
 
-`Tools/build_audio.py` encodes at 15,180 samples/second. Optional WAV inputs are:
+`Tools/build_audio.py` encodes at 15,720 samples/second. Optional WAV inputs are:
 
 
 
@@ -130,7 +130,7 @@ table. See [ORIGINAL_AUDIO.md](ORIGINAL_AUDIO.md) for extraction and provenance.
 
 
 
-A music WAV can have a same-name JSON sidecar with `rate: 15180` and
+A music WAV can have a same-name JSON sidecar with `rate: 15720` and
 
 `loop_sample` (or null for no loop). Without one it loops from the start.
 

@@ -41,7 +41,7 @@ class SoundBank:
         assert position==len(lcd)
         return list(ids)
 
-    def pcm(self,sequence,rate=15180):
+    def pcm(self,sequence,rate=15720):
         tracks=self.sequences[sequence];assert len(tracks)==1
         header,events=tracks[0]
         assert events[:2]==b'\x00\x11',('Not a one-shot sample',sequence)

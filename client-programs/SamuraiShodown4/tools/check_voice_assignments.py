@@ -68,7 +68,7 @@ for c in m['audio_sfx_clips']:
             assert hashlib.sha256((R/part['source']).read_bytes()).hexdigest()==part['source_sha256']
             original=next(v for v in catalog['clips'] if v['fighter']==c['fighter'] and v['source_sha256']==part['source_sha256'])
             with wave.open(str(R/'build/sfx'/(original['name']+'-resampled.wav'))) as w:
-                assert w.getframerate()==15180 and w.getnchannels()==w.getsampwidth()==1
+                assert w.getframerate()==15720 and w.getnchannels()==w.getsampwidth()==1
                 raw=w.readframes(w.getnframes())
             assert len(raw)==part['samples'] and part['start_sample']>=len(pcm)
             pcm.extend(bytes([128])*(part['start_sample']-len(pcm)));pcm.extend(raw)

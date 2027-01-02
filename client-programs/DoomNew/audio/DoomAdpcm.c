@@ -111,7 +111,9 @@ void MbAdpcmVsyncService(void){
      * FIFO. Replacing them here would let that read overwrite the new
      * effect's first pair before phase 7 activates it. Keep the request
      * queued for the next VSYNC, after the old read has completed.
-     * GPIOR2 holds the next phase (the dispatch table is rotated by one). */
+     * GPIOR2 holds the next phase (the dispatch table is rotated by one).
+     * The decoder also runs on VSYNC lines, so each start below repeats this
+     * test and retires the old effect with interrupts off. */
     if((GPIOR2&7u)==3u)return;
     uint8_t id=request;request=255;
     /* Recheck here as a foreground request can straddle the interrupt that
@@ -124,7 +126,10 @@ void MbAdpcmVsyncService(void){
     }
     if(id<DOOM_ADPCM_SFX_COUNT){
         const Effect *e=effects+id;uint16_t pairs=pgm_read_word(&e->pairs);
+        uint8_t sr=SREG;cli();
+        if((GPIOR2&7u)==3u){if(request==255u)request=id;SREG=sr;return;}
         spiram_adpcm_sfx_active=0;spiram_adpcm_sfx_pending=0;spiram_adpcm_sfx_volume=0;
+        SREG=sr;
         spiram_adpcm_sfx_fifo[0]=pgm_read_byte(e->first);
         spiram_adpcm_sfx_fifo[1]=pgm_read_byte(e->first+1);
         spiram_adpcm_sfx_fifo_valid=0;spiram_adpcm_sfx_pair_terminal=(pairs<=1u);

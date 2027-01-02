@@ -17,7 +17,7 @@ def generate(out,meta):
  directory=meta['archive_audio_directory']
  # Keep the skip track independent of the streamed ADPCM decoder state.
  from audio_encode4 import encode4_continuous
- raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(RESOURCES/'audio/title-announcement.wav'),'-ac','1','-ar','15180','-f','u8','-'])
+ raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(RESOURCES/'audio/title-announcement.wav'),'-ac','1','-ar','15720','-f','u8','-'])
  cached=out/('title-call-'+hashlib.sha256(raw).hexdigest()[:12]+'.ad4')
  if not cached.exists():cached.write_bytes(encode4_continuous(raw))
  call_data=cached.read_bytes();call=[len(data),len(call_data)];data.extend(call_data)

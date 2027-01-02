@@ -109,7 +109,7 @@
     "$UZENET_FW/include/un_flow.h": "e4cfcfbe1fe7e1708da05764e9340c15c5814015170c33eae03c6f4b3b1730c7",
     "audio/nes_audio.h": "68970273ff0c6484915c304e149b313c66a74aeff63fb1bd490196905f9f2cd8",
     "audio/speech_data.h": "fce69d68a0ed5d7aeab7eb7dab1f28253317fbf87630ffc7a2d7f817e4497c9a",
-    "audio/speech_buffer.h": "f0e0dc1629338cae78441ff22586138637c61901d0b8aad741083ceafd58583a",
+    "audio/speech_buffer.h": "65e4918314bad94d8793e15f52fcec965318d0b6de388a277d2dce2d65b984e0",
     "$UZENET_FW/client/un_minimal_avr.S": [
       "018b9cff74e342e2ed402d3b2bb395a781b6f56aa6c7ee2bccf2c2fbf8dab3cd",
       "86cd2fd98c91a58273eba1ad16adc585c8f1178aefe5a2a41d34ca444e2c0ff5",

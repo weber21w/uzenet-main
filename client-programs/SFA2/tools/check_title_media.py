@@ -16,7 +16,7 @@ visible=bytearray(b''.join(title[y*200+60:y*200+140] for y in (*range(6),*range(
 menu=data[m['ui_disk_offset']+8*1152:][:1152]
 for y in range(24):visible[(86+y)*80+16:(86+y)*80+64]=menu[y*48:(y+1)*48]
 assert last[:16]==title[:16] and last[544:9984]==visible
-assert m['audio_music_sizes'][21]*2/15180>5.98
+assert m['audio_music_sizes'][21]*2/15720>5.98
 report=dict(passed=True,rom_sha256=hashlib.sha256((O/'SFA2.uze').read_bytes()).hexdigest(),
  announcement_seconds=duration,speech_rms_after_old_cutoff=speech,tail_rms=tail,
  matching_title_pixels=160*118,matching_palette_entries=16)

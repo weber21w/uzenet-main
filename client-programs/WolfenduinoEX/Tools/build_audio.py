@@ -15,8 +15,8 @@ import make_wolfpak as pak
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'build/audio'
-RATE = 15180
-FRAME = 253
+RATE = 15720
+FRAME = 262
 
 
 def patches():

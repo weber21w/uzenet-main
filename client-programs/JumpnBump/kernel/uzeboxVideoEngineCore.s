@@ -84,8 +84,11 @@
 .global WriteEeprom
 .global ReadEeprom
 .global WaitUs
+;The audio build has no callbacks; using one must not link.
+#if !JNB_AUDIO
 .global SetUserPreVsyncCallback
 .global SetUserPostVsyncCallback
+#endif
 .global UartInitRxBuffer
 .global IsRunningInEmulator
 .global GetVsyncCounter
@@ -392,6 +395,27 @@ no_render:
 ;***************************************************
 ; Process VSYNC stuff
 ;***************************************************
+#if JNB_AUDIO
+#if CONTROLLERS_VSYNC_READ == 1
+#error Audio builds read the pads in the foreground, not in this interrupt
+#endif
+	;Short form: this game never sets the two user callbacks, and while the
+	;foreground owns the raster gate process_music has nothing to do, so only
+	;pay for a C call and its ten registers otherwise.
+	clr r1
+	sts sync_phase,r1
+	ldi ZL,SYNC_PRE_EQ_PULSES+SYNC_EQ_PULSES+SYNC_POST_EQ_PULSES
+	sts sync_pulse,ZL
+	lds ZL,vsync_counter
+	lds ZH,vsync_counter+1
+	adiw ZL,1
+	sts vsync_counter,ZL
+	sts vsync_counter+1,ZH
+	call VideoModeVsync	;clears one flag; uses only r1
+	lds ZL,m18_loading_raster
+	cpse ZL,r1
+	rjmp sync_end
+#endif
 	
 	;push C-call registers
 	push r18
@@ -406,6 +430,7 @@ no_render:
 	push r27
 
 	sei ;must enable ints for re-entrant sync pulses
+#if !JNB_AUDIO
 	clr r1
 
 	;set vsync flags
@@ -439,9 +464,11 @@ no_render:
 	
 	;invoke stuff the video mode may have to do
 	call VideoModeVsync	
+#endif
 
 	;process music (music, envelopes, etc)
 	call process_music
+#if !JNB_AUDIO
 	clr r1
 
 	;process user post callback
@@ -451,6 +478,7 @@ no_render:
 	cpc ZH,r1
 	breq .+2 
 	icall
+#endif
 
 	#if SNES_MOUSE == 1
 		call ReadMouseExtendedData

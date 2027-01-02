@@ -10,7 +10,7 @@ import numpy as np
 import make_wolfpak as pak
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'build/original-audio'
-RATE=15180
+RATE=15720
 
 def wav(path,pcm,rate,width):
     path.parent.mkdir(parents=True,exist_ok=True)
@@ -61,7 +61,7 @@ def main():
     def render(mode,source,dest):
         pcmfile=OUT/'render.pcm'
         run=subprocess.run([str(exe),mode,str(source),str(pcmfile)],check=True,capture_output=True,text=True,env=env)
-        raw=subprocess.run([ffmpeg,'-v','error','-f','s16le','-ar','45540','-ac','1','-i',str(pcmfile),'-ar',str(RATE),'-f','s16le','-'],check=True,capture_output=True).stdout
+        raw=subprocess.run([ffmpeg,'-v','error','-f','s16le','-ar','47160','-ac','1','-i',str(pcmfile),'-ar',str(RATE),'-f','s16le','-'],check=True,capture_output=True).stdout
         values=np.frombuffer(raw,'<i2').astype(np.float64)
         peak=float(np.max(np.abs(values)));assert peak>0,f'Silent render: {source}'
         # Common peak ceiling leaves headroom in the 8-bit ADPCM source.

@@ -7,7 +7,7 @@ import numpy as np
 
 from audio_encode4 import encode4_continuous
 
-RATE = 15180
+RATE = 15720
 # Cue-relative seconds. Battle excerpts loop between matching phrases.
 # The title uses the closing phrase of the attract opening, when the logo appears.
 CUTS = {

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build MegaBomber's 4 MiB hybrid ADPCM asset.
 
-Music is 16-state 4-bit adaptive ADPCM at 15,180 samples/s. SFX/voices use the
+Music is 16-state 4-bit adaptive ADPCM at 15,720 samples/s. SFX/voices use the
 existing cycle-cheap 2-bit auxiliary decoder.  SFX/voices are stored exactly
 once in a COMMON resident section; MENU and GAME contain music only.  GAME
 contains both normal themes and the complete trimmed critical arrangements.

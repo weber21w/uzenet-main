@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from graphics import sprite_canvas
-R=Path(__file__).resolve().parents[1];O=R/'build/victory-variants-forced';RATE=15180
+R=Path(__file__).resolve().parents[1];O=R/'build/victory-variants-forced';RATE=15720
 sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
 source=R/'assets/resources/combat/presentation.json';data=json.loads(source.read_text())
 anchors_path=R/'assets/resources/combat/presentation-anchors.json';anchors=json.loads(anchors_path.read_text())
