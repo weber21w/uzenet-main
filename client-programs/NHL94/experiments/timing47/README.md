@@ -1,11 +1,15 @@
 # Predictive timing experiment: strict rejection baseline
 
-This is an **unreleased experiment**, not Build47 certification or a replacement
-for Build46. This experiment does not modify the cartridge, ESP profile or browser runtime.
-The public site now separately reports Build47; see [HANDOFF.md](../../HANDOFF.md).
-That release has not been re-evaluated by this pinned rejection baseline.
+This is an **unreleased historical experiment** based on Build46, not
+certification of the current Build47 game. It does not modify the cartridge,
+ESP profile or browser runtime. See [HANDOFF.md](../../HANDOFF.md) for the
+current production baseline.
 The candidate patch preserves an existing local timing draft for reproducible
-investigation without modifying `src/native/game.c`.
+investigation without modifying `src/native/game.c`. The SHA-pinned
+`baseline-game.c.zlib` preserves its Build46 patch input independently of later
+production source changes. The checker expands that file in the selected build
+directory; neither Git history nor network access is needed. Its report includes
+both historical and current gameplay-source hashes so the two cannot be confused.
 
 The draft advances a virtual NTSC beam through gameplay and estimated omitted
 rendering/transfer work. It can generate one-, two-, and three-field timesteps

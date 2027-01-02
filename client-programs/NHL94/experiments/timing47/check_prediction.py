@@ -33,7 +33,14 @@ def main():
     out = a.build.resolve()
     out.mkdir(parents=True, exist_ok=True)
     provenance = json.loads((HERE / "candidate-provenance.json").read_text())
-    base = ROOT / "src/native/game.c"
+    deployed = ROOT / "src/native/game.c"
+    baseline_info = provenance["baseline_source_snapshot"]
+    packed_baseline = (HERE / baseline_info["file"]).read_bytes()
+    assert sha(packed_baseline) == baseline_info["sha256"], "Frozen baseline archive changed"
+    frozen_baseline = zlib.decompress(packed_baseline)
+    assert sha(frozen_baseline) == baseline_info["uncompressed_sha256"] == provenance["baseline_game_sha256"]
+    base = out / "baseline-game.c"
+    base.write_bytes(frozen_baseline)
     candidate = out / "candidate.c"
     if a.source:
         candidate.write_bytes(a.source.read_bytes())
@@ -125,6 +132,8 @@ def main():
                  c["period_completed"] for c in cases.values())
     result = dict(strict_state_parity_passed=strict, candidate_source_sha256=source_hash,
                   baseline_game_sha256=provenance["baseline_game_sha256"],
+                  current_game_sha256=sha(deployed.read_bytes()),
+                  historical_baseline_source_frozen=True,
                   initial_beam_cycles=provenance["initial_beam_cycles"],
                   initial_cache_and_transfer_queue_observed=True,
                   recorded_schedule_supplied_after_initialization=False,

@@ -4006,5 +4006,12 @@
         32
       ]
     ]
+  },
+  "baseline_source_snapshot": {
+    "file": "baseline-game.c.zlib",
+    "sha256": "f9626930eb5041d18879c784c49ca809e97d4926606059cf7e74a261c32e96e0",
+    "uncompressed_sha256": "20fdfa6299f09d19675fc71148262615e868b93ee2ea9f36aa0dc600ebba8593",
+    "git_commit": "5fc8a7ed81a49360641b1e33fe8c37316b9c894e",
+    "scope": "Frozen Build46 C source for applying the historical candidate patch after production moves forward. Not a deployed source replacement."
   }
 }
