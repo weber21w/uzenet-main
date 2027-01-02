@@ -12,8 +12,8 @@ static UnRx command;
 static ColumnsNetplay peer;
 static u16 local_record, peer_record;
 static u8 clock_crossed;
-static unsigned millis,rx_head,rx_tail,tx_head,tx_tail,requests,dropped,exchange,max_burst;
-static u8 rx_wire[64],tx_wire[8],discard,drop_done;
+static unsigned millis,rx_head,rx_tail,tx_head,tx_tail,requests,dropped,exchange,max_burst,slim_writes,lost_writes;
+static u8 rx_wire[64],tx_wire[8],drop_done;
 static unsigned baud;
 static u8 uart_enabled, entered_sent, mute_entry, reject_fast_baud, baud_replies, status_replies;
 u16 GetVsyncCounter(void) { return (u16)(millis/17u); }
@@ -31,8 +31,8 @@ s16 UartReadChar(void) {
     if(rx_head==rx_tail) return -1;
     u8 v=rx_wire[rx_tail];rx_tail=(rx_tail+1u)&63u;
     /* Finish an input reply on the next VSync, after Poll sampled time. */
-    if(!clock_crossed && v==UN_DELIM && net.serial.rx.count>=11u &&
-       (net.op==UM_INPUT_SEND || net.op==UM_INPUT_READ)) {
+    if(!clock_crossed && v==UN_DELIM && net.serial.rx.count>=6u &&
+       net.serial.rx.data[0]==UN_INPUT_SLIM_FRAME) {
         millis+=17u;clock_crossed=1;
     }
     return v;
@@ -41,10 +41,21 @@ s8 UartSendChar(u8 byte) {
     unsigned next=(tx_head+1u)&7u;if(next==tx_tail)return -1;
     tx_wire[tx_head]=byte;tx_head=next;return 0;
 }
+/* ESP -> console wire. Whole frames are delivered or lost, as on a noisy line:
+ * the first pushed input frame carrying samples is lost once. */
 void un_put(u8 byte) {
-    if(discard) return;
-    unsigned next=(rx_head+1u)&63u;assert(next!=rx_tail);
-    rx_wire[rx_head]=byte;rx_head=next;
+    static UnRx pushed;static u8 bytes[UN_ENCODED_MAX],used;
+    assert(used<sizeof bytes);bytes[used++]=byte;
+    unsigned n=un_receive(&pushed,byte);if(!n)return;
+    if(pushed.data[0]==UN_INPUT_SLIM_FRAME && n>4u) {
+        unsigned samples=(n-4u)/2u;if(samples>max_burst)max_burst=samples;
+        if(!drop_done) { drop_done=1;dropped++;used=0;return; }
+    }
+    for(unsigned i=0;i<used;i++) {
+        unsigned next=(rx_head+1u)&63u;assert(next!=rx_tail);
+        rx_wire[rx_head]=bytes[i];rx_head=next;
+    }
+    used=0;
 }
 #include "../../../custom-firmware/tests/input_stream_radio.h"
 u8 ue_start(const u8 config[19],u32 time) {
@@ -72,7 +83,14 @@ static void uart_tick(void) {
                 }
                 continue;
             }
-            assert(command.data[0]==UM_REQUEST);requests++;
+            if(command.data[0]==UN_INPUT_SLIM_WRITE) {
+                assert(n==3u || n==5u);slim_writes++;
+                if(n>3u && slim_writes>20u && !lost_writes) { lost_writes++;continue; } /* lost upload */
+                ue_input_slim_write(&endpoint,&client,command.data+1,(u8)(n-1u),millis);
+                assert(!endpoint.input_error);
+                continue;
+            }
+            assert(command.data[0]==UM_REQUEST && command.data[2]!=UM_BURST);requests++;
             if(command.data[2]==UM_EXCHANGE) ++exchange;
             if(command.data[2]==UM_STATUS_TEXT) {
                 const char *msg="Peer disconnected";
@@ -83,12 +101,7 @@ static void uart_tick(void) {
                 status_replies++;
                 continue;
             }
-            discard=(u8)(!drop_done && command.data[2]==UM_BURST && command.data[3]==UM_BURST_INPUT && n>6);
-            if(discard) { drop_done=1;dropped++; }
             ue_command(&endpoint,&game,&client,command.data+1,(u8)(n-1u),millis);
-            if(command.data[2]==UM_BURST && endpoint.reply_n>=7 && endpoint.reply[6]>max_burst)
-                max_burst=endpoint.reply[6];
-            discard=0;
         }
     }
     if(net.serial.phase==UM_ENTRY && !entered_sent && !mute_entry) {
@@ -100,6 +113,10 @@ static void uart_tick(void) {
         client.services.barrier[1]=client.services.barrier[0];
         client.services.barrier[1].mask=2;client.services.barrier_send=0;
     }
+    /* The network worker runs every tick; it alone re-requests missing input. */
+    if(endpoint.running)ue_tick(&endpoint,&client,millis);
+    /* The ESP pushes on its own once the console has drained the last frame. */
+    if(net.serial.phase==UM_READY && rx_head==rx_tail)(void)ue_service(&endpoint,&game,&client,millis);
 }
 static void radio_tick(void) {
     CN_Flush(&peer);
@@ -129,10 +146,10 @@ int main(void) {
         assert(ColumnsNetworkPhase()!=CN_ERROR && !peer.failed);
     }
     assert(started && frames>500 && net.play.tick>500 && peer.tick>500);
-    assert(dropped==1 && !exchange && !net.play.failed && !peer.failed);
+    assert(dropped==1 && lost_writes==1 && slim_writes>500 && !exchange && !net.play.failed && !peer.failed);
     assert(max_burst>1 && max_burst<=8);
     assert(clock_crossed);
-    printf("Actual v4 endpoint: %u requests; baud 149148; lost UART reply recovered; %u/%u ticks; largest burst %u\n",requests,net.play.tick,peer.tick,max_burst);
+    printf("Actual v4 endpoint: %u requests, %u slim uploads; baud 149148; lost upload and lost push recovered; %u/%u ticks; largest burst %u\n",requests,slim_writes,net.play.tick,peer.tick,max_burst);
     /* A dead peer fails closed and fetches UM_STATUS_TEXT v2 before CN_ERROR. */
     unsigned deadline=millis+7000;
     for(;millis<deadline && ColumnsNetworkPhase()!=CN_ERROR;millis++) {

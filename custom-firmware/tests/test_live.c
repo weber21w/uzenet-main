@@ -1,4 +1,5 @@
 #include "un_endpoint.h"
+#include "uv3_packet.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -6,7 +7,8 @@ static UnEndpoint e;static UrClient c;static UrGame g;static UnRx rx;static unsi
 void un_put(uint8_t b){unsigned n=un_receive(&rx,b);if(n)got=n;}
 static void command(const uint8_t *p,unsigned n){got=0;ue_command(&e,&g,&c,p,n,100);assert(got);}
 static int packet(unsigned type,unsigned seq,unsigned frame,unsigned mask,const uint8_t data[8]){
- uint8_t p[48];assert(ur_seal(p,c.key,1,c.match,0,type,seq,frame,mask,2,data));return uc_receive(&c,p,48,100);
+ uint8_t p[UV3_PACKET_MAX];int n=uv3_seal_fields(p,c.key,UV3_FLAG_S2C,c.match,0,type,seq,frame,mask,2,data,NULL,0);
+ assert(n>0);return uc_receive(&c,p,(size_t)n,100);
 }
 int main(void){
  uc_reset(&c);ue_reset(&e);ug_reset(&g);e.configured=e.running=1;
@@ -29,8 +31,9 @@ int main(void){
  uint8_t write[7]={5,UE_LIVE,8,1,2,3,4};command(write,7);assert(rx.data[2]==UE_OK&&c.live.pending);
  command(write,7);assert(rx.data[2]==UE_OK&&c.live.pending);
  write[0]++;command(write,7);assert(!rx.data[2]); /* Bounded backpressure. */
- uint8_t out[48];assert(uc_next(&c,101,out)&&out[4]==UR_INPUT&&ur_get32(out+18)==1);
- assert(!c.live.pending&&out[24]==2&&out[26]==8&&!memcmp(out+27,write+3,4));
+ uint8_t out[UV3_PACKET_MAX];UrV3Decoded d=uv3_read(out,uc_next(&c,101,out),c.key,c.match,2);
+ assert(d.type==UR_INPUT&&d.frame==1&&d.mask==1&&d.width==2);
+ assert(!c.live.pending&&d.pads[0]==2&&!d.pads[1]&&d.pads[2]==8&&!memcmp(d.pads+3,write+3,4));
  write[0]++;command(write,7);assert(rx.data[2]==UE_OK);
  puts("PASS live endpoint: reordered/stale/foreign records, epoch reset and seat reuse, UART retry idempotency, bounded outbox");
  return 0;

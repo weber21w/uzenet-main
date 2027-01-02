@@ -30,7 +30,7 @@ static void progress(UrClient *c,uint32_t frame){
     uint8_t p[8]={1};assert(up_receive(c,1,c->history.all&~c->history.local,0,frame,p,1000));
 }
 int main(void){
-    UrGame g;UrClient c,before;uint8_t tick[11]={0},packet[UR_PACKET_MAX];
+    UrGame g;UrClient c,before;uint8_t tick[11]={0},packet[UV3_PACKET_MAX];int n;
     init(&g,&c,3,1,2,0);tick[3]=0x7e;tick[4]=0x7d;
     cmd(&g,&c,UN_TICK,tick,5,1);assert(c.next==1 && reply.data[2]==1 && reply.data[3]==1);
     assert(!reply.data[5] && !reply.data[6]); /* unknown remote != actual neutral */
@@ -95,23 +95,23 @@ int main(void){
     UrLink link={0};uc_rtt(&link,20);uc_rtt(&link,36);assert(link.rtt==22 && link.jitter==4 && link.samples==2);
     /* Measure only authenticated, unambiguous upload/probe round trips. */
     init(&g,&c,3,1,2,0);memset(tick,0,sizeof(tick));cmd(&g,&c,UN_TICK,tick,5,1);
-    assert(uc_next(&c,1001,packet));uint8_t ack[UR_PACKET_MAX],pads[8]={0};
-    assert(ur_seal(ack,c.key,1,c.match,0,UR_FRAME,1,0,1,2,pads));
-    ack[47]^=1;assert(!uc_receive(&c,ack,48,1021) && !c.relay.samples);ack[47]^=1;
-    assert(uc_receive(&c,ack,48,1021) && c.relay.rtt==20 && c.relay.samples==1);
+    assert(uc_next(&c,1001,packet));uint8_t ack[UV3_PACKET_MAX],pads[8]={0};
+    n=uv3_seal_fields(ack,c.key,UV3_FLAG_S2C,c.match,0,UR_FRAME,1,0,1,2,pads,NULL,0);assert(n>0);
+    ack[n-1]^=1;assert(!uc_receive(&c,ack,(size_t)n,1021) && !c.relay.samples);ack[n-1]^=1;
+    assert(uc_receive(&c,ack,(size_t)n,1021) && c.relay.rtt==20 && c.relay.samples==1);
     tick[0]=1;cmd(&g,&c,UN_TICK,tick,5,1);assert(uc_next(&c,1022,packet));
     c.wanted=0;assert(uc_next(&c,1047,packet) && c.retries==1);
-    assert(ur_seal(ack,c.key,1,c.match,0,UR_FRAME,2,1,1,2,pads));
-    assert(uc_receive(&c,ack,48,1060) && c.relay.samples==1);
+    n=uv3_seal_fields(ack,c.key,UV3_FLAG_S2C,c.match,0,UR_FRAME,2,1,1,2,pads,NULL,0);
+    assert(n>0 && uc_receive(&c,ack,(size_t)n,1060) && c.relay.samples==1);
     UrPeer *peer=&c.peers[1];peer->known=1;peer->mask=2;peer->candidate[0]=127;peer->candidate[3]=1;peer->candidate[4]=10;
     uint8_t dest[6];assert(ud_next(&c,1,1100,packet,dest));
-    assert(ur_seal(ack,peer->key,3,c.match,1,UD_PONG,1,peer->token,0,2,0));
-    assert(ud_receive(&c,ack,48,dest,1125) && peer->link.rtt==25);
+    n=uv3_seal_fields(ack,peer->key,UV3_FLAG_DIRECT,c.match,1,UD_PONG,1,peer->token,0,2,0,NULL,0);
+    assert(n>0 && ud_receive(&c,ack,(size_t)n,dest,1125) && peer->link.rtt==25);
     assert(ud_next(&c,1,1200,packet,dest));assert(ud_next(&c,1,1300,packet,dest));
-    assert(ur_seal(ack,peer->key,3,c.match,1,UD_PONG,2,peer->token,0,2,0));
-    assert(ud_receive(&c,ack,48,dest,1325) && peer->link.samples==1);
-    assert(ur_seal(ack,c.key,1,c.match,0,UR_FRAME,3,1,2,2,pads));
-    assert(uc_receive(&c,ack,48,1330) && peer->link.next==2); /* relay fallback updates peer frontier */
+    n=uv3_seal_fields(ack,peer->key,UV3_FLAG_DIRECT,c.match,1,UD_PONG,2,peer->token,0,2,0,NULL,0);
+    assert(n>0 && ud_receive(&c,ack,(size_t)n,dest,1325) && peer->link.samples==1);
+    n=uv3_seal_fields(ack,c.key,UV3_FLAG_S2C,c.match,0,UR_FRAME,3,1,2,2,pads,NULL,0);
+    assert(n>0 && uc_receive(&c,ack,(size_t)n,1330) && peer->link.next==2); /* relay fallback updates peer frontier */
     stat[0]=1;used=0;assert(ug_command(&g,&c,UN_LINK,stat,2,1330));assert(decode() && (reply.data[2]&3)==1);
     puts("PASS: unified TICK, immutable retries, atomic rejection, 600-frame wrap, 4-seat actual masks, exact push credits/retries/wrap, missing-frame recovery, statistics and fresh scheduling");
     return 0;

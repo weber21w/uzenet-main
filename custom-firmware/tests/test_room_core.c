@@ -3,14 +3,15 @@
 #include <string.h>
 #include "un_client.h"
 #include "un_room_core.h"
+#include "uv3_packet.h"
 
 /* Real end-to-end loopback test: unchanged UrClient[4] <-> UrRoomCore.
- * Uses the exact same UR_OPEN -> UNCT ticket -> UNR2 authenticated UDP path
+ * Uses the exact same UR_OPEN -> UNCT ticket -> UV3 authenticated UDP path
  * as online play against uzenet.us. */
 
 typedef struct {
     ur_core_addr_t to;
-    uint8_t        data[UR_PACKET_MAX];
+    uint8_t        data[UV3_PACKET_MAX];
     size_t         len;
 } pkt_t;
 
@@ -46,7 +47,7 @@ static int sim_rand(void *user, uint8_t *out, size_t len) {
 static void sim_send_udp(void *user, const ur_core_addr_t *to,
                          const uint8_t *pkt, size_t len) {
     sim_t *s = (sim_t *)user;
-    assert(len <= UR_PACKET_MAX);
+    assert(len <= UV3_PACKET_MAX);
     unsigned next = (s->q_tail + 1u) % 64u;
     assert(next != s->q_head);
     s->q[s->q_tail].to = *to;
@@ -82,7 +83,9 @@ static void sim_drain_to_clients(sim_t *s) {
         for (unsigned i = 0; i < 4u; i++) {
             if (pk->to.port_le == s->caddr[i].port_le &&
                 memcmp(pk->to.ip, s->caddr[i].ip, 4) == 0) {
-                uint8_t op = pk->data[4];
+                /* Decode first: UR_END wipes the client's session key. */
+                uint8_t op = uv3_read(pk->data, (int)pk->len, s->clients[i].key, s->clients[i].match,
+                                      s->clients[i].history.width).type;
                 int ok = uc_receive(&s->clients[i], pk->data, pk->len, now_ms);
                 assert(ok == 1);
                 if (op == UR_READY) s->ready_rx[i]++;
@@ -100,13 +103,14 @@ static void sim_send_from_client(sim_t *s, unsigned i, uint8_t type,
                                  const uint8_t *pads, uint8_t width_override) {
     UrClient *c = &s->clients[i];
     UrRoomCorePlatform pl = sim_plat(s);
-    uint8_t pkt[UR_PACKET_MAX];
+    uint8_t pkt[UV3_PACKET_MAX];
     uint8_t w = width_override ? width_override : c->history.width;
-    uint8_t dom = UR_IS_OOB(type) ? 6u : 0u;
+    uint8_t flags = UR_IS_OOB(type) ? UV3_FLAG_OOB : 0u;
     uint32_t *seq = UR_IS_OOB(type) ? &c->oob.seq : &c->seq;
-    assert(ur_seal(pkt, c->key, dom, c->match, c->peer, type,
-                   ++(*seq), frame, mask, w, pads));
-    assert(ur_core_receive(&s->room, &pl, pkt, UR_SIZE(pkt), &s->caddr[i]) == 1);
+    int n = uv3_seal_fields(pkt, c->key, flags, c->match, c->peer, type,
+                            ++(*seq), frame, mask, w, pads, NULL, 0);
+    assert(n > 0);
+    assert(ur_core_receive(&s->room, &pl, pkt, (size_t)n, &s->caddr[i]) == 1);
 }
 
 static void sim_join(sim_t *s, unsigned i, const uint8_t cfg[UR_CONFIG]) {
@@ -151,6 +155,18 @@ int main(void) {
         UrFrame *f0 = ur_frame(&s.clients[0].history, 0, 0);
         assert(f0 && f0->mask == 0x03 && f0->pads[0] == 0x11 && f0->pads[2] == 0x33);
 
+        /* This room never agreed to redundancy: a multi-sample batch is dropped whole,
+         * while the same newest sample on its own is still accepted. */
+        uint8_t batch[32] = { 0x21, 0x22, 0, 0, 0, 0, 0, 0, 0x31, 0x32 };
+        unsigned before[2] = { s.frames_rx[0], s.frames_rx[1] };
+        sim_send_from_client(&s, 0, UR_INPUT, 2u, 1u, batch, 2u | 0x40u);
+        sim_drain_to_clients(&s);
+        assert(!ur_frame(&s.room.history, 1u, 0) && !ur_frame(&s.room.history, 2u, 0));
+        assert(s.frames_rx[0] == before[0] && s.frames_rx[1] == before[1]);
+        sim_send_from_client(&s, 0, UR_INPUT, 2u, 1u, batch, 0);
+        sim_drain_to_clients(&s);
+        assert(!ur_frame(&s.room.history, 1u, 0) && ur_frame(&s.room.history, 2u, 0)->pads[0] == 0x21);
+
         /* UR_FETCH frame 0 */
         sim_send_from_client(&s, 0, UR_FETCH, 0, 0, NULL, 0);
         sim_drain_to_clients(&s);
@@ -172,12 +188,13 @@ int main(void) {
         assert(s.oob_rx[1] == 1);
 
         /* Spoofed source IP rejected */
-        uint8_t spoof[UR_PACKET_MAX];
+        uint8_t spoof[UV3_PACKET_MAX];
         ur_core_addr_t bad_src = { {10, 0, 0, 99}, 59999u };
         UrRoomCorePlatform pl = sim_plat(&s);
-        assert(ur_seal(spoof, s.clients[0].key, 0, s.clients[0].match, 0,
-                       UR_LEAVE, s.clients[0].seq + 10, 0, 0, 2, NULL));
-        assert(ur_core_receive(&s.room, &pl, spoof, UR_SIZE(spoof), &bad_src) == 1);
+        int spoof_n = uv3_seal_fields(spoof, s.clients[0].key, 0, s.clients[0].match, 0,
+                                      UR_LEAVE, s.clients[0].seq + 10, 0, 0, 2, NULL, NULL, 0);
+        assert(spoof_n > 0);
+        assert(ur_core_receive(&s.room, &pl, spoof, (size_t)spoof_n, &bad_src) == 1);
         assert(s.room.ended == 0);
 
         /* Valid UR_LEAVE ends room for both */
@@ -238,6 +255,14 @@ int main(void) {
         UrRoomCorePlatform pl = sim_plat(&s);
         assert(uc_begin(&s.clients[2], bad_cfg, nonce, 1000, req) == 1);
         const uint8_t ap_ip[4] = { 192, 168, 4, 1 };
+        assert(ur_core_open(&s.room, &pl, req, ap_ip, 43810u, tkt) != 0 && tkt[5] == 4u);
+
+        /* A one-sample console cannot enter a redundant room */
+        memcpy(bad_cfg, cfg, UR_CONFIG);
+        bad_cfg[18] = 2u;
+        uc_reset(&s.clients[2]);
+        tkt[5] = 0;
+        assert(uc_begin(&s.clients[2], bad_cfg, nonce, 1000, req) == 1);
         assert(ur_core_open(&s.room, &pl, req, ap_ip, 43810u, tkt) != 0 && tkt[5] == 4u);
 
         sim_join(&s, 1, cfg);

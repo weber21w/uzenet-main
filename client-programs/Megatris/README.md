@@ -26,8 +26,8 @@ shown above the wells. Both screens keep the same board order. Account names
 appear beneath the wells (up to 12 characters, uppercase using the existing
 font). Names are drawn directly from the UART reply into row 27 after the
 playfield loads; no name buffer or additional static SRAM is allocated. The
-matchmaking-ready byte is reused as the name lookup seat. Each optional lookup
-times out after one second, so unavailable names do not block a match. CONTINUE
+matchmaking-ready byte is reused as the name lookup seat. The two optional
+lookups share one second, so unavailable names do not block a match. CONTINUE
 loads and fetches names again for the next opponent. Online rounds
 start at level 20, with ghost enabled, DAS 8 and APR 4 for both players. These
 rules are fixed so local options cannot create different simulations; local
@@ -64,7 +64,9 @@ become available after the complete hash verifies. The authenticated ordered
 stream delivers each record once, preventing duplicate garbage credit. Cancellation uses
 only garbage already accepted by that well; it does not predict future attacks.
 Final records stop both owners and must
-verify before results are shown. A full retained-input buffer applies bounded
+verify before results are shown. An owner more than 12 ticks ahead of the other
+player skips one frame in eight until the lead shrinks, so delay or a paused
+peer never stops play outright. A full retained-input buffer applies bounded
 backpressure; a long outage can still pause play and eventually disconnect.
 This is independent simulation with delayed opponent replay, not rollback.
 A round is bounded to 65,535 owner ticks (about 18 minutes at 60 Hz); exhausting
