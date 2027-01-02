@@ -5,6 +5,9 @@ The Coprocessor provides three audio engines: a programmable **32-voice synthesi
 > [!NOTE]
 > **One Unified Synth Instead of Hardcoded Sound Chips**: Rather than baking separate NES, Game Boy, C64 SID, YM2149, OPL2, and SNES SPC700 emulators into firmware, the 32-voice APU distills the universal building blocks they all share (variable pulse, tri/saw, configurable LFSR noise, wavetable, PCM/ADPCM/BRR4, ADSR, state-variable filter, echo, and cycle-stamped pin integration) and pairs them with declarative `APU_MMIO_BIND` routing. Both original Uzebox games and guest-CPU targets drive the exact same flexible engine.
 
+> [!TIP]
+> **Deep Dive on `BRRX` (1-, 2-, 3-, and 4-Bit Block Audio)**: See [BRRX_AUDIO.md](BRRX_AUDIO.md) for the complete `BRR1`–`BRR4` specification, measured SNR/bitrate benchmarks against `dconvert` Precedent Scaling ADPCMx, UzeNet Radio ADPCM, `ADPCM4/2_FAST16`, and IMA ADPCM, ATmega644 HSYNC vs. buffered VBlank implementation architectures, and UzeMic / Voice Chat codec selection.
+
 ---
 
 ## 1. 64-Voice Programmable APU (`0x78..0x7D`)
@@ -89,3 +92,5 @@ Powers real-time voice chat (e.g., MegaBomber Voice Chat with Port 2 UzeMic) and
 | `0x75` | `VOICE_STATUS` | `VOICE_STATUS (0xE1)` | Query active speakers, link quality, jitter buffer fill |
 | `0x76` | `VOICE_CLIP` | `ACK` | Play short voice clip / chime |
 | `0x77` | `VOICE_DIAL` | `VOICE_DIAL (0xE3)` | PSTN Phone Gateway (`INFO`, `CALL`, `HANGUP`, `DTMF`, `POLL` daily quota) |
+
+For voice codec bandwidth/SNR comparisons (`IMA4`, `PCM8`, `BRR2`, `BRR3`) across ATtiny85 UzeMic, ESP8266 UDP, and AVR downlink hops, see [BRRX_AUDIO.md](BRRX_AUDIO.md).

@@ -71,6 +71,13 @@
           "baseDir": "custom-firmware/docs/coproc/"
         },
         {
+          "slug": "brrx-audio",
+          "title": "Bit Rate Reduction X (BRR1–4)",
+          "file": "pages/brrx-audio.md",
+          "github": "custom-firmware/docs/coproc/BRRX_AUDIO.md",
+          "baseDir": "custom-firmware/docs/coproc/"
+        },
+        {
           "slug": "coproc-vm",
           "title": "16-Bit VM & vmcc Compiler",
           "file": "pages/coproc-vm.md",

@@ -15,6 +15,7 @@
 		"COPROC_GRAPHICS.md": "coproc-graphics",
 		"COPROC_COMPUTE.md": "coproc-compute",
 		"COPROC_AUDIO.md": "coproc-audio",
+		"BRRX_AUDIO.md": "brrx-audio",
 		"COPROC_VM.md": "coproc-vm",
 		"COPROC_CPUS.md": "coproc-cpus",
 		"COPROC_SYSTEM.md": "coproc-system",
