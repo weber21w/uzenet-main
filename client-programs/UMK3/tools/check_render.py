@@ -8,6 +8,7 @@ from pathlib import Path
 from native_picture import asset_dir
 import numpy as np
 from native_fixture import Scene
+from check_sprite_cache import shot_cache
 
 
 def exercise(api,symbols,reset,only_logic=False,roster=(1,2,3,5),presentations=36,profile_fighter=1):
@@ -34,8 +35,7 @@ def exercise(api,symbols,reset,only_logic=False,roster=(1,2,3,5),presentations=3
             if l>=r or t>=b:return
             src=image[t-y:b-y,l-x:r-x];dst=expected[t:b,l:r];dst[src!=0]=src[src!=0]
         slots=symbols.get('mk_shot_slots',5)
-        shots=raw('mk_shot_draw',slots*6);flags=raw('shot_draw_flip',slots)
-        sx=struct.unpack('<'+'h'*slots,raw('shot_draw_x',slots*2));sy=struct.unpack('<'+'h'*slots,raw('shot_draw_y',slots*2))
+        shots,sx,sy=shot_cache(scene);flags=raw('shot_draw_flip',slots)
         def shot(p):
             address,w,h=struct.unpack_from('<IBB',shots,p*6)
             if not h:return
@@ -210,7 +210,7 @@ def exercise(api,symbols,reset,only_logic=False,roster=(1,2,3,5),presentations=3
                     t=1-p;pair('mk_action',t,14);pair('mk_stun',t,250);words('mk_prop_y',t,-500);pair('mk_launch_height',t,255)
                     words('mk_projectile_x',p,(scene.camera()>>16)+160);words('mk_projectile_y',p,-40)
                     run('Row')
-                    shot=api.memory('SRAM',(symbols['mk_shot_draw']&4095)+p*6,6)
+                    shot=api.memory('SRAM',(symbols['mk_shot_draw']&4095)+p*symbols.get('mk_shot_stride',6),6)
                     assert shot[4] and shot[5],('projectile fixture did not capture visible artwork',f,p,face,list(shot))
                     pair('mk_projectile',p,0);pair('mk_projectile_flip',p,1-face)
                     scene.set_camera(scene.camera()+(8<<16))

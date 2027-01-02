@@ -26,7 +26,9 @@ static void PsxReactionCancel(u8 i){react_edge[i]=react_pending[i]=mk_reaction[i
 static u8 PsxCaughtNet(u8 i){return react_edge[i]&64;}
 static __attribute__((noinline)) s32 PsxFullY(u8 i){return (s32)mk_prop_y[i]*65536L+mk_jump_fraction[i];}
 static __attribute__((noinline)) u8 PsxDrawHeight(s16 y){
-    u16 h=y<0?-(s32)y*2/3:0;return h>255?255:h;
+    if(y>=0)return 0;
+    if(y<=-383)return 255;
+    return -ProjectY(y);
 }
 static void PsxReactionY(u8 i,s32 y){
     mk_prop_y[i]=y>>16;mk_jump_fraction[i]=y;
@@ -278,9 +280,11 @@ static u8 PsxReactionDispatch(u8 i){
         mk_strike_kind[i]=18;StartAction(i,next==253?ACT_RUSH:ACT_THROWN);
         mk_no_block[i]=noBlock;mk_unthrowable[i]=noFlip;attack_facing[i]=face;
     }else if(next>=254){
-        if(next==254)AudioHit(MK_CLONE_FREEZE_SFX,1-i);
+        u8 blast=next==254;
+        if(blast)AudioHit(MK_CLONE_FREEZE_SFX,1-i);
         if(mk_action[i]==ACT_FROZEN){react_pending[1-i]=255;PsxFreezeWake(i);}
         else PsxFreezeStart(i);
+        if(blast)freeze_pending=1;
     }else PsxReactionStart(i,((next&127)-1)|(next&128));
     return 1;
 }

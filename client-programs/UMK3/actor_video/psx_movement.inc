@@ -52,6 +52,6 @@ static void NativeJumpPhysics(void){
             s32 y=JumpFlight(age);u16 fraction=y;
             mk_native_y[i]=(s8)(y>>16)+(mk_jump_fraction[i]>(u16)(65535-fraction));
         }else mk_native_y[i]=0;
-        mk_jump_height[i]=mk_native_y[i]<0?-(s16)mk_native_y[i]*2/3:0;
+        mk_jump_height[i]=mk_native_y[i]<0?-ProjectY(mk_native_y[i]):0;
     }
 }

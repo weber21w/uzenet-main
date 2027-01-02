@@ -4,6 +4,7 @@ from pathlib import Path
 from native_picture import asset_dir
 from native_picture import Pictures
 from native_fixture import Scene
+from check_sprite_cache import shot_cache
 from psx_assets import Disc,Fighter
 from psx_backgrounds import Arena
 from source_sky_ice import projectile
@@ -195,7 +196,7 @@ def exercise_pixels(api,symbols,reset):
             a,w,h,x,y,face=shot;im=image(a,w,h);blend(expected,im[:,::-1] if face else im,x,y)
         # The source keeps a caster-side slave through field38, after the
         # independent falling child has already been released on field21.
-        cached=raw('mk_shot_draw',30);sx=struct.unpack('<5h',raw('shot_draw_x',10));sy=struct.unpack('<5h',raw('shot_draw_y',10));flags=raw('shot_draw_flip',5)
+        cached,sx,sy=shot_cache(s);flags=raw('shot_draw_flip',5)
         for slot in range(2,5):
             a,w,h=struct.unpack_from('<IBB',cached,slot*6)
             if h:
@@ -224,9 +225,9 @@ def exercise_pixels(api,symbols,reset):
                             shot=(picture['offset'],width,height,x,y,face)
                         run('Row')
                         if shot:
-                            cached=api.memory('SRAM',(symbols['mk_shot_draw']&4095)+p*6,6)
+                            cached=api.memory('SRAM',(symbols['mk_shot_draw']&4095)+p*symbols.get('mk_shot_stride',6),6)
                             assert struct.unpack('<IBB',cached)==(picture['offset'],width,height),'sky-ice script chose wrong native projectile bitmap'
-                            assert struct.unpack('<hh',raw('shot_draw_y',4))[p]==y,'signed sky-ice screen root differs from native projection'
+                            assert shot_cache(s)[2][p]==y,'signed sky-ice screen root differs from native projection'
                         # The game clears both together; alone, sky_break times an impact picture.
                         pair('mk_projectile',p,0);pair('sky_break',p,0);run('mk_presented');compare(shot)
                         if age<48:assert Pictures.shown(s,p)==actor[age],'sky-ice caster selected wrong native picture'

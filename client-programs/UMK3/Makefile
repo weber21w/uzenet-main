@@ -139,6 +139,7 @@ check-native-models:
 	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_jump_poses_avr.py --candidate $(BUILD_DIR)
 	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_shot_phases_avr.py --candidate $(BUILD_DIR)
 	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_row_blit_avr.py --candidate $(BUILD_DIR)
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_draw_height_avr.py --candidate $(BUILD_DIR)
 	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_hud_rows_avr.py --candidate $(BUILD_DIR)
 	$(PYTHON) tools/check_loading_irq_avr.py --artifacts $(BUILD_DIR) --report $(BUILD_DIR)/loading-irq-avr-checks.json
 	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_blood_origin_avr.py --candidate $(BUILD_DIR)

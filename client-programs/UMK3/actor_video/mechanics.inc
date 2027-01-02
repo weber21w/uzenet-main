@@ -37,10 +37,12 @@ _Static_assert(sizeof(FATFS)+80<=122,"Third command age overlaps frozen shading"
 __asm__(".global mk_motion_third_age\n.set mk_motion_third_age, walk_cache+122");
 volatile u8 mk_input_phase,mk_input_tick;
 typedef struct __attribute__((packed)){u32 offset;u8 width,height;} PsxShotDraw;
+typedef struct __attribute__((packed)){PsxShotDraw draw;s16 x,y;} SpriteDraw;
+_Static_assert(sizeof(SpriteDraw)==10,"Captured sprite ABI");
 /* FATFS and its frozen-pixel scratch end before this resident drawing cache. */
 enum { SHOT_DRAW_SLOTS=5 };
-__asm__(".global mk_shot_slots\n.set mk_shot_slots,5");
-PsxShotDraw shot_draw[SHOT_DRAW_SLOTS] __asm__("mk_shot_draw");
+__asm__(".global mk_shot_slots\n.set mk_shot_slots,5\n.global mk_shot_stride\n.set mk_shot_stride,10");
+SpriteDraw shot_draw[SHOT_DRAW_SLOTS] __asm__("mk_shot_draw");
 /* Independent frozen copies do not consume either free-projectile slot.
  * X is the full translated native root; Y is relative to Sub-Zero's floor. */
 typedef struct __attribute__((packed)){s32 x,y;u16 picture;u8 age,death;} MkClone;
@@ -54,8 +56,8 @@ MkBomb mk_bomb[2]; /* flags: facing bit0, owner bit1, spent collision bit2 */
 _Static_assert(sizeof(MkBomb)==11,"Independent bomb state ABI");
 static u8 BombLive(const MkBomb *b){return b->age&&b->age<=PSX_BOMB_FIELDS+1+PSX_BOMB_STRIKES&&!(b->flags&4);}
 static u8 PsxBombCast(u8 i){return mk_fighter[i]==4&&mk_strike_kind[i]>=13;}
-static u8 ShotWidth(u8 i){return shot_draw[i].width;}
-static u8 ShotHeight(u8 i){return shot_draw[i].height;}
+static u8 ShotWidth(u8 i){return shot_draw[i].draw.width;}
+static u8 ShotHeight(u8 i){return shot_draw[i].draw.height;}
 /* Once a shot is gone, sky_break times its impact picture. Records 7..9 hold
  * Kano, Sub-Zero and Sonya art; 11 and 12 share the explosion that ends
  * Liu's dragon and Sektor's rockets. */
@@ -125,6 +127,7 @@ static void PairedContact(u8 i,u8 blocked);
 #include "psx_normals.inc"
 #include "psx_casts.inc"
 #include "psx_collision.inc"
+#include "freeze_state.inc"
 #include "psx_reactions.inc"
 #include "psx_actions.inc"
 static void PsxTakeoverStop(u8 i){

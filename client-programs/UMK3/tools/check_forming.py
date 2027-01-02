@@ -3,6 +3,7 @@ import json,os,re,struct
 import numpy as np
 from native_picture import asset_dir
 from native_fixture import Scene
+from check_sprite_cache import shot_cache
 from source_projectiles import phase as flight_phase
 
 def exercise(api,symbols,reset):
@@ -21,7 +22,8 @@ def exercise(api,symbols,reset):
   if l>=r or t>=b:return
   src=image[t-y:b-y,l-x:r-x];target=dst[t:b,l:r];target[src!=0]=src[src!=0]
  def compare(drawn,r,p,age,face,extra):
-  expected=s.background().copy();cached=raw('mk_shot_draw',30);xs=struct.unpack('<5h',raw('shot_draw_x',10));ys=struct.unpack('<5h',raw('shot_draw_y',10));flags=raw('shot_draw_flip',5)
+  if 'freeze_draw_count' in symbols:assert raw('freeze_draw_count',1)==b'\0','Unisolated native foreground effect'
+  expected=s.background().copy();cached,xs,ys=shot_cache(s);flags=raw('shot_draw_flip',5)
   pose=r['program']['poses'][age] if age<len(r['program']['poses']) else None;slot=p+2
   if pose is None:assert cached[slot*6+5]==0,(r['program']['kind'],p,age,'forming object survived native delete')
   else:
@@ -57,6 +59,9 @@ def exercise(api,symbols,reset):
   assert cached[5] and cached[11],'forming draw displaced a free projectile'
   if extra=='bombs':assert all(cached[n*6+5] for n in range(5)),'fifth live object was dropped'
  def setup(r,p,face,age,extra):
+  # Injected clones can contact actors between captures. Isolate this
+  # forming-object oracle from the independently tested foreground bursts.
+  if 'mk_freeze_count' in symbols:s.store('mk_freeze_count',[0])
   f=(1,2,3,5)[r['slot']];t=1-p;camera=s.camera()>>16
   fighters=[f,f];fighters[t]=4 if extra=='bombs' else 2 if extra=='clone' else f
   s.store('mk_fighter',fighters);s.store('mk_roster',fighters);s.store('mk_action',[11 if n==p else 0 for n in (0,1)])

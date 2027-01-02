@@ -165,6 +165,8 @@ def main():
             write('shot_fraction',[0]*4);write('mk_projectile_y',[0]*4)
             write('mk_stamina',[48,48]);write('mk_command_velocity',[0]*8);write('mk_object_velocity',[0]*8);write('position_fraction',[0,0])
             write('mk_psx_fraction',[83,83]);write('mk_motion_remainder',[0]*4);write('mk_jump_fraction',[0]*4)
+            if 'mk_freeze_count' in symbols:write('mk_freeze_count',[0])
+            if 'freeze_pending' in symbols:write('freeze_pending',[0])
             for _ in range(3):run('mk_presented')
         if options.feature:
             report['feature']=__import__('check_'+options.feature).exercise(api,symbols,reset)

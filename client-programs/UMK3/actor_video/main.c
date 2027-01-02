@@ -177,6 +177,7 @@ static void ComboReset(u8 i);
 static void BloodHit(u8 target,u8 flip,u8 heavy,u8 low);
 static void BloodStep(void);
 static void BloodReset(void);
+static __attribute__((noinline)) s16 ProjectY(s16 y){return y*2/3;}
 #include "fighters.inc"
 #if MK_NETWORK || !MK_NATIVE_CPU
 #define CpuOwns(i) 0
@@ -200,6 +201,7 @@ static void CpuRapidContact(u8 i);
 static void WorldRow(u8 lo,u8 hi);
 #include "hud.inc"
 #include "projectiles.inc"
+#include "freeze_draw.inc"
 #include "blood.inc"
 #if MK_NETWORK
 #include "network.inc"
@@ -345,7 +347,7 @@ static void Simulation(void){
     mk_game_ticks++;ShakeStep();
     if(++mk_world_tick==MK_WORLD_PERIOD)mk_world_tick=0;
     for(u8 i=0;i<2;i++)PsxObjectPicture(i,0);
-    BloodStep();BannerStep();
+    BloodStep();BannerStep();FreezeStep();
     BossControls();
 #if !MK_NETWORK && !MK_NATIVE_CPU
     /* The adapted controller emits pad edges, before this field's snapshot. */
@@ -412,6 +414,7 @@ static void Simulation(void){
         }
 
         FighterPose(i,movement[i]);PsxObjectPicture(i,0);
+        if(freeze_pending){freeze_pending=0;FreezePlayer(i);} /* Child runs after its fighter yields. */
         CloneStep(i);ChildVisits(i);PsxCornerTransfer();
         AudioService(); /* Keep the 25 ms decoder rings fed during catch-up. */
     }
@@ -507,7 +510,7 @@ SIZE_TUNED("no-tree-vrp,no-tree-ter") static void Prepare(void){
         draw_address[i]=p.offset;
         SpiAddress bound_address=p.offset+(u16)(p.width/2)*p.height;
         mk_draw_air[i]=0;
-        s16 h=PsxUsesPropY(i)?-mk_prop_y[i]*2/3:mk_native_jump[i]?-(s16)mk_native_y[i]*2/3:mk_launch_height[i]?mk_launch_height[i]:mk_jump_height[i];
+        s16 h=PsxUsesPropY(i)?-ProjectY(mk_prop_y[i]):mk_native_jump[i]?-ProjectY(mk_native_y[i]):mk_launch_height[i]?mk_launch_height[i]:mk_jump_height[i];
         /* Positive native Y (including the final collapse body adjustment)
            must reach scanout too. Zero elevation needs no span translation. */
         {
@@ -531,7 +534,7 @@ SIZE_TUNED("no-tree-vrp,no-tree-ter") static void Prepare(void){
     full=!valid[back-61]||buffer_stage[back-61]!=stage||buffer_camera[back-61]!=(s16)(mk_camera>>17);
     hud_dirty=full;
     hud_round=mk_round_wins[0]|(mk_round_wins[1]<<2);
-    BannerPrepare();ProjectilePrepare();BloodPrepare();
+    BannerPrepare();ProjectilePrepare();BloodPrepare();FreezePrepare();
     draw_shown[0]=stage;
     for(u8 i=0;i<2;i++){draw_shown[1+i]=x[i];draw_shown[5+i]=flip[i];draw_shown[7+i]=mk_fighter[i];}
     if(buffer_round[back-61]!=hud_round||buffer_timer[back-61]!=draw_timer)hud_dirty=1;
@@ -549,9 +552,10 @@ SIZE_TUNED("no-tree-vrp,no-tree-ter") static void Prepare(void){
     ReptilePrepare();
 }
 static void Span(u8 lo,u8 hi){
+    span_left=lo;span_right=hi;
     u8 n=(hi-lo)/2;u16 offset=(u16)line*80+lo/2;
     WorldRow(lo,hi);
-    ProjectileBlit(lo,hi,1); /* MKPROP clone Z0, behind the fighter objects. */
+    ProjectileBlit(1); /* MKPROP clone Z0, behind the fighter objects. */
     if(line>=15&&line<126)for(u8 layer=0;layer<2;layer++){
         u8 i=layer^draw_front^1;
         if(line<draw_y[i]||line>=draw_y[i]+draw_height[i])continue;
@@ -564,7 +568,8 @@ static void Span(u8 lo,u8 hi){
         if(draw_frozen&(1<<i))FrozenBlit(a,dst,bytes|(mirror<<7));
         else (mirror?WalkSpiBlitMirror:WalkSpiBlit)(a>>16,(u16)a,dst,bytes);
     }
-    ProjectileBlit(lo,hi,0);
+    ProjectileBlit(0);
+    FreezeBlit();
     if(effects_dirty&2)BloodBlit(lo,hi);
     BannerBlit(lo,hi);
     SpiRamWriteFrom(back,offset,row,n);
@@ -585,6 +590,7 @@ SIZE_TUNED("no-ssa-phiopt") static void Row(void){
         if(WorldDirty()){lo[0]=0;hi[0]=160;}
         if(effects_dirty&1)ProjectileBounds(&lo[0],&hi[0]);
         if(effects_dirty&2)BloodBounds(&lo[0],&hi[0]);
+        FreezeBounds(&lo[0],&hi[0]);
         if(lo[0]<=hi[1]&&lo[1]<=hi[0])Span(lo[0]<lo[1]?lo[0]:lo[1],hi[0]>hi[1]?hi[0]:hi[1]);
         else{if(hi[0]>lo[0])Span(lo[0],hi[0]);if(hi[1]>lo[1])Span(lo[1],hi[1]);}
     }
@@ -596,7 +602,7 @@ static void Present(void){
     BloodPresent();
     for(u8 i=0;i<SHOT_DRAW_SLOTS;i++){
         ShotHistory *h=&shot_history[back-61][i];
-        memcpy(h->bounds,shot_bounds[i],2);h->y=shot_draw_y[i];h->height=ShotHeight(i);
+        memcpy(h->bounds,shot_bounds[i],2);h->y=shot_draw[i].y;h->height=ShotHeight(i);
     }
     memcpy(buffer_health[back-61],hud_health,2);
     buffer_round[back-61]=hud_round;buffer_timer[back-61]=draw_timer;

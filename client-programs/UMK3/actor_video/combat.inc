@@ -197,7 +197,7 @@ static void CombatReset(void){
     mk_clone_stamp[0]=mk_clone_stamp[1]=0;
     react_pending[0]=react_pending[1]=0;dispatch_first=(MK_NETWORK?mk_game_ticks:GetVsyncCounter())&1;
     damage_fraction[0]=damage_fraction[1]=60;
-    BloodReset();
+    BloodReset();FreezeReset();
     for(u8 i=0;i<2;i++){
         mk_button_mode[i]=1;mk_unthrowable[i]=0;
         mk_stamina[i]=PSX_FULL_STAMINA;NativeStop(i);

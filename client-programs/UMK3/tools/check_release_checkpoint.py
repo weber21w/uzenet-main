@@ -51,6 +51,11 @@ def main():
      shard_cases.extend(part['throws']['cases'])
     assert d['throws']['cases']==shard_cases,'Throw aggregate must contain every checked shard case'
    if name=='forming':assert d['feature']['smoke'] is False,'Full forming matrix required'
+   if name=='freeze-blast':
+    fx=d['feature'];assert len(fx['cases'])==40 and fx['painted_pixels']>0
+    assert [r['effects'] for r in fx['cases'] if 'display_hz' in r]==[1,3,6]
+   if name=='freeze-pause':assert d['feature']['logic_and_effect_frozen'] and d['feature']['captured_descriptors_preserved']
+   if name=='freeze-cadence':assert [r['burst_drawing'] for r in d['feature']['cases']]==[False,True]
    if name=='pause-pixels':
     assert [(r['stage'],r['choice']) for r in d['feature']['cases']]==[(s,c) for s in range(11) for c in range(3)] and d['feature']['logic_frozen_while_paused'],'All pause palettes/choices required'
    if name=='quick-audio':
@@ -74,6 +79,7 @@ def main():
    if name=='swipe':assert d['stack_probe']['enabled'],'The reproduced deepest collision path requires an instruction-level stack probe'
    for path,expected in scenario['checker_sources'].items():
     if case_checker(path,options):assert digest(ROOT/path)==expected,('Checker changed since validation',path)
+ height=checked('draw-height-avr-checks.json');assert height['cases']==65536 and height['checker_sha256']==digest(ROOT/'tools/check_draw_height_avr.py')
  for name in ['row-blit-avr','hud-rows-avr','shot-phases-avr','loading','audio-priority-avr','damage-avr','protection-reactions-avr','coordinate-avr','height-selection-avr','ground-cache-avr','ground-all-avr','jump-poses-avr','flying-distance-avr','button-clock-avr','cooldowns-avr','bomb-paths-avr','copied-y-avr']:
   checked(name+'-checks.json')
  hud=checked('hud-rows-avr-checks.json');assert hud['cases']==1089 and hud['checker_sha256']==digest(ROOT/'tools/check_hud_rows_avr.py')

@@ -4,6 +4,7 @@ from pathlib import Path
 from native_picture import asset_dir
 import numpy as np
 from native_fixture import Scene
+from check_sprite_cache import shot_cache
 from source_projectiles import phase
 
 
@@ -33,7 +34,7 @@ def exercise(api,symbols,reset):
         packed=np.frombuffer(api.memory('SPIRAM',val('walk_front')*65536,10240),np.uint8).reshape(128,80)
         actual=np.stack((packed>>4,packed&15),axis=-1).reshape(128,160)
         differences=int(np.count_nonzero(actual[15:126]!=expected[15:126]))
-        if differences:np.savez(out/'clipping-view-diff.npz',actual=actual,expected=expected,cache=np.frombuffer(raw('mk_shot_draw',30),np.uint8),actions=list(raw('mk_action')),breaking=list(raw('sky_break')),round=list(raw('mk_round_state')),banner=list(raw('mk_banner',1)))
+        if differences:np.savez(out/'clipping-view-diff.npz',actual=actual,expected=expected,cache=np.frombuffer(shot_cache(s)[0],np.uint8),actions=list(raw('mk_action')),breaking=list(raw('sky_break')),round=list(raw('mk_round_state')),banner=list(raw('mk_banner',1)))
         return differences
     for f in (1,2,3,5):
         record=next(r for r in records if r['engine_slot']==f)

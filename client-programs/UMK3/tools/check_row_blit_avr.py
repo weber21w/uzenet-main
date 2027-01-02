@@ -24,6 +24,7 @@ for x in range(-200,202,2):
   for lo,hi in ((0,160),(0,40),(40,100),(100,160),(50,50)):
    for flags in (0,2):
     address=0x12340;c.mem[256:4352]=bytes(4096);c.r[:]=[0]*32;c.r[22:26]=list(address.to_bytes(4,'little'));c.r[20:22]=list((x&65535).to_bytes(2,'little'));c.r[18]=width;c.r[16]=lo;c.r[14]=hi;c.r[12]=flags
+    if 'span_left' in c.sym:c.mem[c.sym['span_left']]=lo;c.mem[c.sym['span_right']]=hi;c.r[16]=flags
     c.calls=[];c.stack=[];c.c=c.z=c.t=c.s=c.n=0;c.mem[0x5d:0x5f]=bytes([255,16]);c.run(c.sym['RowBlit'],-1)
     left=max(lo,x);right=min(hi,x+width);seen=None
     if c.pc in c.breakpoints:

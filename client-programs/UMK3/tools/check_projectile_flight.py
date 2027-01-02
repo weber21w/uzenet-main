@@ -4,6 +4,7 @@ from pathlib import Path
 from native_picture import asset_dir
 import numpy as np
 from native_fixture import Scene
+from check_sprite_cache import shot_cache
 from source_projectiles import phase,initial,first_advance,preflight,FIGHTERS,VELOCITIES
 from psx_assets import Disc,Fighter
 from source_geometry import multipart_bounds,world_hurt
@@ -54,7 +55,7 @@ def exercise(api,symbols,reset):
         x=((signed('mk_projectile_x',p)-(scene.camera()>>16)+dx)//2)&~1
         y=114+int(signed('mk_projectile_y',p)*2/3)+dy
         run('mk_presented')
-        assert (signed('shot_draw_x',p),signed('shot_draw_y',p))==(x,y),(f,p,age,'native root projection')
+        assert (shot_cache(scene)[1][p],shot_cache(scene)[2][p])==(x,y),(f,p,age,'native root projection')
         off=picture['offset'];expected=unpack(assets[off:off+w*h//2],w,h)
         if face:expected=expected[:,::-1]
         actual=unpack(api.memory('SPIRAM',val('walk_front')*65536,10240),160,128)

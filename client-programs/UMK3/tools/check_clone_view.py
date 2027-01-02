@@ -8,6 +8,7 @@ from pathlib import Path
 from native_picture import asset_dir
 import numpy as np
 from native_fixture import Scene
+from check_sprite_cache import shot_cache
 
 
 def exercise(api,symbols,reset):
@@ -17,7 +18,11 @@ def exercise(api,symbols,reset):
     cases=[];ice=np.asarray([0,1,*([3]*13),15],np.uint8)
     def raw(n,c):return s.raw(n,c)
     def word(n):return int.from_bytes(raw(n,2),'little')
-    def run(n):api.command('STEP_INTO');api.command(f'RUN_TO {symbols[n]//2}');api.wait()
+    def run(n):
+        api.command('STEP_INTO');api.command(f'RUN_TO {symbols[n]//2}');api.wait()
+        # This fixture isolates captured copies and shots. Native bursts have
+        # their own hook/lifetime/pixel tests and must not obscure this pass.
+        if n=='mk_world_clock_ready' and 'mk_freeze_count' in symbols:s.store('mk_freeze_count',[0])
     def unpack(a,w,h):
         b=np.frombuffer(bank[a:a+w*h//2],np.uint8).reshape(h,w//2)
         return np.stack((b>>4,b&15),axis=-1).reshape(h,w)
@@ -28,7 +33,7 @@ def exercise(api,symbols,reset):
     def compare(objects,camera):
         expected=s.background().copy();xs=struct.unpack('<hh',raw('draw_x',4));ys=raw('draw_y',2);ws=raw('draw_width',2);hs=raw('draw_height',2);addresses=struct.unpack('<II',raw('draw_address',8));frozen=raw('draw_frozen',1)[0]
         slots=symbols.get('mk_shot_slots',4)
-        cached=api.memory('SRAM',symbols['mk_shot_draw']&4095,slots*6);shots_x=struct.unpack('<'+'h'*slots,raw('shot_draw_x',slots*2));shots_y=struct.unpack('<'+'h'*slots,raw('shot_draw_y',slots*2));faces=raw('shot_draw_flip',slots)
+        cached,shots_x,shots_y=shot_cache(s);faces=raw('shot_draw_flip',slots)
         modern=slots==5
         first=raw('draw_clone_first',1)[0]
         order=[first,1-first]

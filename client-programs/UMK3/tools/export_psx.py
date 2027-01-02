@@ -731,6 +731,19 @@ def main():
     export_timer_bits(OUT,allocate)
     from source_jump import export as export_jump_poses,FIELDS as JUMP_POSE_FIELDS
     jump_poses_address=export_jump_poses(OUT,exe,sources,throw_maps,allocate)
+    from source_freeze_blast import recover as recover_freeze_blast
+    freeze=recover_freeze_blast(exe,sources[1])
+    freeze['art']=shot_record(sources[1],freeze['raw_frames'],sources[1].frame_palette(freeze['raw_frames'][0]),255,3,0,track_palette=False)
+    freeze['center_storage']='existing native hurt-box tables'
+    pictures=freeze['art']['pictures']
+    freeze['expanded_frame_bytes']=9
+    freeze['expanded_frames']=allocate(b''.join(struct.pack('<IBBhb',p['offset'],p['width'],p['height'],*p['origin']) for p in pictures for _ in range(freeze['hold_fields'])))
+    low=min((((q+p['origin'][0])>>1)&~1)-((q>>1)&~1) for p in pictures for q in range(4))
+    high=max((((q+p['origin'][0])>>1)&~1)-((q>>1)&~1)+p['width'] for p in pictures for q in range(4))
+    top=min(p['origin'][1] for p in pictures);bottom=max(p['origin'][1]+p['height'] for p in pictures)
+    freeze['screen_bounds']=[low,high,top,bottom]
+    (OUT/'freeze-blast.json').write_text(json.dumps(freeze,indent=2)+'\n')
+    (OUT/'psx_freeze_assets.h').write_text('#pragma once\n#define PSX_FREEZE_BLAST_FRAMES %dUL\n#define PSX_FREEZE_BLAST_FIELDS %d\n'%(freeze['expanded_frames'],freeze['lifetime_fields']))
     assets=OUT/'assets.h'
     assets.write_text(re.sub(r'(#define MK_ASSET_BYTES )\d+UL',r'\g<1>'+str(len(blob))+'UL',assets.read_text()))
     (OUT/'MK.DAT').write_bytes(blob)

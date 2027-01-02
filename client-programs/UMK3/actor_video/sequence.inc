@@ -2,9 +2,11 @@
 #include "sequence_assets.h"
 #include "psx_combo_message.h"
 static void FrozenBlit(SpiAddress a,u8 *dst,u8 n);
+static u8 span_left,span_right;
 /* Clip one packed source row (even x and width) to the span being composed. */
 /* frozen&2: a fighter picture (one stored orientation) drawn mirrored. */
-static __attribute__((noinline)) void RowBlit(SpiAddress a,s16 x,u8 width,u8 lo,u8 hi,u8 frozen){
+static __attribute__((noinline)) void RowBlit(SpiAddress a,s16 x,u8 width,u8 frozen){
+    u8 lo=span_left,hi=span_right;
     s16 l=x>lo?x:lo,r=x+width<hi?x+width:hi;
     if(r<=l)return;
     a+=(frozen&2?x+width-r:l-x)/2;u8 *dst=row+(l-lo)/2,n=(r-l)/2;
@@ -13,6 +15,23 @@ static __attribute__((noinline)) void RowBlit(SpiAddress a,s16 x,u8 width,u8 lo,
         void (*blit)(u8,u16,u8 *,u8)=frozen&2?WalkSpiBlitMirror:WalkSpiBlit;
         blit(a>>16,(u16)a,dst,n);
     }
+}
+/* Native projectiles and foreground effects share the same9-byte image
+ * directory. Rendering borrows the idle FATFS prefix, clear of saved velocity. */
+static __attribute__((noinline,noclone)) void SpriteRead(SpiAddress address,s16 x,s16 y,u8 face){
+    typedef struct __attribute__((packed)){PsxShotDraw draw;s16 x;s8 y;} NativeSprite;
+    NativeSprite *source=(NativeSprite *)walk_cache;
+    SpriteDraw *d=(SpriteDraw *)walk_cache;
+    Read(address,source,9);
+    s16 dx=face?-source->x-(s16)source->draw.width*2:source->x;
+    s16 top=114+ProjectY(y)+source->y;
+    d->x=((x+dx)>>1)&~1;d->y=top;
+}
+/* Captured projectile and effect pictures use the same clipped row path. */
+static __attribute__((noinline)) void SpriteBlit(const SpriteDraw *d,u8 flags,u8 skip){
+    u16 dy=(u16)line-(u16)d->y;if(dy>=d->draw.height)return;
+    u8 width=d->draw.width;
+    RowBlit(d->draw.offset+(u16)(u8)dy*(width/2)+skip/2,d->x+((flags&2)?0:skip),width-skip,flags);
 }
 /* MKFX fx_combo: "n HITS" and, ten fields later, "n% DAMAGE" slide in from
  * the attacker's side. The message borrows the banner rows and redraw history;
@@ -49,19 +68,19 @@ static void BannerPrepare(void){
 }
 /* As in SFA2 BannerX: odd/even raster rows approach from opposite sides. */
 static s16 BannerX(void){return 16+((line&1)?(s16)draw_slide:-(s16)draw_slide);}
-static void ComboBlit(u8 lo,u8 hi){
+static void ComboBlit(void){
     u8 y=line-52,second=y>=12,age=draw_slide,n=draw_combo[second];
     if(second){if(age<=10)return;age-=10;if(y>=24)return;}
     u8 off=age<PSX_COMBO_REST?psx_combo_slide[age]:age<=PSX_COMBO_EXIT?0:(u8)(age-PSX_COMBO_EXIT)*8;
     s16 x=draw_banner&1?4-(s16)off:PSX_COMBO_RIGHT+(s16)off;
-    RowBlit(PSX_COMBO_WORDS+(u16)y*32,x+16,64,lo,hi,0);
+    RowBlit(PSX_COMBO_WORDS+(u16)y*32,x+16,64,0);
     if(second)y-=12;
-    if(n>9)RowBlit(PSX_COMBO_DIGITS+(u16)(n/10*12+y)*4,x,8,lo,hi,0);
-    RowBlit(PSX_COMBO_DIGITS+(u16)(n%10*12+y)*4,x+8,8,lo,hi,0);
+    if(n>9)RowBlit(PSX_COMBO_DIGITS+(u16)(n/10*12+y)*4,x,8,0);
+    RowBlit(PSX_COMBO_DIGITS+(u16)(n%10*12+y)*4,x+8,8,0);
 }
 static void BannerBlit(u8 lo,u8 hi){
     if(!draw_banner||line<52||line>=76)return;
-    if(draw_banner&64){ComboBlit(lo,hi);return;}
+    if(draw_banner&64){ComboBlit();return;}
     s16 x=BannerX(),left=x>lo?x:lo,right=x+128<hi?x+128:hi;
     if(right>left){
         /* Span calls banners after frozen/projectile blits. Their shared

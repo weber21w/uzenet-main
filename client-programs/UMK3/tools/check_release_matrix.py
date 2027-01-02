@@ -23,6 +23,9 @@ MATRIX[0].append(('cpu-combos',['--feature','cpu_combos']))
 MATRIX[0].append(('hsync-audio',['--feature','hsync_audio']))
 MATRIX[0].extend([('cpu-plan',['--feature','cpu_plan']),('air-quick-audio',['--feature','air_quick_audio']),('air-quick-dual',['--feature','air_quick_dual'])])
 MATRIX[2].append(('world',['--world-only']))
+MATRIX[2].append(('freeze-blast',['--feature','freeze_blast']))
+MATRIX[0].append(('freeze-pause',['--feature','freeze_pause']))
+MATRIX[0].append(('freeze-cadence',['--feature','freeze_cadence']))
 def runtime_checker(path):
  # Instruction models and source tests run separately. Editing an unrelated
  # model fixture does not invalidate an actual full-emulator gameplay run.
@@ -35,6 +38,7 @@ def case_checker(path,options):
  if not runtime_checker(path):return False
  if name=='check_natural_matches.py':return options==['--feature','natural_matches']
  if name=='check_palette.py':return '--palette-only' in options
+ if name=='check_bomb_view.py':return options==['--feature','bomb_view']
  if name=='check_pause_pixels.py':return options==['--feature','pause_pixels']
  if name=='check_actor_clipping.py':return options==['--feature','actor_clipping']
  if name=='check_projectile_clipping.py':return '--native-case' in options and options[options.index('--native-case')+1]=='projectile-clipping'

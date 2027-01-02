@@ -7,7 +7,6 @@ typedef struct __attribute__((packed)){u8 bounds[2];s16 y;u8 height;} ShotHistor
 #define shot_history ((ShotHistory (*)[SHOT_DRAW_SLOTS])(bounds+PROJECTILE_HISTORY_OFFSET))
 _Static_assert(sizeof(ShotHistory)==5,"Projectile history ABI");
 _Static_assert(PROJECTILE_HISTORY_OFFSET+2*SHOT_DRAW_SLOTS*sizeof(ShotHistory)<=sizeof(bounds),"Projectile history exceeds inactive sector scratch");
-static s16 shot_draw_x[SHOT_DRAW_SLOTS],shot_draw_y[SHOT_DRAW_SLOTS];
 /* flags: face bit0, frozen clone bit1. */
 static u8 shot_draw_flip[SHOT_DRAW_SLOTS],shot_dirty;
 static u8 old_clone_slots[2],draw_clone_first;
@@ -23,7 +22,7 @@ static void ProjectilePrepare(void){
     u8 bomb=0,clone_slots=0;
     for(u8 i=0;i<SHOT_DRAW_SLOTS;i++){
         shot_bounds[i][0]=shot_bounds[i][1]=0;
-        shot_draw[i].width=shot_draw[i].height=0;
+        shot_draw[i].draw.width=shot_draw[i].draw.height=0;
         s16 left,top,x,y;u8 face,kind,phase,clone=0,p=i-2;
         if(i<2){
             kind=ShotKind(i);if(kind==255)continue;
@@ -47,21 +46,17 @@ static void ProjectilePrepare(void){
         if(clone){
             MkClone *c=&mk_clone[p];u16 image=c->picture;MkCombatPose pose;
             Read(PsxOwnAddress(1,psx_directories)+(image&0x7fff)*sizeof pose,&pose,sizeof pose);
-            shot_draw[i].offset=pose.offset;shot_draw[i].width=pose.width;shot_draw[i].height=pose.height;
+            shot_draw[i].draw.offset=pose.offset;shot_draw[i].draw.width=pose.width;shot_draw[i].draw.height=pose.height;
             left=(((s16)(c->x>>16)-(s16)(mk_camera>>16)-48)>>1)&~1;
             left+=face?48-pose.width-pose.x:pose.x;
-            top=38+pose.y+(s16)(c->y>>16)*2/3;
+            top=38+pose.y+ProjectY(c->y>>16);
         }else{
-            u32 a=ShotRoot(kind)+(u16)phase*11;
-            /* No row is being composed during Prepare. Reuse its tail for
-               one complete directory read, including the native origin. */
-            typedef struct __attribute__((packed)){PsxShotDraw draw;s16 x;s8 y;} ShotRecord;
-            ShotRecord *record=(ShotRecord *)(row+60);
-            Read(a,record,9);shot_draw[i]=record->draw;
+            SpiAddress a=ShotRoot(kind)+(u16)phase*11;
+            SpriteRead(a,x-(s16)(mk_camera>>16),y,face);
+            SpriteDraw *record=(SpriteDraw *)walk_cache;
+            shot_draw[i]=*record;
             if(!ShotHeight(i))continue;
-            s16 dx=face?-record->x-(s16)ShotWidth(i)*2:record->x;
-            left=((x-(s16)(mk_camera>>16)+dx)>>1)&~1;
-            top=114+y*2/3+record->y;
+            left=record->x;top=record->y;
             if(i<2){
                 s16 skip=0;
                 if(mk_projectile[i]==18){
@@ -73,12 +68,12 @@ static void ProjectilePrepare(void){
             }
         }
         shot_draw_flip[i]=face|(clone<<1);
-        s16 right=left+ShotWidth(i);shot_draw_x[i]=left;shot_draw_y[i]=top;
+        s16 right=left+ShotWidth(i);shot_draw[i].x=left;shot_draw[i].y=top;
         left&=~1;right=(right+1)&~1;
         left=ScreenClip(left);right=ScreenClip(right);
         shot_bounds[i][0]=left;shot_bounds[i][1]=right;
         if(clone){
-            CloneStamp current={mk_clone[p].picture,shot_draw_x[i],shot_draw_y[i]};
+            CloneStamp current={mk_clone[p].picture,shot_draw[i].x,shot_draw[i].y};
             clone_slots|=1<<i;
             if(!StampUpdate(&clone_stamps[back-61][p],&current)&&(old_clone_slots[back-61]&(1<<i)))shot_dirty&=~(1<<i);
         }
@@ -88,7 +83,7 @@ static void ProjectilePrepare(void){
 }
 static void ProjectileBounds(u8 *lo,u8 *hi){
     for(u8 i=0;i<SHOT_DRAW_SLOTS;i++)if(shot_dirty&(1<<i))for(u8 old=0;old<2;old++){
-        s16 top=old?shot_history[back-61][i].y:shot_draw_y[i];
+        s16 top=old?shot_history[back-61][i].y:shot_draw[i].y;
         u8 height=old?shot_history[back-61][i].height:ShotHeight(i);
         if(line<top||line>=top+height)continue;
         u8 *b=old?shot_history[back-61][i].bounds:shot_bounds[i];
@@ -97,7 +92,7 @@ static void ProjectileBounds(u8 *lo,u8 *hi){
     }
 }
 static void FrozenBlit(SpiAddress a,u8 *dst,u8 n);
-static void ProjectileBlit(u8 lo,u8 hi,u8 clones){
+static void ProjectileBlit(u8 clones){
     /* An ordinary live shot always dirties its slot. Clean frozen copies
        still redraw over changing actors, so their pass cannot use this gate. */
     if(!clones&&!shot_dirty)return;
@@ -107,11 +102,7 @@ static void ProjectileBlit(u8 lo,u8 hi,u8 clones){
         if(!ShotHeight(i))continue;
         u8 flags=shot_draw_flip[i],clone=(flags>>1)&1;
         if(clone!=clones)continue;
-        s16 top=shot_draw_y[i];if(line<top||line>=top+ShotHeight(i))continue;
-        s16 x=shot_draw_x[i];
-        u8 width=ShotWidth(i),height=ShotHeight(i);
-        u8 face=flags&1,skip=i<2?shot_skip[i]:0,front=face?0:skip;
-        RowBlit(shot_draw[i].offset+(u16)(line-top)*(width/2)+skip/2,x+front,width-skip,lo,hi,clone|(face<<1));
+        SpriteBlit(shot_draw+i,clone|((flags&1)<<1),i<2?shot_skip[i]:0);
     }
 }
 static void FrozenBlit(SpiAddress a,u8 *dst,u8 n){

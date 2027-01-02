@@ -32,6 +32,7 @@ class Helpers:
         if name=='SpiLong':c.r[20:22]=n.to_bytes(2,'little')
         elif name=='RowBlit':
             c.r[20:22]=(x&65535).to_bytes(2,'little');c.r[18]=width;c.r[16]=lo;c.r[14]=hi;c.r[12]=flags
+            if 'span_left' in s:c.mem[s['span_left']]=lo;c.mem[s['span_right']]=hi;c.r[16]=flags
         elif name=='FrozenBlit':c.r[20:22]=(s['mk_row_scratch']+4).to_bytes(2,'little');c.r[18]=n
         else:raise AssertionError(name)
         saved=c.r[:];c.mem[s['runtime_rules']+self.ice:s['runtime_rules']+self.ice+16]=bytes((0,1,*([3]*13),15))

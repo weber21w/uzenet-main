@@ -16,6 +16,10 @@ be newer. See `RELEASE.json` when present for a verified publication receipt.
 
 ## Current changes
 
+* Sub-Zero's clone creation, destruction and victim bursts use the supplied
+  twelve-picture freeze animation with three-field holds and native multipart
+  centers. Captured sprites and dirty-region drawing share the projectile path.
+
 * Source-derived move, collision, reaction, corner, juggle and cancel rules
   retain the playable adapted CPU controller. The larger native CPU strategy
   prototype remains experimental and is disabled in the release build.
@@ -32,8 +36,11 @@ be newer. See `RELEASE.json` when present for a verified publication receipt.
   existing clips. Robots remain silent; impacts and announcers retain priority.
 
 Input and simulation run at 60 Hz with a 30 FPS display target. Busy scenes can
-fall below that display target. The three-lane audio mixer retains its 240-cycle
-budget. Its AVR implementation is cross-checked against
+fall below that display target. Emulator measurements show about 30 FPS at idle;
+a native clone sequence averages about 23 FPS, with its camera-moving creation
+phase around 17 FPS. Artificial simultaneous large effects are slower. These
+figures are scoped measurements, and physical hardware remains untested.
+The three-lane audio mixer retains its 240-cycle budget. Its AVR implementation is cross-checked against
 [`tools/reference/audio_mixer.c`](tools/reference/audio_mixer.c), a portable C99
 reference used by the host validation tools.
 
@@ -79,11 +86,11 @@ the SHA256-pinned official toolchain into `build/toolchains`.
 ```sh
 python3 -m pip install -r requirements.txt
 python3 tools/setup_avr_toolchain.py
-MK_LINK_SEEDS=1 MK_NATIVE_SIZE_CFLAGS='["-flto-partition=one"]' \
-  python3 tools/build.py --build-dir build/candidate --no-install
+python3 tools/build.py --build-dir build/candidate --no-install
 ```
 
-The environment options above reproduce the release's compiler/link placement.
+The normal build defaults to the validated single LTO partition and searches
+32 deterministic linker placements; the smallest linked image is packaged.
 The output is the single padded `build/candidate/UMK3.UZE`. `make` builds and
 installs to `default/UMK3.UZE`. Intermediate DAT/ALL/ELF files stay in `build/`.
 `--reuse-assets` is useful for runtime iteration after a complete export.
@@ -95,12 +102,11 @@ debug API. Source and instruction tests also use the sibling MortalKombat tools.
 
 ```sh
 make check BUILD_DIR=build/candidate
-MK_LINK_SEEDS=1 MK_NATIVE_SIZE_CFLAGS='["-flto-partition=one"]' \
-  python3 tools/build.py --build-dir build/clean-release --no-install
+python3 tools/build.py --build-dir build/clean-release --no-install
 make check-release-checkpoint BUILD_DIR=build/candidate CLEAN_DIR=build/clean-release
 ```
 
-The release gate verifies all 55 explicit emulator scenarios, source tests,
+The release gate verifies all 58 explicit emulator scenarios, source tests,
 linked AVR models, loading, fixed assembly timing, current source/report hashes,
 byte-identical independent export, and embedded single-file packaging. Historical
 storage checks remain optional and require their old reference builds.
@@ -118,7 +124,7 @@ cannot all be verified from these inputs.
 
 The CPU policy remains adapted from the sibling engine; the native AI source
 is available but its full policy has not been ported. Some animation callbacks,
-whooshes and effects remain incomplete, including the clone freeze-blast artwork.
-Voice variation, two effect lanes, palettes and resolution are adaptations.
+whooshes and other effects remain incomplete. Voice variation, two SFX audio
+lanes, palettes and resolution are adaptations.
 Physical Uzebox hardware and complete frame-perfect retail fidelity remain
 unverified. These source-present gaps are distinct from missing UMK3 data.

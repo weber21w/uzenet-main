@@ -3,6 +3,7 @@ import json,re,struct
 import numpy as np
 from native_picture import asset_dir
 from native_fixture import Scene
+from check_sprite_cache import shot_cache
 from source_projectiles import phase
 
 
@@ -28,11 +29,17 @@ def exercise(api,symbols,reset):
       for history in (0,1):
         def hold():
             camera=s.camera()>>16
+            # Injected clones can contact a fighter between captures and
+            # legitimately create a foreground freeze burst. This fixture's
+            # oracle covers the five independent objects; native bursts have
+            # their own producer, overlap, lifetime and pixel checks.
+            if 'mk_freeze_count' in symbols:s.store('mk_freeze_count',[0])
             s.store('mk_blood_age',[0,0]);s.store('mk_projectile',[15,15]);s.store('mk_projectile_age',[8,13]);s.store('mk_projectile_flip',[0,1])
             s.store('mk_projectile_x',struct.pack('<hh',camera+95,camera+220));s.store('mk_projectile_y',struct.pack('<hh',-95,-65))
             s.store('mk_bomb',b''.join(struct.pack('<hhHHBBB',camera+x,y,63001,100,age+1,face,0) for x,y,face in ((120,-70,0),(210,-25,1))))
             s.store('mk_clone',bytes(12)+struct.pack('<iiHBB',(camera+160)<<16,0,5|32768,12 if clone else 0,0));s.store('clone_first',[0])
-        drawn=s.capture(hold);camera=drawn.camera()>>16;cached=raw('mk_shot_draw',30);xs=struct.unpack('<5h',raw('shot_draw_x',10));ys=struct.unpack('<5h',raw('shot_draw_y',10));flags=raw('shot_draw_flip',5)
+        drawn=s.capture(hold);camera=drawn.camera()>>16;cached,xs,ys=shot_cache(s);flags=raw('shot_draw_flip',5)
+        if 'freeze_draw_count' in symbols:assert raw('freeze_draw_count',1)==b'\0','Unisolated native foreground effect'
         expected=s.background().copy()
         if clone:
             address,w,dx,h,dy=struct.unpack_from('<IBbBb',bank,directory+5*8)
