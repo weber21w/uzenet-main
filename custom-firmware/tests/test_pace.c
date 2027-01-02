@@ -43,17 +43,17 @@ static void units(void){
     tick[2]=1;tick[0]=UP_INPUT_LEAD+2;cmd(&g,&c,UN_TICK,tick,5,0,now+2000);
     /* Signed midpoint, no synchronized clocks; reject mismatched echoes. */
     init(&c,0,2,now);UpPeer *p=&c.pace.peer[1];c.pace.frame=100;
-    p->token=7;p->sent_frame=96;p->sent_at=now;ur_put32(payload,7);ur_put32(payload+4,95);
+    p->token[0]=7;p->sent_frame[0]=96;p->sent_at[0]=now;ur_put32(payload,7);ur_put32(payload+4,95);
     assert(!up_receive(&c,1,2,1,98,payload,now+40));
     ur_put32(payload+4,96);assert(up_receive(&c,1,2,1,98,payload,now+40));
     assert(p->samples==1 && p->lead==0 && p->rtt==40 && !p->jitter);
     assert(!up_receive(&c,1,2,1,98,payload,now+41));
-    p->token=8;p->retries=1;ur_put32(payload,8);
-    assert(up_receive(&c,1,2,1,99,payload,now+50) && p->samples==1);
-    assert(p->rtt==40 && !p->jitter); /* ambiguous retransmit RTT excluded */
-    p->token=9;p->retries=0;p->sent_at=now+100;ur_put32(payload,9);
-    assert(up_receive(&c,1,2,1,100,payload,now+180));
-    assert(p->samples==2 && p->rtt==45 && p->jitter==10);
+    /* Answers may overlap and change order; each one is timed by itself. */
+    p->token[1]=8;p->sent_frame[1]=96;p->sent_at[1]=now+10;p->token[2]=9;p->sent_frame[2]=96;p->sent_at[2]=now+20;
+    ur_put32(payload,9);assert(up_receive(&c,1,2,1,99,payload,now+60) && p->samples==2);
+    assert(p->rtt==40 && !p->jitter);
+    ur_put32(payload,8);assert(up_receive(&c,1,2,1,100,payload,now+90));
+    assert(p->samples==3 && p->rtt==45 && p->jitter==10);
     /* Soft correction lasts a local tick; a hard-stalled peer cannot wrap storage. */
     p->samples=4;p->lead=3*256;p->frame=100;p->seen_at=now+50;c.pace.correct_at=now-250;
     assert(!up_run(&c,now+50));assert(c.pace.pause_ms==17);
@@ -66,7 +66,29 @@ static void units(void){
     assert(!up_receive(&c,2,2,0,0,payload,now));
     assert(up_receive(&c,2,12,0,0,payload,now));assert(up_run(&c,now));
     init(&c,0,2,now);assert(!up_run(&c,now+10000) && c.state==UC_FAILED && c.error==14);
-    puts("PASS: RUN/WAIT grants, immutable retry, READ isolation, progress validation, midpoint/echo, retransmit exclusion, soft/hard waits and missing-peer failure");
+    puts("PASS: RUN/WAIT grants, immutable retry, READ isolation, progress validation, midpoint/echo, overlapping answers, soft/hard waits and missing-peer failure");
+}
+/* Probes leave every 100 ms, answered or not, and every answer is timed. */
+static void probe_timing(void){
+    for(unsigned rtt=20;rtt<=780;rtt+=40){
+        UrClient c;uint8_t packet[UV3_PACKET_MAX],to[6],payload[8];uint32_t now=UINT32_MAX-1500,start=now;
+        struct {uint32_t token,at;} sent[64];unsigned asked=0,answered=0;UpPeer *p;
+        init(&c,0,2,now);p=&c.pace.peer[1];p->mask=2;
+        for(;now-start<4000;now++){
+            if(answered<asked && now-sent[answered].at==rtt){
+                ur_put32(payload,sent[answered].token);ur_put32(payload+4,0);
+                assert(up_receive(&c,1,2,1,0,payload,now));
+                assert(!up_receive(&c,1,2,1,0,payload,now)); /* only once */
+                answered++;
+            }
+            if(up_next(&c,now,packet,to)>0){
+                sent[asked].token=ur_get32(packet+UV3_HEADER_SIZE+7);sent[asked].at=now;
+                assert(now-start==asked*100u && (!asked || sent[asked].token!=sent[asked-1].token));asked++;
+            }
+        }
+        assert(asked==40 && p->samples==answered && answered>=32 && p->rtt==rtt && !p->jitter);
+    }
+    puts("PASS: one probe every 100 ms, and every answer timed for round trips of 20 to 780 ms");
 }
 static void wire_security(void){
     UrClient a,b;uint8_t packet[UV3_PACKET_MAX],bad[UV3_PACKET_MAX],dest[6],src[6]={127,0,0,0,1,0};
@@ -81,7 +103,7 @@ static void wire_security(void){
     assert(ud_receive(&b,packet,(size_t)n,src,1005));assert(!ud_receive(&b,packet,(size_t)n,src,1005));
     assert((n=up_next(&b,1010,packet,dest))>0 && (packet[0]&UV3_FLAG_DIRECT) && packet[UV3_HEADER_SIZE]==UV3_REC_PACE_REPLY);
     src[4]=2;assert(ud_receive(&a,packet,(size_t)n,src,1015));
-    assert(a.pace.peer[1].samples==1 && !a.pace.peer[1].token);
+    assert(a.pace.peer[1].samples==1 && !a.pace.peer[1].token[0]);
     assert(!ud_receive(&a,packet,(size_t)n,src,1016));
     puts("PASS: pacing HMAC tamper, replay, unproven endpoint and response-token protection");
 }
@@ -108,24 +130,31 @@ static int health_reply(UrClient *a,const uint8_t request[UV3_PACKET_MAX],uint32
 }
 static void route_health(void){
     /* Test wire behavior, including a direct reply to a relayed challenge.
-     * Repeating a nonce directly must never erase an earlier relay send. */
+     * Each nonce is judged by the route it took itself. */
     const uint32_t origins[]={1000,UINT32_MAX-150};
     const unsigned ages[]={120,299,300,301,1000,1001};
     for(unsigned o=0;o<2;o++)for(unsigned initial=0;initial<2;initial++)
-    for(int retry=-1;retry<2;retry++)for(unsigned direct=0;direct<2;direct++)
+    for(int later=-1;later<2;later++)for(unsigned direct=0;direct<2;direct++)
     for(unsigned k=0;k<sizeof(ages)/sizeof(*ages);k++){
         uint32_t now=origins[o];UrClient a,b;uint8_t request[UV3_PACKET_MAX];
         health_pair(&a,&b,now);health_request(&a,now,initial,request);
         uint32_t nonce=ur_get32(request+UV3_HEADER_SIZE+7);
-        if(retry>=0){health_request(&a,now+100,retry,request);assert(ur_get32(request+UV3_HEADER_SIZE+7)==nonce);}
-        int accepted=health_reply(&a,request,now+ages[k],direct,1);
+        uint32_t asked=now;unsigned route=initial;
+        if(later>=0){
+            uint8_t second[UV3_PACKET_MAX];asked=now+100;route=later;
+            health_request(&a,asked,later,second);
+            assert(ur_get32(second+UV3_HEADER_SIZE+7)!=nonce);
+            memcpy(request,second,sizeof request);
+        }
+        int accepted=health_reply(&a,request,asked+ages[k],direct,2);
         assert(accepted==(ages[k]<=UP_STALE_MS));
-        int proof=accepted && initial && retry!=0 && direct && ages[k]<300;
-        assert(a.peers[1].last_ok==(proof?now+ages[k]:now));
+        int proof=accepted && route && direct && ages[k]<300;
+        assert(a.peers[1].last_ok==(proof?asked+ages[k]:now));
+        assert(a.peers[1].link.samples==(proof?1:0) && (!proof || a.peers[1].link.rtt==ages[k]));
         if(accepted){
-            assert(!health_reply(&a,request,now+ages[k]+1,direct,1)); /* packet replay */
-            assert(!health_reply(&a,request,now+ages[k]+1,direct,2)); /* consumed nonce */
-            assert(a.peers[1].last_ok==(proof?now+ages[k]:now));
+            assert(!health_reply(&a,request,asked+ages[k]+1,direct,2)); /* packet replay */
+            assert(!health_reply(&a,request,asked+ages[k]+1,direct,3)); /* consumed nonce */
+            assert(a.peers[1].last_ok==(proof?asked+ages[k]:now));
         }
     }
     /* Incorrect echoes/nonces, authentication, source and inbound-only
@@ -192,12 +221,13 @@ static void route_health(void){
             assert(ud_mask(&a,now+elapsed+50)==2 && ud_mask(&b,now+elapsed+50)==1);
         }
     }
-    printf("PASS: direct pacing route proofs, relay/mixed retries, age/replay/token/source/endpoint guards, inbound-only expiry, timer wrap; UpPeer=%zu UrClient=%zu bytes\n",sizeof(UpPeer),sizeof(UrClient));
+    printf("PASS: direct pacing route proofs, relay/mixed routes, age/replay/token/source/endpoint guards, inbound-only expiry, timer wrap; UpPeer=%zu UrClient=%zu bytes\n",sizeof(UpPeer),sizeof(UrClient));
 }
 typedef struct {uint32_t due;unsigned source,target;int direct;size_t len;uint8_t data[UV3_PACKET_MAX];} Delivery;
 static Delivery pending[1024];static unsigned pending_count;static uint32_t rng=7;
 static unsigned random_value(void){rng=rng*1664525u+1013904223u;return rng;}
 static void simulation(const char *name,unsigned count,int jitter,int loss,int relay,int stall,uint32_t origin){
+    /* relay: 0 direct, 1 by relay, 2 by relay between distant players */
     UrClient c[4];UrReplay server_rx[4]={{0}};uint32_t server_seq[4]={0};
     uint32_t completed[4]={0},waits[4]={0},next[4]={0};unsigned maxgap=0;
     /* Millionths of a second: actual 60.00 vs 59.94, also differing four-way clocks. */
@@ -243,7 +273,7 @@ static void simulation(const char *name,unsigned count,int jitter,int loss,int r
             if(target>=count || (loss && random_value()%17==0))continue;
             assert(pending_count<1024);Delivery *d=&pending[pending_count++];
             d->source=i;d->target=target;d->direct=direct;d->len=(size_t)n;
-            d->due=t+(relay?20:5)+(jitter?random_value()%31:0);memcpy(d->data,packet,(size_t)n);
+            d->due=t+(relay==2?100:relay?20:5)+(jitter?random_value()%31:0);memcpy(d->data,packet,(size_t)n);
         }
         uint32_t lo=completed[0],hi=lo;
         for(unsigned i=1;i<count;i++){if(completed[i]<lo)lo=completed[i];if(completed[i]>hi)hi=completed[i];}
@@ -258,10 +288,12 @@ static void simulation(const char *name,unsigned count,int jitter,int loss,int r
 }
 int main(void){
     units();
+    probe_timing();
     wire_security();
     route_health();
     simulation("two peers, clock drift, direct then relay recovery",2,0,0,0,0,1000);
     simulation("two peers, jitter/loss, relay only",2,1,1,1,0,1000);
+    simulation("two distant peers, jitter/loss, relay only",2,1,1,2,0,1000);
     simulation("four peers, jitter/loss, timer wrap",4,1,1,0,0,0xfffff000u);
     simulation("stalled AVR, networking alive, resume",2,1,1,1,1,1000);
     return 0;

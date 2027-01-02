@@ -3,6 +3,8 @@
 #include "un_snapshot.h"
 #include "un_jnb_arena.h"
 #include <string.h>
+#define UC_RESEND_MS 25u  /* shortest wait, and the only one before the round trip is known */
+#define UC_LOSSY_MS 2000u /* keep the short wait this long after a loss */
 void uc_rtt(UrLink *link,uint32_t elapsed) {
     uint16_t value=elapsed>65535?65535:(uint16_t)elapsed;
     if(!link->samples){link->rtt=value;link->jitter=0;}
@@ -272,8 +274,9 @@ int uc_receive(UrClient *c,const uint8_t *p,size_t n,uint32_t now) {
             c->history.floor=c->released=c->acked=frame;
         }
         if(c->history.local && (dec.mask&c->history.local)==c->history.local){
-            UrFrame *f=ur_frame(&c->history,frame,0);
-            if(f && f->pending && f->transmitted==1)uc_rtt(&c->relay,now-f->sent);
+            /* The Room answers every input packet with its newest frame, so
+             * the first answer times the first copy, also if more followed. */
+            if(c->timed && frame==c->timed_frame){uc_rtt(&c->relay,now-c->timed_at);c->timed=0;}
         }
         if(dec.mask>15 || !ur_merge_fields(&c->history,frame,dec.mask,dec.width,d))uc_fail(c,7);
         else if(frame>=c->history.floor && frame-c->history.floor<UR_WINDOW){
@@ -327,6 +330,20 @@ static int uc_packet(UrClient *c,uint8_t *p,uint8_t type,uint32_t frame,uint8_t 
         vrec=c->voice.data;vlen=c->voice.len;c->voice.pending_relay=0;
     }
     return uv3_seal_fields(p,c->key,0u,c->match,c->peer,type,++c->seq,frame,mask,width,pads,vrec,vlen);
+}
+/* How long an unanswered input waits before it is sent again. */
+static unsigned resend_ms(const UrClient *c,uint32_t now){
+    unsigned wait=c->relay.rtt,copies=c->history.width<=2?UR_SAMPLES:2u;
+    if(!c->relay.samples)return UC_RESEND_MS;
+    if(c->protocol!=UR_PROFILE_REDUNDANT)wait/=3; /* nothing else repeats it: three copies per round trip */
+    else if(c->lossy && now-c->lossy_at<UC_LOSSY_MS)return UC_RESEND_MS;
+    else{
+        /* The next packets repeat it already. Count from the first copy, so
+         * it goes out again only once the first answer is overdue. */
+        unsigned spread=(copies-1u)*(c->pace.period/256u);
+        wait+=2u*c->relay.jitter+10u;wait=wait>spread?wait-spread:0u;
+    }
+    return wait<UC_RESEND_MS?UC_RESEND_MS:wait>250u?250u:wait;
 }
 int uc_next(UrClient *c,uint32_t now,uint8_t *p) {
     unsigned i,pass;
@@ -403,6 +420,10 @@ int uc_next(UrClient *c,uint32_t now,uint8_t *p) {
         /* Fresh samples before recovery/control traffic. At 60 Hz there is
          * ample space between samples; the 64-frame window also bounds a
          * burst, so an application cannot overwrite unacknowledged input. */
+        if(c->timed==1 && c->relay.samples && now-c->timed_at>c->relay.rtt+4u*c->relay.jitter+20u){
+            c->timed=2;c->lossy=1;c->lossy_at=now;
+        }
+        unsigned resend=resend_ms(c,now);
         for(pass=0;pass<2;pass++){
         if(pass && now-c->last_tx<5)return 0;
         if(pass && c->history.floor>c->acked && now-c->release_at>=40){
@@ -419,9 +440,10 @@ int uc_next(UrClient *c,uint32_t now,uint8_t *p) {
             unsigned index=(c->scan+((!pass && c->protocol==UR_PROFILE_REDUNDANT)?UR_WINDOW-1-i:i))&(UR_WINDOW-1);
             UrFrame *f=&c->history.frames[index];uint8_t pads[32];
             if(!f->valid || !f->pending || f->frame<c->history.floor || f->frame-c->history.floor>=UR_WINDOW ||
-               (pass==0?f->transmitted:(f->transmitted && now-f->sent<25)))continue;
+               (pass==0?f->transmitted:(f->transmitted && now-f->sent<resend)))continue;
             uint8_t width=ur_samples(&c->history,f->frame,c->history.local,pads,c->protocol==UR_PROFILE_REDUNDANT);
-            if(f->transmitted && c->retries<65535)c->retries++;
+            if(f->transmitted){if(c->retries<65535)c->retries++;}
+            else if(!c->timed || now-c->timed_at>1000){c->timed=1;c->timed_frame=f->frame;c->timed_at=now;}
             for(unsigned n=0;n<=(width>>6);n++){
                 UrFrame *sent=&c->history.frames[(index-n)&(UR_WINDOW-1)];sent->sent=now;
                 if(sent->transmitted<255)sent->transmitted++;

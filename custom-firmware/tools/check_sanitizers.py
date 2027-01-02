@@ -46,3 +46,8 @@ for name in ('game','redundancy','direct','pace','oob','snapshot_stream','stream
     subprocess.run(common+extra+['tests/test_'+name+'.c','-lcrypto','-o',str(output)],cwd=root,check=True)
     subprocess.run([str(output)],cwd=root,check=True,
         env={**os.environ,'ASAN_OPTIONS':'detect_leaks=1','UBSAN_OPTIONS':'halt_on_error=1'})
+# Two clients and the Room over slow, lossy links.
+output=root/'build'/'sanitize_slow_link'
+subprocess.run(common+['src/un_services.c','src/un_room_core.c','tests/test_slow_link.c','-lcrypto','-o',str(output)],cwd=root,check=True)
+subprocess.run([str(output)],cwd=root,check=True,
+    env={**os.environ,'ASAN_OPTIONS':'detect_leaks=1','UBSAN_OPTIONS':'halt_on_error=1'})
