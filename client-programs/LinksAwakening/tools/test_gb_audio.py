@@ -52,7 +52,9 @@ class MixerTests(unittest.TestCase):
                 self.assertEqual(cpu.r[18:24],saved);self.assertEqual(cpu.stack,[])
                 cycles.add(cpu.cycles+4);self.assertEqual(cpu.sync_rises,[127]);tested+=1
         self.assertEqual(cycles,{253 if PROFILE=='combat' else 213})
-        for mode,total,edges in ((1,66,[60]),(4,14,[])):
+        hsync=253 if PROFILE=='combat' else 213
+        # Vertical-sync lines synthesize a sample too, around their own edge.
+        for mode,total,edges in ((1,hsync+55,[60]),(4,hsync-1,[])):
             cpu.r[30]=mode;cpu.cycles=0;cpu.sync_rises=[]
             cpu.run(sym['update_sound'],-1)
             self.assertEqual(cpu.cycles+4,total);self.assertEqual(cpu.sync_rises,edges)
@@ -71,7 +73,7 @@ class MixerTests(unittest.TestCase):
                 self.assertEqual(cpu.cycles+4,253 if PROFILE=='combat' else 213)
                 self.assertEqual(cpu.sync_rises,[127]);exhaustive+=1
         (ROOT/f'default/{PROFILE}/audio-validation.json').write_text(json.dumps(dict(
-            randomized_samples=tested,exhaustive_noise_phases=exhaustive,hsync_cycles=253 if PROFILE=='combat' else 213,hsync_edge=127,eq_cycles=66,eq_edge=60,
+            randomized_samples=tested,exhaustive_noise_phases=exhaustive,hsync_cycles=253 if PROFILE=='combat' else 213,hsync_edge=127,eq_cycles=hsync+55,eq_edge=60,
             noise_table_bytes=2328),indent=2)+'\n')
 
 if __name__=='__main__':unittest.main(verbosity=2)

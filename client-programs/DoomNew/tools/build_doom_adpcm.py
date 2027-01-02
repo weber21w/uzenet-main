@@ -10,7 +10,7 @@ import wave
 from adpcm_codec import encode_adpcm4_fast16, decode_adpcm4_fast16, encode_precedent, decode_precedent
 
 ROOT = Path(__file__).resolve().parents[1]
-RATE = 15180  # 253 normal audio HSync samples per 60-Hz frame.
+RATE = 15720  # 262 lines per 60-Hz field, vertical sync included.
 BASE = 0x10000
 MUSIC_BASE = 0x20000
 META_ADDR = 0xfd00
@@ -51,7 +51,7 @@ def procedural_sfx():
                 elif cmd=='PC_PITCH':note=val
                 elif cmd=='PC_NOTE_CUT':cut=True
                 else:raise ValueError(cmd)
-            for _ in range(253):
+            for _ in range(262):
                 v=waves[wav][int(phase)&255];signed=v if v<128 else v-256
                 pcm.append(128 if cut else max(0,min(255,128+round(signed*env/255))))
                 phase+=256*440*2**((note-69)/12)/RATE

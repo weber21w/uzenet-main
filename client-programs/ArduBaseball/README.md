@@ -93,7 +93,7 @@ single padded 60KiB application contains every runtime asset and its appended
 Baseball has independent identity ARDUBAS1, build 3, UzeLink barrier 0x4201,
 and EEPROM ID 0x4242. It cannot join hockey/soccer online sessions or overwrite
 their saved preferences. Online requires UART-v4 INPUT_STREAM v1 at 57600 baud.
-Build 3 is not published yet. Build 2 (the close-up duel) is published in the uzenet.us game library and web emulator, and under
+Build 3 is published in the uzenet.us game library and web emulator, and under
 client-programs/ArduBaseball in https://github.com/weber21w/uzenet-main. That copy
 vendors the exact kernel and packrom sources, so plain `make` there is standalone.
 
@@ -103,8 +103,10 @@ created offline, with no runtime synthesizer or PCM buffer. Crowd Cheer by
 FoolBoyMedia is CC0; see NOTICE.md and data/audio/README.md for attribution.
 
 Baseball gameplay lives in Baseball/. Soccer/ retains common types, the engine
-front end, fonts and original reference material; uncompiled hockey/soccer
-sources and fixtures are historical references, not additional game modes.
+front end, fonts and original reference material. The compatibility hash covers
+every source file in Soccer/, Uzebox/ and Baseball/, compiled or not, so removing
+one needs a new build number. The Arduboy and Windows versions of ArduSoccer that
+this project began from are in its git history and upstream.
 Supported checks: make test; tests/test_baseball.py; tests/test_features.py;
 tests/test_audio.py; tests/test_games.py
 (whole-game simulation on the build machine); tests/test_soak.py (long AVR play);

@@ -6,6 +6,8 @@
 #include <signal.h>
 #include <errno.h>
 #include <sys/socket.h>
+#include <sys/time.h>
+#include <time.h>
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <syslog.h>
@@ -28,6 +30,8 @@
 #endif
 
 #define PASS_LEN 8
+/* Identity serves one request at a time; never let a slow or silent peer hold it. */
+#define CLIENT_IO_TIMEOUT_SEC 2
 #define AUDIT_MAGIC "UZLOG001"
 #define CERT_QUERY_MAGIC "UZCERT01"
 #define CERT_BIND_MAGIC "UZBIND01"
@@ -747,6 +751,9 @@ int main(void){
 		return 1;
 	}
 
+	/* A peer that disconnects before its reply must not kill the daemon. */
+	signal(SIGPIPE, SIG_IGN);
+
 	openlog("uzenet-identity", LOG_PID | LOG_NDELAY, LOG_DAEMON);
 	if(!ensure_certificate_schema(db_path))
 		return 1;
@@ -759,10 +766,21 @@ int main(void){
 	for(;;){
 		int client = accept(listener, NULL, NULL);
 		if(client < 0){
-			if(errno == EINTR)
+			if(errno == EINTR || errno == ECONNABORTED || errno == EPROTO)
 				continue;
-			break;
+			if(errno == EMFILE || errno == ENFILE || errno == ENOBUFS || errno == ENOMEM){
+				syslog(LOG_WARNING, "identity accept: %s", strerror(errno));
+				struct timespec backoff = { .tv_sec = 0, .tv_nsec = 100000000L };
+				(void)nanosleep(&backoff, NULL);
+				continue;
+			}
+			syslog(LOG_ERR, "identity accept failed: %s", strerror(errno));
+			close(listener);
+			return 1;	/* non-zero so systemd Restart=on-failure brings it back */
 		}
+		struct timeval io_timeout = { .tv_sec = CLIENT_IO_TIMEOUT_SEC, .tv_usec = 0 };
+		(void)setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &io_timeout, sizeof(io_timeout));
+		(void)setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &io_timeout, sizeof(io_timeout));
 
 		uint8_t code[PASS_LEN];
 		uint16_t uid = 0;

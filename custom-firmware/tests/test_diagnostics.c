@@ -41,15 +41,24 @@ int main(void){
     assert(un_previous_fault==0x1234 && !un_boot_record.fault);
     un_boot_record.check^=1;un_diag_init();assert(!un_previous_fault && un_boot_record.boots==1);
     un_tx_used=un_tx_pos=0;un_exit_locked();
-    out_count=0;assert(un_query_diagnostics(0)==ESP_AT_RESULT_CODE_OK && out_count==661);
-    assert(!memcmp(uart_out,"+UNDIAG:0,",10) && !memcmp(uart_out+180,"+UNDIAG:3,",10));
-    assert(!memcmp(uart_out+300,"+UNDIAG:5,",10) && !memcmp(uart_out+360,"+UNDIAG:6,",10));
+    /* AT+UNDIAG? is gone: the host now asks for each page in a binary frame.
+     * All 11 pages answer in order with 24 bytes, and there is no twelfth. */
+    out_count=0;
+    for(unsigned n=0;n<=UN_DIAG_TOTAL_PAGES;n++){
+        uint8_t ask=n,direct[24];UnRx rx={0};uint8_t size=0;
+        int present=un_diag_page(n,direct);assert(present==(n<UN_DIAG_TOTAL_PAGES));
+        un_tx_used=0;assert(un_diag_control(UN_DIAGNOSTIC,&ask,1));
+        for(unsigned i=0;i<un_tx_used;i++)size=un_receive(&rx,un_tx[i])?:size;
+        if(!present){assert(size==2 && rx.data[0]==UN_ERROR && rx.data[1]==n);continue;}
+        assert(size==25 && rx.data[0]==UN_DIAGNOSTIC_REPLY && !memcmp(rx.data+1,direct,24));
+    }
+    un_tx_used=0;assert(!un_diag_control(UN_DIAGNOSTIC,0,0) && !un_tx_used && !out_count);
     assert(un_diag_page(4,page));
     unsigned stack_calls=mock_stack_queries;TaskHandle_t saved_task=un_task_handle;
     un_task_handle=NULL;assert(!un_diag_page(7,page) && mock_stack_queries==stack_calls);
     un_task_handle=saved_task;mock_stack_free=768;
     assert(un_diag_page(7,page) && mock_stack_queries==stack_calls+1);
-    uint32_t stack_values[6]={0x314b5453,2048,768,0,0x80000006,0x80000007};
+    uint32_t stack_values[6]={0x314b5453,3072,768,0,0x80000006,0x80000007};
     for(unsigned i=0;i<6;i++)for(unsigned j=0;j<4;j++)assert(page[4*i+j]==(uint8_t)(stack_values[i]>>(8*j)));
     mock_wifi_read_error=1;assert(un_diag_page(7,page));
     for(unsigned i=16;i<24;i++)assert(!page[i]);

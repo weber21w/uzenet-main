@@ -14,7 +14,7 @@ from export_frontend import colors as frontend_colors
 from video_layout import SOURCE_ROWS
 from dialogue_text import foreground, ending_foreground, FONT
 R=Path(__file__).resolve().parents[1]
-RATE=15180;BANK=262144;GRAPHICS=25600;MAP_BYTES=18*19;AUDIO_BASE=800000
+RATE=15720;BANK=262144;GRAPHICS=25600;MAP_BYTES=18*19;AUDIO_BASE=800000
 
 def generate(out,meta):
  path=out/'WALK.DAT';data=bytearray(path.read_bytes())

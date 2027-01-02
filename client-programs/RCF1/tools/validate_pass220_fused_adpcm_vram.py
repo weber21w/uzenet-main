@@ -54,7 +54,7 @@ ok('stock mixer supplies blank-line HSync and VSync service', '.global update_so
 m=re.search(r'#define M18_ADPCM_SAMPLE_RATE (\d+)U',adh); rate=int(m.group(1))
 m=re.search(r'#define M18_ADPCM_FILE_BYTES (\d+)UL',adh); nbytes=int(m.group(1))
 m=re.search(r'#define M18_ADPCM_SEG_COUNT (\d+)U',adh); segs=int(m.group(1))
-ok('full-quality 15180 Hz ADPCM metadata with eight SFX records', rate==15180 and segs>0 and 0<nbytes<=0x160000 and nbytes%512==0 and '#define M18_ADPCM_SFX_COUNT 8U' in adh)
+ok('full-quality 15720 Hz ADPCM metadata with eight SFX records', rate==15720 and segs>0 and 0<nbytes<=0x160000 and nbytes%512==0 and '#define M18_ADPCM_SFX_COUNT 8U' in adh)
 b=(root/'audio/title.ad4').read_bytes()
 ok('packed ADPCM size/magic/tail', len(b)==nbytes and b[:8]==b'M18AD4L3' and b[-8:]==b'M18AD4!3')
 ok('packed image sector aligned', len(b)%512==0)

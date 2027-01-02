@@ -52,7 +52,7 @@ def main():
     wav(ROOT/'audio/lap_source.wav',source,15720)
     (ROOT/'assets/finish.raw').write_bytes(finish(15720))
     if args.source_only: return
-    pcm=synthesize(15180)
+    pcm=synthesize(15720)
     packed=encode_precedent(pcm,2)
     decoded=decode_precedent(packed,2,len(pcm))
     peak=max(abs(v-128) for v in decoded)
@@ -67,12 +67,12 @@ def main():
     effects.append((offset,len(packed)//2,len(pcm)))
     out=bytearray(image[:offset]+packed)
     from build_finish_jingle import encode_finish
-    cue=finish(15180); cue_packed,cue_decoded=encode_finish(cue)
+    cue=finish(15720); cue_packed,cue_decoded=encode_finish(cue)
     effects.append((len(out),len(cue_packed)//2,len(cue)))
     out+=cue_packed
     cue_decoded=decode_precedent(cue_packed,2,len(cue))
     assert max(abs(v-128) for v in cue_decoded)<=52
-    wav(ROOT/'audio/finish_2bit_preview.wav',cue_decoded,15180)
+    wav(ROOT/'audio/finish_2bit_preview.wav',cue_decoded,15720)
     padding=(-len(out))%512
     if padding<8: padding+=512
     out+=bytes(padding); out[-8:]=b'M18AD4!3'
@@ -88,8 +88,8 @@ def main():
     firsts=', '.join(f'{{0x{out[o]:02x},0x{out[o+1]:02x}}}' for o,p,n in effects)
     header=re.sub(r'#define M18_ADPCM_SFX_FIRST_INIT[^\n]*','#define M18_ADPCM_SFX_FIRST_INIT '+firsts,header)
     header_path.write_text(header,encoding='utf-8')
-    wav(ROOT/'audio/lap_2bit_preview.wav',decoded,15180)
-    print(f'Lap SFX: {len(pcm)/15180:.3f}s, decoded peak {peak}; audio package {len(out)} bytes')
+    wav(ROOT/'audio/lap_2bit_preview.wav',decoded,15720)
+    print(f'Lap SFX: {len(pcm)/15720:.3f}s, decoded peak {peak}; audio package {len(out)} bytes')
     # Reinstall all supplied cues and refresh compact runtime descriptors.
     from build_menu_audio import main as install_supplied_audio
     install_supplied_audio()

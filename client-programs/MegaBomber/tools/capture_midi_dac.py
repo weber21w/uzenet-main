@@ -112,7 +112,7 @@ def main():
                         block+=page['events'];seq=page['next_seq']
                     assert len(block)==status['count']
                     counts.append(len(block));cycles.extend(e['cycle']for e in block);values.extend(e['value']for e in block)
-                assert sum(counts)==frames*253,(label,sum(counts),counts[:3])
+                assert sum(counts)==frames*262,(label,sum(counts),counts[:3])
                 raw_ticks=np.array(cycles,dtype=np.int64)
                 deltas=np.diff(raw_ticks);deltas[deltas<0]+=1<<32
                 assert np.all(deltas>0)

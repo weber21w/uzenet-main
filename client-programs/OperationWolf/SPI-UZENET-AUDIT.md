@@ -97,10 +97,11 @@ The UART also runs during all three vertical-sync sections. Previously only
 normal scanlines serviced RX; a reply crossing the vertical interval could
 overrun the AVR hardware FIFO (observed sticky DOR bit 0x08). The pre/post
 sync rising edge remains at instruction cycle 60, and normal HSYNC still
-returns in 208 cycles. UART work follows the fixed vertical edge: those calls
-now return in 145 cycles; the equalization path returns in 93 cycles, well
-before the independently scheduled compare-B edge. The common UART routine
-still takes 66 cycles. This adds no SPI accesses or audio sequencing to IRQs.
+returns in 208 cycles. Synthesis and UART work follow the fixed vertical edge,
+so all 262 lines of a field play a new sample; before, the voices froze for
+nine lines each field. Those calls now return in 260 cycles; the equalization
+path returns in 207 cycles, well before the independently scheduled compare-B
+edge. The common UART routine still takes 66 cycles. This adds no SPI accesses or audio sequencing to IRQs.
 
 The project-local `src/video/uartFast.s` variant restores the zero register
 `r1` on every RX, TX and ring-full path. The previous UART service left ring
@@ -369,7 +370,7 @@ are preserved when audio is already suspended. Uzenet always uses native DDS.
 The same ordered NES cue frames are converted into APU registers in the
 60 Hz callback using SRAM/ROM only. This avoids a foreground UART wait that
 failed the 30 fps budget. Scanline audio has fixed HSYNC/EQ timings; the extra
-full-equalization path is 123 cycles. Native timing remains 208/145/93 cycles.
+full-equalization path is 123 cycles. Native timing is 208/260/207 cycles.
 No audio SPI reads were added to interrupts. Noise period index bits are kept
 in the prepared frame; native mixing masks only the mode bit. Missing, late,
 malformed or dropped replies select native synthesis without stopping play.

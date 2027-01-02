@@ -52,6 +52,8 @@ static uint8_t un_rx_pending[UN_BODY_MAX],un_rx_pending_n;
 static bool un_exiting,un_ack_low;
 static uint32_t un_ack_at,un_last_rx;
 static volatile bool un_io_failed;
+static uint32_t un_io_failed_at;
+#define UN_IO_FAIL_EXIT_MS 2000u
 #ifdef CONFIG_IDF_TARGET_ESP8266
 /* Short binary requests should not spend ten character times in the RX FIFO.
  * Change only custom ownership; restore the actual stock fields, including a
@@ -1067,7 +1069,7 @@ static bool un_enter(void) {
 #ifdef CONFIG_IDF_TARGET_ESP8266
         un_rx_timeout_saved=un_rx_timeout_swap(UART_RX_TOUT_EN | (1UL<<UART_RX_TOUT_THRHD_S));
 #endif
-        un_tx_used=un_tx_pos=un_rx_pending_n=0;un_io_failed=un_exiting=false;
+        un_tx_used=un_tx_pos=un_rx_pending_n=0;un_io_failed=un_exiting=false;un_io_failed_at=0u;
         /* Sample once per entry, before ENTERED. No baud negotiation, extra
          * wakeups or calculation in the pump; stock AT owns baud changes. */
         un_saved_baud=baud;un_pending_baud=0;un_pending_batch=0;un_exit_mode=0;un_baud_changed=0;
@@ -1151,7 +1153,7 @@ static void un_exit_locked(void) {
     if(un_ack_low)(void)gpio_set_direction(UN_ENTRY_GPIO,GPIO_MODE_INPUT);
     un_session.active=0;un_session_rx_reset(&un_session);
     un_fast_sync_owned();
-    un_exiting=un_ack_low=false;un_tx_pos=un_tx_used=un_rx_pending_n=0;
+    un_exiting=un_ack_low=false;un_io_failed=false;un_io_failed_at=0u;un_tx_pos=un_tx_used=un_rx_pending_n=0;
     un_pin_requested=false;un_pin_retry_armed=un_pin_link_ready=un_enter_fail_mask=0u;
     un_pin_requested_at=0u;memset(&un_trigger,0,sizeof(un_trigger));
 #ifdef CONFIG_UN_COPROC
@@ -1290,7 +1292,19 @@ static void un_service(void) {
                         un_session.tx_batch=batch;
                     }
                 }
-                if(un_exiting && !un_tx_used && !un_io_failed &&
+                if(un_io_failed){
+                    if(!un_io_failed_at)un_io_failed_at=now?now:1u;
+                    if(un_exiting || (uint32_t)(now-un_io_failed_at)>=UN_IO_FAIL_EXIT_MS){
+                        /* Recover from sticky I/O failure by cleanly exiting custom
+                         * mode and restoring the saved baud rate after the fail-closed
+                         * quiet window instead of wedging until ESP reset. */
+                        un_diag_fault(0x06000200);
+                        un_exit_locked();exit=true;
+                    }
+                }else{
+                    un_io_failed_at=0u;
+                }
+                if(un_session.active && un_exiting && !un_tx_used && !un_io_failed &&
                    !((READ_PERI_REG(UART_STATUS(esp_at_uart_port))>>UART_TXFIFO_CNT_S)&UART_TXFIFO_CNT) &&
                    !gpio_get_level(UN_ENTRY_GPIO)) {
                     un_exit_locked();exit=true;

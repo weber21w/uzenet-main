@@ -123,8 +123,7 @@ reconnect:
             }
             joy=0;
         }
-        /* Bound clock drift so a faster console cannot build a large queue. */
-        if((s16)(networkPlay.local_tick-networkPlay.remote_tick)<6)
+        if(MT_NetplayPaced(&networkPlay,(u8)GetVsyncCounter()))
             MT_NetplayCaptureLocalInput(&networkPlay,joy&~BTN_START);
         MT_NetworkPoll(&networkPlay);
     }

@@ -1,6 +1,6 @@
 /* Uzenet UART v4: pure binary PA7 entry (9600 -> UN_SET_BAUD 149148 cap 12),
  * cold-boot UM_LOW_ACK retry, UM_COMPACT_STATUS waiting gate, UM_STATUS_TEXT v2,
- * UM_DISPLAY_NAME, and UM_BURST_INPUT catch-up. No AT commands are sent. */
+ * UM_DISPLAY_NAME, and the slim input stream. No AT commands are sent. */
 #include <string.h>
 #ifdef __AVR__
 #include <avr/io.h>
@@ -61,7 +61,7 @@ static __attribute__((noinline)) void begin_entry(u16 t) {
 static const u8 mtStartCfg[22] PROGMEM = {
     'M','E','G','A','T','R','0','1',
     (u8)(MT_NET_COMPAT),(u8)(MT_NET_COMPAT>>8),(u8)(MT_NET_COMPAT>>16),(u8)(MT_NET_COMPAT>>24),
-    0,0,0,0,1,2,4,0,0,(u8)(UM_START_OPT_INPUT_SLIM|UM_START_OPT_NAME_PUSH|UM_START_OPT_UPPERCASE_NAME)
+    0,0,0,0,1,2,4,0,0,(u8)(UM_START_OPT_INPUT_SLIM|UM_START_OPT_UPPERCASE_NAME)
 };
 void MT_NetworkBegin(void) {
     u8 reuse=um_session_reusable;
@@ -94,15 +94,6 @@ static __attribute__((noinline)) void accept(MT_Netplay *play,u8 length) {
 #endif
             uart_init(1); net.baud_state=2u; net.sent_at=now();
         } else if(v0==UN_ERROR) fail_code(1u,(u8)(0xf0u|(v2&15u)));
-        return;
-    }
-    if(v0==UN_NAME_FRAME && length>=3u) {
-        u8 s=v[1];
-        if(s<2u && v2<=12u && (u8)(3u+v2)<=length) {
-            u8 x=(s?28u:2u);
-            for(u8 i=0;i<12u;i++) PrintChar(x++,27,i<v2?v[3u+i]:' ');
-            net.names_done|=(u8)(1u<<s);
-        }
         return;
     }
     if(v0==UN_INPUT_SLIM_FRAME) {
@@ -154,6 +145,13 @@ static __attribute__((noinline)) void accept(MT_Netplay *play,u8 length) {
     } else if(op==UM_START || op==UM_POLL) {
         if(length!=10u || (u8)(v3-1u)>1u || v[4]!=3u || v[5]!=4u) goto bad2;
         memcpy(&net.seed,v+6,4); net.ready=v3;
+    } else if(op==UM_DISPLAY_NAME) {
+        u8 n=v[4];
+        if(length<5u || v3!=net.ready || n>12u || length!=(u8)(5u+n)) goto bad2;
+        u8 x=(v3?28u:2u);
+        v+=5;
+        for(u8 i=0;i<12u;i++) PrintChar(x++,27,i<n?*v++:' ');
+        net.names_done|=(u8)(v3+1u);
     } else if(op==UM_BARRIER) {
         if(length!=3u) goto bad2;
         net.phase=MT_NET_PLAY; net.last_peer=now(); net.dirty=1u;
@@ -215,7 +213,14 @@ void MT_NetworkPoll(MT_Netplay *play) {
             }
         } else if(bs==2u) { memcpy_P(r+3,mtStartCfg,22u); send_req(UM_START,22u); }
     } else if(phase==MT_NET_FENCE) {
-        if(net.names_done==3u || (u16)(time-net.last_peer)>=60u) { r[3]=1u; send_req(UM_BARRIER,1u); }
+        u8 done=net.names_done;
+        if(done==3u || (u16)(time-net.last_peer)>=60u) { r[3]=1u; send_req(UM_BARRIER,1u); }
+        else {
+            /* Ask only now: loading the playfield wipes anything drawn earlier,
+             * and pushed names omit our own. Alternate while neither is known. */
+            net.ready=done?(u8)(done&1u):(u8)(net.ready^1u);
+            r[3]=net.ready; r[4]=12u; send_req(UM_DISPLAY_NAME,2u);
+        }
     } else if(phase==MT_NET_PLAY) {
         if(play->state>=MT_NETPLAY_STATE_TIMED_OUT) { fail_code(4u,0); return; }
         if((u16)(time-net.last_peer)>300u) { fail_code(3u,phase); return; }

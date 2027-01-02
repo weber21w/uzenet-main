@@ -5,7 +5,7 @@ from export_walk import ROOT, OUT, HEIGHT
 from audio_encode4 import encode4_continuous
 from audio_codec import encode_precedent
 
-RATE=15180
+RATE=15720
 blob=bytearray((OUT/'WALK.DAT').read_bytes())
 from export_music_banks import generate as music_banks,MUSIC_SLOT
 segments,tracks,music_sizes=music_banks(ROOT,OUT)

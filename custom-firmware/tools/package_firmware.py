@@ -223,6 +223,9 @@ def main():
             raise SystemExit('Removed AT+UN* entry still linked: ' + symbol)
     if ('un_mac_switches' in names) != bench:
         raise SystemExit('MAC benchmark scheduler hook does not match configuration')
+    match_retry=int(config.get('CONFIG_UN_MATCH_RETRY_LIMIT','0'))
+    if ('esp_wifi_internal_set_tx_param' in names)!=(match_retry!=0):
+        raise SystemExit('Match retry limit does not match configuration')
     deferred=config.get('CONFIG_UN_DEFERRED_LINK')=='y'
     # Both boot and timer hooks must be linked, or neither (stock boot path).
     for symbol in ('__wrap_at_trans_client_init','__wrap_xTimerCreate','un_link_go','__wrap_panicHandler','__wrap_esp_restart','__wrap_at_nvm_restore','__wrap_app_main'):
@@ -316,6 +319,7 @@ def main():
                   tls_configuration={k:v for k,v in config.items() if k.startswith('CONFIG_MBEDTLS_')},
                   network_low_latency=config.get('CONFIG_UN_LOW_LATENCY')=='y',
                   configured_beacon_inactive_seconds=int(config.get('CONFIG_UN_BEACON_INACTIVE_SECONDS','6')),
+                  match_wifi_retry_limit=match_retry,
                   startup_trace=config.get('CONFIG_UN_STARTUP_TRACE')=='y',
                   runtime_trace=config.get('CONFIG_UN_RUNTIME_TRACE')=='y',
                   software_exp_mod_optimization='-O2' if config.get('CONFIG_UN_CRYPTO_SPEED')=='y' else '-Os',

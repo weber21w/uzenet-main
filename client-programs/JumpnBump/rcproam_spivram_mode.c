@@ -1563,7 +1563,8 @@ uint8_t M18ProcessSprites(const M18Sprite *sprites,uint8_t count){
                 /* Between runs the previous column map is dead. Borrow its
                  * 31 bytes for the audio decoder state, keeping music fed
                  * through long sprite rebuilds without growing the stack. */
-                if((uint8_t)(jnb_audio_write-GPIOR0)<192u)
+                if(!JNB_STREAMING() && /* live music: by interrupt */
+                   (uint8_t)(jnb_audio_write-GPIOR0)<192u)
                     JnbAudioFillBorrow(row_tile_index);
 #endif
                 uint16_t world_y=(uint16_t)(cy+(uint16_t)(line-section_start));

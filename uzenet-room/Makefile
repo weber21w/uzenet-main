@@ -14,6 +14,7 @@ test: test-remote-help test-radio-queue test-radio-batch test-tcp-liveness test-
 	python3 test_radio_keepalive_contract.py
 	python3 test_radio_tunnel_smoke.py
 	python3 test_eeprom_matchmaking.py
+	python3 test_matchmaking_leave.py
 	python3 test_elo_contract.py
 	python3 test_elo_e2e.py
 	python3 test_certificate_login.py

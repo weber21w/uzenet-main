@@ -103,11 +103,20 @@ class UmxSession:
         tag = data[HDR_SIZE + plen:]
         if not hmac.compare_digest(ur_mac(self.key, 0, body), tag):
             return False
-        if not self._replay_ok(pkt_seq):
-            return True
-        if not (flags & UMX_FLAG_UNRELIABLE) and pkt_seq > self.rx_contig:
-            self.rx_contig = pkt_seq
         self.addr = addr
+        if not self._replay_ok(pkt_seq):
+            if (flags & UMX_FLAG_ACK_REQ) or not (flags & UMX_FLAG_UNRELIABLE):
+                self.send(sock, UMX_ACK, stream_id, UMX_FLAG_UNRELIABLE, 0)
+            return True
+        # Advance cumulative contiguous ACK strictly through the received replay
+        # bitmap so missing reliable packets are never silently retired early.
+        while self.replay_high > self.rx_contig:
+            nxt = self.rx_contig + 1
+            diff = self.replay_high - nxt
+            if diff < 64 and (self.replay_bits & (1 << diff)):
+                self.rx_contig = nxt
+            else:
+                break
         payload = data[HDR_SIZE:HDR_SIZE + plen]
 
         if ptype == UMX_HELLO:

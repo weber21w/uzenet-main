@@ -93,7 +93,6 @@ uzenet-site/emu_lobby/cuzebox.js
 uzenet-site/emu_lobby/cuzebox.wasm
 uzenet-site/emu_lobby/emulator.json
 uzenet-uzespy/uzenet-uzespy
-uzenet-video/uzenet-video
 uzenet-virtual-fujinet/uzenet-virtual-fujinet
 uzenet-*/tests/test_*
 !uzenet-*/tests/test_*.*

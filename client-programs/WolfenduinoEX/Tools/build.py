@@ -74,7 +74,7 @@ def main():
         PLATFORM_UZEBOX=1, PLATFORM_UZEBOX_MODE23=1, PF_USE_LSEEK=1, PF_USE_DIR=1, SPIRAM_DETECT_SIZE=1,
         UART=2, UART_RX_BUFFER_SIZE=64, UART_TX_BUFFER_SIZE=16, TRUE_RANDOM_GEN=1, NO_EEPROM_FORMAT=1,
         SOUND_MIXER=3, CUSTOM_SOUND_MIXER=1, NO_CHANNELS=1, ENABLE_MIXER=0, INCLUDE_DEFAULT_WAVES=0,
-        AUDIO_OUT_HSYNC_CYCLES=240, AUDIO_OUT_VSYNC_CYCLES=62, SCROLLING=0,
+        AUDIO_OUT_HSYNC_CYCLES=240, AUDIO_OUT_VSYNC_CYCLES=240, SCROLLING=0,
         WOLF3D_ADPCM=1, WOLF3D_ENABLE_BOSS=1, WOLF3D_ENABLE_OFFICER=1, WOLF3D_ENABLE_MUTANT=1,
         WOLF3D_ENABLE_REGISTERED_BOSSES=1, WOLF3D_BOSS_SLOT_COUNT=7, WOLF3D_REGISTERED_MAPSET=1,
         WOLF3D_EXPECTED_LEVEL_COUNT=60, WOLF3D_SPRITE_GRAY_STIPPLE=1, WOLF3D_WALL_GRAY_STIPPLE=1,
@@ -158,6 +158,11 @@ def main():
     struct.pack_into('<I',header,8,len(binary)); struct.pack_into('<H',header,12,2026)
     title = b'Wolfenduino EX'; author = b'JHoward / LWeber'
     header[14:14+len(title)] = title; header[46:46+len(author)] = author
+    icon_raw = (ROOT/'DataHeaders/icon.raw').read_bytes()
+    stride = 4 if len(icon_raw) == 1024 else 3
+    for i in range(256):
+        r, g, b = icon_raw[i*stride], icon_raw[i*stride+1], icon_raw[i*stride+2]
+        header[78+i] = ((r & 0xE0) >> 5) | ((g & 0xE0) >> 2) | (b & 0xC0)
     struct.pack_into('<I',header,334,zlib.crc32(binary))
     header[409] = 64  # 4 MiB SPI RAM, also consumed by CUzeBox's ROM hint.
     header[338] = 16 | 32  # SPI RAM and ESP8266 supported.

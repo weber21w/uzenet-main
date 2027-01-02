@@ -2,7 +2,28 @@
 (() => {
   const button = document.getElementById('online');
   const guest = document.getElementById('guest');
-  fetch('/api/config', {cache:'no-store'}).then(r=>r.json()).then(c=>{guest.hidden=!c.browser_guests;}).catch(()=>{});
+  let signedIn = false, guestsEnabled = false;
+  let savedGuestToken = '';
+  try { savedGuestToken = sessionStorage.getItem('uzenet-browser-guest-token') || ''; } catch (_) {}
+  function setGuestStatus(text) {
+    status.textContent = text + ' ';
+    const a = document.createElement('a');
+    a.href = '/account.html'; a.target = '_blank'; a.rel = 'noopener';
+    a.textContent = 'Sign in';
+    status.appendChild(a);
+  }
+  const authReady = Promise.all([
+    fetch('/api/me', {credentials:'same-origin', cache:'no-store'}).then(r => { signedIn = r.ok; }).catch(() => { signedIn = false; }),
+    fetch('/api/config', {cache:'no-store'}).then(r => r.json()).then(c => { guestsEnabled = !!c.browser_guests; }).catch(() => { guestsEnabled = false; }),
+  ]).then(() => {
+    // When not signed in and guests are enabled, default Connect online to guest
+    // mode and keep the separate Play as guest button hidden to reduce clutter.
+    guest.hidden = !guestsEnabled || !signedIn;
+    if (!signedIn && guestsEnabled && !connected) {
+      button.textContent = 'Connect as guest';
+      setGuestStatus('Ready to connect as guest when you load a game, or');
+    }
+  });
   const status = document.getElementById('networkStatus');
   let socket = null, pending = [], connected = false;
   let boneRejoin = false, savedRejoin = null;
@@ -269,11 +290,13 @@
     if (Module._web_uart_connect) Module._web_uart_connect(0);
     const old = socket; socket = null;
     if (old) old.close();
-    button.textContent = 'Connect online';
+    button.textContent = (!signedIn && guestsEnabled) ? 'Connect as guest' : 'Connect online';
     waitingSince = 0;
     matchActive = false; waitingTag = -1; inputWaitingSince = 0;
     watchTx = observer(false); watchRx = observer(true);
-    status.textContent = (lastError ? lastError + ' ' : '') + (message || 'Offline. Connect before choosing UzeNet in your game.');
+    const msg = (lastError ? lastError + ' ' : '') + (message || 'Offline. Connect before choosing UzeNet in your game.');
+    if (!signedIn && guestsEnabled) setGuestStatus(msg);
+    else status.textContent = msg;
   }
   function retryRadio(message, keepRadioCpu = false) {
     const eligible = radio && !stud && !farkle && !holdem && !connectFour && !reversi && !fujinet && !lichess;
@@ -351,7 +374,7 @@
       socket = ws; ws.binaryType = 'arraybuffer';
       if (radio && !Module._web_uart_radio) throw new Error('Reload this page to update Radio support.');
       if (Module._web_uart_radio) Module._web_uart_radio(radio ? 1 : 0);
-      ws.onopen = () => ws.send(JSON.stringify({...asGuest ? {guest:true} : {csrf: user.csrf_token},
+      ws.onopen = () => ws.send(JSON.stringify({...asGuest ? {guest:true, guest_reuse:true, ...(savedGuestToken ? {guest_token:savedGuestToken} : {})} : {csrf: user.csrf_token},
         ...(boneRejoin ? {rejoin:true, resume_token:savedRejoin?.guest === asGuest ? savedRejoin.token : ''} : {}),
         protocol: radio ? (lichess ? 'lichess-v1' : fujinet ? 'fujinet-v1' : reversi ? 'reversi-v1' : connectFour ? 'connect-four-v1' : holdem ? 'holdem-v1' : farkle ? 'farkle-v1' : stud ? 'stud-v1' : 'radio-v1') : localFirmware ? 'packets-v1' : 'uart-v4'}));
       ws.onmessage = event => {
@@ -360,10 +383,14 @@
           const info = JSON.parse(event.data);
           if (info.status === 'reset' && resetting) {
             resetting = false; connected = true; Module._web_uart_connect(1);
-            status.textContent = 'Online â€” ready for another match. Select UzeNet in your game.';
+            status.textContent = 'Online — ready for another match. Select UzeNet in your game.';
             return;
           }
           if (info.status === 'connected') {
+            if (asGuest && info.guest_token) {
+              savedGuestToken = String(info.guest_token);
+              try { sessionStorage.setItem('uzenet-browser-guest-token', savedGuestToken); } catch (_) {}
+            }
             if (boneRejoin && info.rejoin_token) {
               savedRejoin = {guest:asGuest, token:info.rejoin_token};
               try { sessionStorage.setItem('uzenet-boneshakers-rejoin', JSON.stringify(savedRejoin)); } catch (_) {}
@@ -381,7 +408,9 @@
             }
             connected = true; Module._web_uart_connect(1);
             button.textContent = 'Disconnect';
-            status.textContent = lichess ? `Connected as ${info.player} — Lichess is online. Press START in the game.` : fujinet ? `Connected as ${info.player} - FujiNet game is online. Press START in the game if it asks to retry.` : reversi ? `Connected as ${info.player} - Reversi is online. Press START in the game if it asks to retry.` : connectFour ? `Connected as ${info.player} - Connect Four is online. Press START in the game if it asks to retry.` : farkle ? `Connected as ${info.player} - Fujirkle is online. Press START in the game if it asks to retry.` : (stud || holdem) ? `Connected as ${info.player} — Poker is online. Press START in the game if it asks to retry.` : radio ? `Connected as ${info.player} â€” Radio is online. Starting Radio automatically.` : `Connected as ${info.player} â€” choose UzeNet in your game. Browser traffic uses the relay.`;
+            const connectedText = lichess ? `Connected as ${info.player} — Lichess is online. Press START in the game.` : fujinet ? `Connected as ${info.player} - FujiNet game is online. Press START in the game if it asks to retry.` : reversi ? `Connected as ${info.player} - Reversi is online. Press START in the game if it asks to retry.` : connectFour ? `Connected as ${info.player} - Connect Four is online. Press START in the game if it asks to retry.` : farkle ? `Connected as ${info.player} - Fujirkle is online. Press START in the game if it asks to retry.` : (stud || holdem) ? `Connected as ${info.player} — Poker is online. Press START in the game if it asks to retry.` : radio ? `Connected as ${info.player} — Radio is online. Starting Radio automatically.` : `Connected as ${info.player} — choose UzeNet in your game. Browser traffic uses the relay.`;
+            if (asGuest) setGuestStatus(connectedText);
+            else status.textContent = connectedText;
             Module.canvas.focus({preventScroll:true});
           }
         } else {
@@ -419,8 +448,16 @@
     } catch (error) { disconnect(error.message); }
     finally { button.disabled = guest.disabled = false; }
   }
-  button.addEventListener('click', () => connectOnline());
+  button.addEventListener('click', async () => {
+    await authReady;
+    connectOnline(!signedIn && guestsEnabled);
+  });
   guest.addEventListener('click', () => connectOnline(true));
+  document.addEventListener('uzenet-rom-loaded', async () => {
+    if (unmuxTube || unmuxUnos || unmuxEmu || unmuxWb) return;
+    await authReady;
+    if (!signedIn && guestsEnabled && !socket) connectOnline(true);
+  });
   document.addEventListener('uzenet-rom-change', event => {
     boneRejoin = event?.detail?.roomRomId === 'BONESHK1';
     closeUnmux();

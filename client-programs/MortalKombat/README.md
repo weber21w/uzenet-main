@@ -324,7 +324,7 @@ The source MP4 is preserved. A trimmed viewing copy is available at
 
 
 
-The replacement source includes its soundtrack, streamed as mono 15,180 Hz
+The replacement source includes its soundtrack, streamed as mono 15,720 Hz
 4-bit ADPCM through SFA2's music decoder. Each video packet carries 506 audio
 bytes in unused padding; the temporary soundtrack uses the stage-music slot.
 Playback and skipping stop this stream before the title music starts.

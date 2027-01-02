@@ -136,6 +136,9 @@ def build(skip_extract=False):
     title = b"Golden Axe Warrior Native"
     header[14:14+len(title)] = title
     header[46:46+len(b"Uzebox port")] = b"Uzebox port"
+    if (ROOT / "icon.raw").exists():
+        _ic = (ROOT / "icon.raw").read_bytes()
+        header[78:334] = bytes(((_ic[i*3]&0xE0)>>5)|((_ic[i*3+1]&0xE0)>>2)|(_ic[i*3+2]&0xC0) for i in range(256))
     struct.pack_into("<I", header, 334, zlib.crc32(program))
     desc = b"Choose Solo or UzeNet; A attack/talk, B items"
     header[339:339+len(desc)] = desc

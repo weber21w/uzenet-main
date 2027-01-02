@@ -5,8 +5,14 @@ elf = Path(sys.argv[1])
 text, data, bss = map(int, subprocess.check_output(
     ['avr-size', str(elf)], text=True).splitlines()[-1].split()[:3])
 assert text + data <= 61440, f'Bootloader limit exceeded: {text + data}/61440'
-assert 4096 - data - bss >= 220, f'Insufficient stack reserve: {4096-data-bss}'
-print(f'PASS memory: {text+data}/61440 application bytes, {4096-data-bss} SRAM bytes reserved for stack')
+names = {a[2]: int(a[0], 16) & 65535 for line in subprocess.check_output(
+    ['avr-nm', str(elf)], text=True).splitlines() if len(a := line.split()) == 3}
+top = 4096  # audio builds keep the 256-byte sample ring above the stack
+if names.get('jnb_audio_ring', 0) >= 0x1000:
+    assert names['jnb_audio_ring'] == 0x1000 and names['__stack'] == 0xfff, 'Sample ring/stack layout changed'
+    top -= 256
+assert top - data - bss >= 220, f'Insufficient stack reserve: {top-data-bss}'
+print(f'PASS memory: {text+data}/61440 application bytes, {top-data-bss} SRAM bytes reserved for stack')
 
 # The compact exact-row cache stores 12-bit, eight-byte row addresses.
 symbols={a[2]:int(a[0],16) for line in subprocess.check_output(['avr-nm',str(elf)],text=True).splitlines() if len(a:=line.split())==3}

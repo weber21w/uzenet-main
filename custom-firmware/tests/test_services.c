@@ -1,4 +1,5 @@
 #include "un_endpoint.h"
+#include "uv3_packet.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -59,34 +60,39 @@ static void init(unsigned peers,int direct,int automatic,int multi){
         else assert(response.data[2]==UE_OK);
     }
 }
-typedef struct {uint8_t data[72],from,to,used;uint32_t due;} Flight;
+typedef struct {uint8_t data[UV3_PACKET_MAX],from,to,used;int n;uint32_t due;} Flight;
 static Flight flight[256];
-static void schedule(unsigned source,const uint8_t *p,const uint8_t *dst,int impair){
-    unsigned to=0;uint8_t type=p[4];
-    if(type>=UD_PUNCH && type<=UD_OOB_ACK)to=dst[4]-10;
-    else{while(p[22]!=(1u<<to) && to<4)to++;}
+static void schedule(unsigned source,const uint8_t *p,int n,const uint8_t *dst,int impair){
+    unsigned to=0;
+    if(p[0]&UV3_FLAG_DIRECT)to=dst[4]-10;
+    else{
+        uint8_t mask=uv3_read(p,n,c[source].key,c[source].match,c[source].history.width).mask;
+        while(to<4 && mask!=(1u<<to))to++;
+    }
     if(to>=count)return; /* discovery probes for unoccupied console slots */
     assert(to!=source);messages++;
     if(impair && messages%13==0)return;
     unsigned slot=0;while(slot<256 && flight[slot].used)slot++;assert(slot<256);
-    Flight *f=flight+slot;memcpy(f->data,p,UR_SIZE(p));f->used=1;f->from=source;f->to=to;
+    Flight *f=flight+slot;memcpy(f->data,p,(size_t)n);f->n=n;f->used=1;f->from=source;f->to=to;
     f->due=now+(impair?(messages*13)%29:2);
 }
 static void deliver(Flight *f){
-    const uint8_t *p=f->data;unsigned source=f->from,to=f->to;uint8_t type=p[4];
-    if(type>=UD_PUNCH && type<=UD_OOB_ACK){
+    const uint8_t *p=f->data;unsigned source=f->from,to=f->to;
+    if(p[0]&UV3_FLAG_DIRECT){
         uint8_t from[6];address(source,from);
-        (void)ud_receive(c+to,p,UR_SIZE(p),from,now);
-        (void)ud_receive(c+to,p,UR_SIZE(p),from,now); /* authenticated duplicate */
+        (void)ud_receive(c+to,p,(size_t)f->n,from,now);
+        assert(!ud_receive(c+to,p,(size_t)f->n,from,now)); /* authenticated duplicate */
     }else{
-        UrReplay check={0};uint8_t out[72],msg=UR_IS_OOB(type);
-        assert(ur_open(p,UR_SIZE(p),c[source].key,msg?6:0,c[source].match,&check));
+        UrReplay check={0};uint8_t out[UV3_PACKET_MAX],lane=p[0]&UV3_FLAG_OOB;UrV3Decoded d;
+        assert(uv3_open(p,(size_t)f->n,c[source].key,lane,c[source].match,c[source].history.width,&check,&d));
+        uint8_t type=d.type;assert(d.peer==source && !!lane==UR_IS_OOB(type));
+        assert(lane || type==UR_PACE || type==UR_PACE_REPLY);
         uint8_t result=type==UR_OOB?UR_OOB_FROM:type==UR_OOB_ACK?UR_OOB_ACK_FROM:
             type==UR_PACE?UR_PACE_FROM:UR_PACE_REPLY_FROM;
-        assert(ur_seal(out,c[to].key,msg?7:1,c[to].match,to,result,++relay_seq[to],
-            ur_get32(p+18),(source<<4)|c[source].history.local,p[23],p+24));
-        (void)uc_receive(c+to,out,UR_SIZE(out),now);
-        (void)uc_receive(c+to,out,UR_SIZE(out),now);
+        int n=uv3_seal_fields(out,c[to].key,lane|UV3_FLAG_S2C,c[to].match,to,result,++relay_seq[to],
+            d.frame,(source<<4)|c[source].history.local,d.width,d.pads,NULL,0);
+        assert(n>0);(void)uc_receive(c+to,out,(size_t)n,now);
+        assert(!uc_receive(c+to,out,(size_t)n,now)); /* authenticated duplicate */
     }
 }
 static void run(unsigned duration,int impair,int fallback){
@@ -100,9 +106,9 @@ static void run(unsigned duration,int impair,int fallback){
             if(fallback && now==2500)for(unsigned j=0;j<count;j++)c[i].peers[j].active=0;
             ue_tick(e+i,c+i,now);used=0;(void)ue_service(e+i,g+i,c+i,now);
             if(used){decode();assert(response.data[2]==UE_OK || response.data[2]==UE_ERROR);}
-            uint8_t p[72],dst[6];
-            if(up_next(c+i,now,p,dst))schedule(i,p,dst,impair);
-            if(uo_next(c+i,now,p,dst))schedule(i,p,dst,impair);
+            uint8_t p[UV3_PACKET_MAX],dst[6];int n;
+            if((n=up_next(c+i,now,p,dst))>0)schedule(i,p,n,dst,impair);
+            if((n=uo_next(c+i,now,p,dst))>0)schedule(i,p,n,dst,impair);
         }
     }
 }
@@ -352,7 +358,7 @@ int main(void){
     request(0,UE_NAME_GET,(uint8_t[]){1,0,16},3);assert(!response.data[2]); /* unknown remote */
     request(0,UE_NAME_GET,(uint8_t[]){0,0,17},3);assert(response.data[2]==UE_ERROR);
     request(0,UE_CHECK,(uint8_t[8]){0},8);assert(response.data[2]==UE_ERROR); /* no completed step */
-    request(0,UE_SERVICE_INFO,0,0);assert(response.data[2]==UE_OK && response.data[3]==5 && response.data[4]==255 && response.data[5]==24);
+    request(0,UE_SERVICE_INFO,0,0);assert(response.data[2]==UE_OK && response.data[3]==6 && response.data[4]==255 && response.data[5]==24);
     request(0,UE_PEER_STATUS,(uint8_t[]){0},1);assert(response.data[2]==UE_OK && response.data[5]==8);
     request(0,UE_DELAY_POLICY,(uint8_t[]){1,17},2);assert(response.data[2]==UE_ERROR); /* already started */
     /* Saved/default local names publish without game NAME_SET commands. */

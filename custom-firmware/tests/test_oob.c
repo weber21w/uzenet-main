@@ -1,4 +1,5 @@
 #include "un_game.h"
+#include "uv3_packet.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -25,13 +26,14 @@ static void init(unsigned peers,int direct){
     }
 }
 static uint32_t relay_seq[4];
-static int deliver(unsigned source,unsigned target,const uint8_t *packet,uint32_t now){
-    if(packet[4]==UD_OOB || packet[4]==UD_OOB_ACK){uint8_t from[6];address(source,from);return ud_receive(&c[target],packet,UR_SIZE(packet),from,now);}
-    uint8_t out[UR_PACKET_MAX];UrReplay check={0};
-    assert(ur_open(packet,UR_SIZE(packet),c[source].key,6,c[source].match,&check));
-    assert(ur_seal(out,c[target].key,7,c[target].match,target,packet[4]==UR_OOB?UR_OOB_FROM:UR_OOB_ACK_FROM,
-        ++relay_seq[target],ur_get32(packet+18),(source<<4)|c[source].history.local,packet[23],packet+24));
-    return uc_receive(&c[target],out,UR_SIZE(out),now);
+static int deliver(unsigned source,unsigned target,const uint8_t *packet,int n,uint32_t now){
+    if(packet[0]&UV3_FLAG_DIRECT){uint8_t from[6];address(source,from);return ud_receive(&c[target],packet,(size_t)n,from,now);}
+    uint8_t out[UV3_PACKET_MAX];UrReplay check={0};UrV3Decoded d;
+    assert(uv3_open(packet,(size_t)n,c[source].key,UV3_FLAG_OOB,c[source].match,c[source].history.width,&check,&d));
+    assert(d.type==UR_OOB || d.type==UR_OOB_ACK);assert(d.peer==source);
+    n=uv3_seal_fields(out,c[target].key,UV3_FLAG_OOB|UV3_FLAG_S2C,c[target].match,target,d.type==UR_OOB?UR_OOB_FROM:UR_OOB_ACK_FROM,
+        ++relay_seq[target],d.frame,(source<<4)|c[source].history.local,d.width,d.pads,NULL,0);
+    assert(n>0);return uc_receive(&c[target],out,(size_t)n,now);
 }
 static void upload(unsigned source,unsigned id,uint8_t dest,const uint8_t *data,unsigned len){
     for(unsigned offset=0;offset<len;){
@@ -56,32 +58,36 @@ static void consume(unsigned target,unsigned source,unsigned id,const uint8_t *d
     command(target,UN_OOB_ACK,ack,5,1);UrOob before=c[target].oob;
     command(target,UN_OOB_ACK,ack,5,1);assert(!memcmp(&before,&c[target].oob,sizeof(before)));
 }
-typedef struct {uint8_t packet[UR_PACKET_MAX],from,to,used;uint32_t due;} Flight;
+typedef struct {uint8_t packet[UV3_PACKET_MAX],from,to,used;int n;uint32_t due;} Flight;
 static Flight flight[64];static unsigned serial;
 static void pump(unsigned peers,uint32_t now,int impair,int fallback){
     for(unsigned i=0;i<peers;i++){
         for(unsigned j=0;j<peers;j++)if(c[i].peers[j].active)c[i].peers[j].last_ok=now;
         if(fallback && now==500)for(unsigned j=0;j<peers;j++)c[i].peers[j].active=0;
-        uint8_t p[UR_PACKET_MAX],dest[6];if(!uo_next(&c[i],now,p,dest))continue;
+        uint8_t p[UV3_PACKET_MAX],dest[6];int n=uo_next(&c[i],now,p,dest);if(!n)continue;
         unsigned target=0;
-        if(p[4]==UD_OOB || p[4]==UD_OOB_ACK)target=dest[4]-10;
-        else while(p[22]!=(1u<<target))target++;
+        assert(p[0]&UV3_FLAG_OOB);
+        if(p[0]&UV3_FLAG_DIRECT)target=dest[4]-10;
+        else{
+            uint8_t mask=uv3_read(p,n,c[i].key,c[i].match,c[i].history.width).mask;
+            while(target<peers && mask!=(1u<<target))target++;
+        }
         assert(target<peers && target!=i);serial++;
         if(impair && serial%7==0)continue;
         unsigned slot=0;while(slot<64 && flight[slot].used)slot++;assert(slot<64);
-        Flight *f=&flight[slot];memcpy(f->packet,p,UR_SIZE(p));f->from=i;f->to=target;f->used=1;
+        Flight *f=&flight[slot];memcpy(f->packet,p,(size_t)n);f->n=n;f->from=i;f->to=target;f->used=1;
         f->due=now+(impair?(serial*13)%45:0);
     }
     for(unsigned slot=0;slot<64;slot++)if(flight[slot].used && (int32_t)(now-flight[slot].due)>=0){
-        Flight *f=&flight[slot];(void)deliver(f->from,f->to,f->packet,now);
-        if(impair)(void)deliver(f->from,f->to,f->packet,now);
+        Flight *f=&flight[slot];(void)deliver(f->from,f->to,f->packet,f->n,now);
+        if(impair)(void)deliver(f->from,f->to,f->packet,f->n,now);
         f->used=0;
     }
 }
 static void send_budget(void){
     for(unsigned snapshots=0;snapshots<2;snapshots++){
         init(4,0);c[0].protocol=snapshots?UR_PROFILE_LOBBY:UR_PROFILE;
-        unsigned sent=0;uint8_t p[UR_PACKET_MAX],dest[6];
+        unsigned sent=0;uint8_t p[UV3_PACKET_MAX],dest[6];
         for(unsigned now=1;now<=1000;now++){
             /* Pending control ACKs exercise the real scheduler without
              * round-trip gating or retry timers hiding its send budget. */
@@ -132,14 +138,14 @@ int main(void){
     uint8_t empty[3]={4,0,1};assert(command(1,UN_OOB_READ,empty,3,1)==2 && response.data[1]==4);
     puts("PASS: unread queue backpressure/resume, no overwrite, pending flag in TICK/READ, input push masks/credits unchanged");
     init(2,1);upload(0,1,2,data,128);
-    uint8_t packet[72],dest[6],from[6],changed[72];assert(uo_next(&c[0],100,packet,dest));address(0,from);
+    uint8_t packet[UV3_PACKET_MAX],dest[6],from[6],changed[UV3_PACKET_MAX];int n=uo_next(&c[0],100,packet,dest);assert(n==65);address(0,from);
     UrOob before=c[1].oob;
-    for(unsigned byte=0;byte<72;byte++){
-        memcpy(changed,packet,72);changed[byte]^=1;
-        assert(!ud_receive(&c[1],changed,72,from,100));assert(!memcmp(&before,&c[1].oob,sizeof(before)));
+    for(int byte=0;byte<n;byte++){
+        memcpy(changed,packet,(size_t)n);changed[byte]^=1;
+        assert(!ud_receive(&c[1],changed,(size_t)n,from,100));assert(!memcmp(&before,&c[1].oob,sizeof(before)));
     }
-    from[4]++;assert(!ud_receive(&c[1],packet,72,from,100));address(0,from);
-    assert(ud_receive(&c[1],packet,72,from,100));assert(!ud_receive(&c[1],packet,72,from,100));
+    from[4]++;assert(!ud_receive(&c[1],packet,(size_t)n,from,100));address(0,from);
+    assert(ud_receive(&c[1],packet,(size_t)n,from,100));assert(!ud_receive(&c[1],packet,(size_t)n,from,100));
     assert(c[1].peers[0].replay.high==0); /* OOB never ages game replay window */
     uint8_t invalid[3]={4,1,14};command(1,UN_OOB_READ,invalid,3,0);
     uint8_t early[5]={0,1};command(1,UN_OOB_ACK,early,5,0);

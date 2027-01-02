@@ -89,7 +89,7 @@ def approve_invitation(store,data,remote_ip):
     value=str(data.get('invitation_code','')).strip().replace('-','').upper()
     if not store.check_rate('agreement.ip',remote_ip,20,3600):raise ValidationError('Too many agreement attempts. Try later.')
     if not store.check_rate('agreement.code',hashlib.sha256(value.encode()).hexdigest(),8,3600):raise ValidationError('Too many agreement attempts. Try later.')
-    now=int(time.time());public_invite=None
+    now=int(time.time())
     with store.connect() as db:
         db.execute('BEGIN IMMEDIATE')
         if len(value)==8:
@@ -100,12 +100,6 @@ def approve_invitation(store,data,remote_ip):
                             "AND p.state='approved' AND p.expires_at>? AND i.note='Guest device registration'",
                             (value,now)).fetchone()
             row=pair
-            if row:
-                from device_pairing import PairingStore
-                # Compute only; do not initialize another DB writer while the
-                # approval transaction holds its lock.
-                pairs=PairingStore.__new__(PairingStore);pairs.store=store
-                public_invite=pairs._invite(row['pairing_hash'])
         else:
             digest=store.invite_digest(value)
             row=db.execute('SELECT * FROM account_invites WHERE token_hash=?',(digest,)).fetchone()
@@ -113,9 +107,9 @@ def approve_invitation(store,data,remote_ip):
             raise ValidationError('Invitation or TV code is invalid or expired, or belongs to an existing account.')
         source='console-guest' if row['note']=='Guest device registration' else 'console-invitation'
         remember(db,'invitation',row['token_hash'],remote_ip,source,row['expires_at'])
-        result=dict(ok=True,display_name=row['display_name'],message='Agreement saved. Return to the console and enter or retry your invitation.')
-        if public_invite:result['invitation_code']=public_invite
-        return result
+        # Never return the secret invitation code for a public TV code: the console
+        # already holds its private pairing token and completes enrollment directly.
+        return dict(ok=True,display_name=row['display_name'],message='Agreement saved. Return to the console and retry.')
 
 def approve_console_email(store,data,remote_ip):
     from account_store import AuthenticationError,ValidationError

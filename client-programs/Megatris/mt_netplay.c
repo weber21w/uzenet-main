@@ -32,6 +32,12 @@ u8 MT_NetplayCaptureLocalInput(MT_Netplay *p,u16 buttons) {
     } else record[3]=p->local_hash_high;
     ++p->local_tick;++p->stage_count;return !p->state;
 }
+/* Network delay and a paused peer both look like a lead, so never stop for one:
+ * beyond the limit, skip one video frame in eight until it shrinks. The queues
+ * bound the lead well below 127; it is negative on the console that is behind. */
+u8 MT_NetplayPaced(const MT_Netplay *p,u8 frame) {
+    return (s8)((u8)p->local_tick-(u8)p->remote_tick)<MT_NET_LEAD || (frame&7u);
+}
 u8 MT_NetplayFlush(MT_Netplay *p,u8 *out) {
     if(p->state || !p->stage_count) return 0;
     put16(out,p->sent);memcpy(out+2,p->stage[p->sent++&(MT_NET_QUEUE-1u)],4);

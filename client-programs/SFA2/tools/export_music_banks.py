@@ -3,7 +3,7 @@ import hashlib,json,subprocess
 from audio_encode4 import encode4_continuous
 MUSIC_SLOT=0x280000
 FRONTEND_MUSIC_SLOT=0x340000
-RATE=15180
+RATE=15720
 
 def generate(root,out):
  mapping=json.loads((root/'assets/music-map.json').read_text());segments=[];tracks=[];sizes=[]

@@ -38,7 +38,7 @@ $(TARGET).hex: $(TARGET).elf
 
 $(TARGET).uze: $(TARGET).elf
 	$(OBJCOPY) -O binary -R .eeprom $< $(TARGET).bin
-	python3 -c 'import struct,zlib; d=open("$(TARGET).bin","rb").read(); assert len(d)<=61440, f"ROM {len(d)} > 61440!"; h=bytearray(512); h[:6]=b"UZEBOX"; h[6]=1; struct.pack_into("<I",h,8,len(d)); struct.pack_into("<H",h,12,2026); h[14:22]=b"UzePrion"; h[46:54]=b"UzePrion"; struct.pack_into("<I",h,334,zlib.crc32(d)); h[0x152]=0x33; h[0x193]=0x30; h[0x199]=2; open("$(TARGET).uze","wb").write(h+d)'
+	python3 -c 'import struct,zlib; d=open("$(TARGET).bin","rb").read(); assert len(d)<=61440, f"ROM {len(d)} > 61440!"; h=bytearray(512); h[:6]=b"UZEBOX"; h[6]=1; struct.pack_into("<I",h,8,len(d)); struct.pack_into("<H",h,12,2026); h[14:22]=b"UzePrion"; h[46:54]=b"UzePrion"; ic=open("icon.raw","rb").read(); h[78:334]=bytes(((ic[i*3]&0xE0)>>5)|((ic[i*3+1]&0xE0)>>2)|(ic[i*3+2]&0xC0) for i in range(256)); struct.pack_into("<I",h,334,zlib.crc32(d)); h[0x152]=0x33; h[0x193]=0x30; h[0x199]=2; open("$(TARGET).uze","wb").write(h+d)'
 	rm -f $(TARGET).bin
 
 src/%.o: src/%.c src/uzeprion_config.h

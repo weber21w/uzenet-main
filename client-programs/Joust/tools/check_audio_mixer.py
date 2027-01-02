@@ -103,8 +103,8 @@ def execute(phase,enabled,mode0,mode1,remaining,parity,uart,seed=0):
         elif op in ('sbrs','sbrc'):
             bit=(r[reg(a[0])]>>number(a[1]))&1
             if bit==int(op=='sbrs'):skip=instructions[nextpc][0];nextpc+=skip;cost+=skip//2
-        elif op in ('breq','brne','brcs','brlo','brcc','brtc'):
-            branch={'breq':z,'brne':not z,'brcs':c,'brlo':c,'brcc':not c,'brtc':not t}[op]
+        elif op in ('breq','brne','brcs','brlo','brcc','brtc','brts'):
+            branch={'breq':z,'brne':not z,'brcs':c,'brlo':c,'brcc':not c,'brtc':not t,'brts':t}[op]
             if branch:nextpc=target();cost=2
         elif op=='rjmp':nextpc=target();cost=2
         elif op!='nop':raise AssertionError((pc,op,a))
@@ -136,9 +136,9 @@ if __name__=='__main__':
             cycles,edges,writes=result[:3]
             timings.setdefault((phase,enabled),set()).add(cycles)
             if phase==2 and enabled and not parity and m0==0 and uart=='idle':breakdown[(m1,remaining)]=cycles
-            assert edges==([62] if phase==1 else [129] if phase==2 else []),(phase,enabled,m0,m1,remaining,parity,uart,cycles,edges)
-            if phase!=2 or enabled!=1:assert not writes
-            if phase==2 and enabled==1:
+            assert (edges[0]==62 if phase==1 else edges==([129] if phase==2 else [])),(phase,enabled,m0,m1,remaining,parity,uart,cycles,edges)
+            if enabled!=1:assert not writes
+            if enabled==1:
                 _,_,_,before,after,old_io,new_io=result
                 accumulators=[]
                 for channel,mode in enumerate((m0,m1)):
@@ -160,7 +160,7 @@ if __name__=='__main__':
                 assert after[base+5]==(1 if consumed else 0),'Arming/terminal/stop mismatch'
                 packed=new_io[(0x1e,0x2a)[selected]]
                 assert packed==((pos*37+11)&255 if consumed else 0),('Wrong refill byte',m0,m1,remaining,parity,uart,pos,packed,writes)
-            if phase==2 and enabled==2:
+            if enabled==2:
                 _,_,_,before,after,old_io,new_io=result
                 mixed=[]
                 for channel in range(2):
@@ -178,4 +178,5 @@ if __name__=='__main__':
     print('cases',cases,'timings',timings)
     print('refill paths',breakdown)
     assert timings[(2,0)]==timings[(2,1)]==timings[(2,2)]=={242}
-    (ROOT/'generated/dual-adpcm4-mixer.json').write_text(json.dumps(dict(cases=cases,voices=2,synth_fallback=True,synth_phase_noise_output_checked=True,lut_bytes=256,signed_symmetry_checked=True,sample_rate_per_voice=15180,normal_cycles=242,equalization_rise_cycles=62,hsync_rise_cycles=129,uart_paths=['rx','tx','idle'],spi_minimum_byte_cycles=19,predictor_and_output_checked=True,cursor_carry_and_terminal_checked=True,full_kernel_tested=False,hardware_tested=False),indent=2)+'\n')
+    assert all(timings[(1,e)]=={243} and timings[(4,e)]=={241} for e in range(3))
+    (ROOT/'generated/dual-adpcm4-mixer.json').write_text(json.dumps(dict(cases=cases,voices=2,synth_fallback=True,synth_phase_noise_output_checked=True,lut_bytes=256,signed_symmetry_checked=True,sample_rate_per_voice=15720,samples_per_field=262,normal_cycles=242,equalization_rise_cycles=62,hsync_rise_cycles=129,uart_paths=['rx','tx','idle'],spi_minimum_byte_cycles=19,predictor_and_output_checked=True,cursor_carry_and_terminal_checked=True,full_kernel_tested=False,hardware_tested=False),indent=2)+'\n')

@@ -32,7 +32,8 @@ memory=dict(flash_bytes=flash,static_sram_bytes=sram,stack_headroom_bytes=4096-s
 assert flash<=61440 and sram<4096
 (OUT/'memory.json').write_text(json.dumps(memory,indent=2))
 properties=OUT/'gameinfo.properties'
-properties.write_text('name=SFA2 walk + pose library\nauthor=SFA2 display study\nyear=2026\nspiram=64\ndependency=WALK.DAT\n')
+if (ROOT/'icon.raw').exists():(OUT/'icon.raw').write_bytes((ROOT/'icon.raw').read_bytes())
+properties.write_text('name=SFA2 walk + pose library\nauthor=SFA2 display study\nyear=2026\nspiram=64\nicon=icon.raw\ndependency=WALK.DAT\n')
 packrom=ROOT.parents[1]/'tools/packrom/packrom.exe'
 result=subprocess.run([str(packrom),'SFA2-walk.hex','SFA2.uze',properties.name],cwd=OUT,capture_output=True,text=True)
 (OUT/'packrom.log').write_text(result.stdout+result.stderr)

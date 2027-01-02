@@ -243,6 +243,11 @@ bool UzeNetResume(void){
    return map==MAP;
 }
 
+static u8 uzenet_rx_pos;
+static u8 uzenet_in_flight;
+static u16 uzenet_stall_frames;
+void UzeNetLeave(void);
+
 /* No GAME_GO wait. The client may begin presenting PAD_DATA immediately; Room
    emits a frame only after every current network seat has loaded and supplied
    one input, so the first gameplay frame is itself the barrier. */
@@ -252,6 +257,9 @@ bool UzeNetGameLoaded(void){
       already queued before declaring this ROM gameplay-ready; Room cannot send
       FRAME_DATA until it receives GAME_LOADED. */
    UnFlushRx();
+   uzenet_rx_pos=0;
+   uzenet_in_flight=0;
+   uzenet_stall_frames=0;
    UnPut(UN_CMD_GAME_LOADED); UnPut(uzenet_epoch);
    return true;
 }
@@ -261,28 +269,48 @@ bool UzeNetGameLoaded(void){
    two ordinary SNES pads or four NES pads through an auto-detected Four Score,
    so the same wire format covers 1..4 local players without a protocol change. */
 bool UzeNetFrameStep(void){
-   static u8 rx_pos;
    if(!uzenet_active) return true;
 
-   MbReadControllers();
-   u8 li=0;
-   u8 lm=uzenet_local_mask;
-   UnPut(UN_CMD_PAD_DATA);
-   for(u8 slot=0;slot<4;slot++,lm>>=1){
-      u8 p=0;
-      if(lm&1U) p=MbReadPackedPad(li++);
-      UnPut(p);
+   /* Keep at most 2 inputs in flight so network stalls never build permanent
+      FIFO lag or overflow the 9600-baud UART RX ring when frames burst back. */
+   if(uzenet_in_flight<2U){
+      MbReadControllers();
+      u8 li=0;
+      u8 lm=uzenet_local_mask;
+      UnPut(UN_CMD_PAD_DATA);
+      for(u8 slot=0;slot<4;slot++,lm>>=1){
+         u8 p=0;
+         if(lm&1U) p=MbReadPackedPad(li++);
+         UnPut(p);
+      }
+      uzenet_in_flight++;
    }
 
    while(UartUnreadCount()){
       u8 b=UartReadChar();
-      if(!rx_pos){
-         if(b==UN_EVT_FRAME_DATA) rx_pos=1;
-         else if(b==UN_EVT_ROOM_LEFT){ uzenet_active=0; return false; }
+      if(!uzenet_rx_pos){
+         if(b==UN_EVT_FRAME_DATA) uzenet_rx_pos=1;
+         else if(b==UN_EVT_ROOM_LEFT){
+            uzenet_active=0; uzenet_in_flight=0; uzenet_stall_frames=0;
+            return false;
+         }
       }else{
-         uzenet_frame_pad[rx_pos-1]=b;
-         if(++rx_pos==5){ rx_pos=0; return true; }
+         uzenet_frame_pad[uzenet_rx_pos-1]=b;
+         if(++uzenet_rx_pos==5){
+            uzenet_rx_pos=0;
+            if(uzenet_in_flight) uzenet_in_flight--;
+            uzenet_stall_frames=0;
+            return true;
+         }
       }
+   }
+
+   /* Bail cleanly after ~10 s without a complete frame so a peer drop never freezes. */
+   if(++uzenet_stall_frames>=600U){
+      UzeNetLeave();
+      uzenet_in_flight=0;
+      uzenet_stall_frames=0;
+      uzenet_rx_pos=0;
    }
    return false;
 }

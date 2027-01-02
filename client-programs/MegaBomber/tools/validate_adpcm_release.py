@@ -6,7 +6,7 @@ expected_music={'title.flac','prebattle.flac','ready.flac','battle0.flac','battl
 assert {p.name for p in (R/'data/music').glob('*.flac')}==expected_music
 assert not list((R/'data').glob('*.flac'))
 b=(R/'data/MBADPCM.DAT').read_bytes(); assert b[:8]==b'MBADPCM4'
-rate=struct.unpack_from('<H',b,8)[0]; assert rate==15180
+rate=struct.unpack_from('<H',b,8)[0]; assert rate==15720
 menu_src,menu_bytes=struct.unpack_from('<II',b,12); game_src,game_bytes=struct.unpack_from('<II',b,20)
 menu_used,game_used=struct.unpack_from('<II',b,28); common=struct.unpack_from('<I',b,36)[0]
 assert menu_src==512 and game_src==menu_src+menu_bytes and game_src+game_bytes==len(b)
@@ -14,10 +14,10 @@ assert menu_bytes+game_bytes<=30*65536 and 0<common<menu_used and common<game_us
 inc=(R/'data/adpcm_music.inc').read_text()
 def m(name):
     x=re.search(r'^#define '+re.escape(name)+r' (\d+)(?:U|UL)?$',inc,re.M); assert x,name; return int(x.group(1))
-assert m('MB_ADPCM_SAMPLE_RATE')==15180 and m('MB_ADPCM_SAMPLES_PER_FRAME')==253
-assert m('MB_ADPCM_CRITICAL_SAMPLES')==60*15180
-assert m('MB_ADPCM_BOMB_CRITICAL_TOTAL_SAMPLES')==60*15180
-assert m('MB_ADPCM_EXTREME_CRITICAL_TOTAL_SAMPLES')==60*15180
+assert m('MB_ADPCM_SAMPLE_RATE')==15720 and m('MB_ADPCM_SAMPLES_PER_FRAME')==262
+assert m('MB_ADPCM_CRITICAL_SAMPLES')==60*15720
+assert m('MB_ADPCM_BOMB_CRITICAL_TOTAL_SAMPLES')==60*15720
+assert m('MB_ADPCM_EXTREME_CRITICAL_TOTAL_SAMPLES')==60*15720
 # Runtime metadata stores pair counts directly; every segment must fit the
 # mixer's 16-bit two-byte-pair counter.
 for line in inc.splitlines():

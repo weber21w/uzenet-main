@@ -96,7 +96,7 @@ def main():
     flags=['-mmcu=atmega644','-Os','-flto','-g','-fno-common','-ffunction-sections','-fdata-sections',
            '-DF_CPU=28636360UL','-DWOLF_ASM=1','-DVIDEO_MODE=0','-DVIDEO_MODE_PATH='+str(ROOT/'src/video'),
            '-DINTRO_LOGO=0','-DNO_EEPROM_FORMAT=1','-DSOUND_MIXER=2','-DNO_CHANNELS=1',
-           '-DAUDIO_OUT_HSYNC_CYCLES=208','-DAUDIO_OUT_VSYNC_CYCLES=145',
+           '-DAUDIO_OUT_HSYNC_CYCLES=208','-DAUDIO_OUT_VSYNC_CYCLES=260',
            '-DCUSTOM_SOUND_MIXER=1','-DUART=3','-DUART_RX_BUFFER_SIZE=128','-DUART_TX_BUFFER_SIZE=32',
            '-DCONTROLLERS_VSYNC_READ=0','-DSNES_MOUSE=0','-DPF_USE_LSEEK=1',
            '-I'+str(ROOT/'vendor/petitfatfs'),'-I'+str(KERNEL),'-I'+str(ROOT/'src'),'-I'+str(ROOT/'vendor/uzenet'),'-I'+str(OUT)]
@@ -165,6 +165,7 @@ def main():
     assert flash<=61440,flash
     assert sram<=3328,('Less than 768 byte stack reserve',sram)
     metadata=OUT/'gameinfo.properties'
+    if (ROOT/'icon.raw').exists():(OUT/'icon.raw').write_bytes((ROOT/'icon.raw').read_bytes())
     metadata.write_text((ROOT/'gameinfo.properties').read_text())
     packrom=Path(os.environ.get('PACKROM',str(UZEBOX/'tools/packrom/packrom')))
     log=run([packrom,'OPWOLF.hex','OPWOLF.UZE',metadata.name],cwd=OUT)

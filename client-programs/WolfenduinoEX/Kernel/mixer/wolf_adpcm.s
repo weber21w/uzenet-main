@@ -1,10 +1,11 @@
 /* Three independent SRAM-fed decoders: ADPCM4 music + two ADPCM2 voices.
  * One packed-byte fetch per line: music, fighter 0, music, fighter 1.
- * No SPI access or foreground decoder work. VSYNC retains the stock ABI. */
+ * No SPI access or foreground decoder work. The stock VSYNC calls decode and
+ * output too: nine samples on alternate half-lines, 262 per complete field. */
 #include <avr/io.h>
 #include <defines.h>
-#if AUDIO_OUT_HSYNC_CYCLES != 240 || AUDIO_OUT_VSYNC_CYCLES != 62
-#error Three-channel mixer requires the 240/62 cycle contract
+#if AUDIO_OUT_HSYNC_CYCLES != 240 || AUDIO_OUT_VSYNC_CYCLES != 240
+#error Three-channel mixer requires the 240/240 cycle contract
 #endif
 #define PHASE _SFR_IO_ADDR(GPIOR2)
 #define MUSIC _SFR_IO_ADDR(GPIOR0)
@@ -40,7 +41,7 @@ update_sound_buffer_2:
  nop
  .endr
 .endm
-.macro DECODE NAME, STATE, ACC, DEST, PACK, BITS, SRAM=0, DEFER=0
+.macro DECODE NAME, STATE, ACC, DEST, PACK, BITS, SRAM=0, DEFER=0, EQ_GATE=0
  .if \SRAM
  lds r16,\PACK
  .else
@@ -80,6 +81,10 @@ update_sound_buffer_2:
  subi ZH,-2
  .endif
  lpm r18,Z
+ .if \EQ_GATE
+ sbrc r19,0
+ sbi SYNC,SYNC_PIN
+ .endif
  sts \STATE,r18
  lds \DEST,\ACC
  .if !\DEFER
@@ -89,7 +94,7 @@ update_sound_buffer_2:
 .endm
 .macro DECODE_ALL
  DECODE music,spiram_adpcm_music_adpcm_state,spiram_adpcm_music_accumulator,r20,MUSIC,4
- DECODE aux,spiram_adpcm_sfx_adpcm_state,spiram_adpcm_sfx_accumulator,r21,SFX0,2
+ DECODE aux,spiram_adpcm_sfx_adpcm_state,spiram_adpcm_sfx_accumulator,r21,SFX0,2,0,0,1
  DECODE aux,spiram_adpcm_sfx_adpcm_state+1,spiram_adpcm_sfx_accumulator+1,r22,audio_sfx_packed1,2,1,1
 .endm
 /* T marks an empty ring; ZL preserves the tail, r17 the next packed byte.
@@ -109,7 +114,10 @@ update_sound_buffer_2:
 .Lempty\@:
  set
  clr r17
- PAD 6
+ /* Keep the invocation's sync mode in r19 through the empty-ring path. */
+ .rept 3
+ rjmp .
+ .endr
 .Lprefetched\@:
  mov ZL,r18
 .endm
@@ -257,7 +265,9 @@ audio_commit_sfx1: SFX_COMMIT 1,audio_sfx_packed1,1
 .endm
 .macro PHASE_BODY HEAD,TAIL,RING,WORKER
  PREFETCH \HEAD,\TAIL,\RING
- PAD 3
+ /* Only an HSYNC call (r19 bit 1) owns this edge. */
+ nop
+ sbrc r19,1
  sbi SYNC,SYNC_PIN
  add r22,r0
  sts spiram_adpcm_sfx_accumulator+1,r22
@@ -281,15 +291,16 @@ update_sound:
  push r19
  push r20
  push r21
- clr r1
- sbrc ZL,0
- rjmp .Leq
- sbrs ZL,1
- rjmp .Ldouble
  push r22
+ clr r1
+ mov r19,ZL
  /* All phases decode the same three lanes. Move this before dispatch rather
   * than emitting three copies; instruction count and sync-edge timing match. */
  DECODE_ALL
+ /* Serration (mode 4) has no software edge. Balance its missing cycle so
+  * OCR2A is written at the same offset in all three modes. */
+ sbrc r19,2
+ rjmp .
  in r16,PHASE
  inc r16
  andi r16,3
@@ -300,18 +311,6 @@ update_sound:
  add ZL,r16
  adc ZH,r1
  ijmp
-.Leq:
- PAD 44
- sbi SYNC,SYNC_PIN
-.Ldouble:
- clr r1
- pop r21
- pop r20
- pop r19
- pop r18
- pop r17
- pop r16
- ret
 /* 28-cycle stock half-duplex UART poll, then restore the zero register.
  * Called in video blank time, never inside the audio decoder. Clobbers
  * r0/r18/Z and flags; the caller owns their save/restore. 33 cycles with RET. */

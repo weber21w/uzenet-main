@@ -180,6 +180,12 @@ static int mock_flash_read_counted(void *user, uint32_t off, uint8_t *dst, uint1
     return mock_flash_read(user, off, dst, len);
 }
 
+static int mock_diag_page(void *u, uint8_t page, uint8_t out[24], uint8_t *total) {
+    (void)u; *total = 11u;
+    if (page >= 11u) return -1;
+    for (unsigned i = 0; i < 24u; i++) out[i] = (uint8_t)(page * 24u + i);
+    return 0;
+}
 static void dispatch_via_wire(coproc_ctx_t *ctx, mock_env_t *env,
                               uint8_t op, uint8_t seq, uint8_t flags,
                               const void *payload, uint16_t len) {
@@ -305,6 +311,20 @@ int main(void) {
     assert((pong.capabilities & COPROC_CAP_FLASH_CACHE) != 0);
     assert((pong.capabilities & COPROC_CAP_INTERNAL_FB) != 0);
     assert((pong.capabilities & COPROC_CAP_CPU_160MHZ) != 0);
+    /* Diagnostics pages (replaces AT+UNDIAG?): every page, then one past the end. */
+    dispatch_via_wire(&ctx, &env, COPROC_CMD_DIAG, 6, 0, NULL, 0);
+    assert(env.last_op == COPROC_RSP_ERROR); /* no provider on this platform */
+    ctx.plat.diag_page_fn = mock_diag_page;
+    for (unsigned page = 0; page <= 11u; page++) {
+        uint8_t ask = (uint8_t)page;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_DIAG, (uint8_t)(20u + page), 0, &ask, 1);
+        coproc_rsp_diag_t rsp; assert(env.last_len == sizeof(rsp) && env.last_seq == 20u + page);
+        memcpy(&rsp, env.last_data, sizeof(rsp));
+        assert(env.last_op == COPROC_RSP_DIAG && rsp.page == page && rsp.total_pages == 11u);
+        assert(rsp.valid == (page < 11u));
+        for (unsigned i = 0; i < 24u; i++) assert(rsp.data[i] == (page < 11u ? (uint8_t)(page * 24u + i) : 0u));
+    }
+    ctx.plat.diag_page_fn = NULL;
     {
         coproc_cmd_set_baud_t sb = { 1789772u, 0, { 0, 0, 0 } };
         dispatch_via_wire(&ctx, &env, COPROC_CMD_SET_BAUD, 8, 0, &sb, sizeof(sb));

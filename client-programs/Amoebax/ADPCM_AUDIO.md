@@ -1,5 +1,5 @@
 Amoebax now defaults to MegaBomber's hybrid scanline mixer: 4-bit fast16
-ADPCM music and 2-bit precedent ADPCM effects at 15,180 samples/s. The
+ADPCM music and 2-bit precedent ADPCM effects at 15,720 samples/s. The
 assembly scheduler and lookup tables were copied from MegaBomber. Its
 VSync hook, pre/post-equalization sync pulse edges, and UART ring index masks
 were adapted to the shared Amoebax kernel. Unlike MegaBomber's private kernel,
@@ -7,6 +7,10 @@ the shared kernel requires the mixer to emit the 68-cycle vertical-sync pulses.
 The scheduler table uses fixed-width NOP/RJMP entries so linker relaxation
 cannot shrink its four-byte stride. Each entry retains the original three-cycle
 dispatch cost. The UZE header requests 32 SPI RAM banks (2 MiB) for emulators.
+
+Every one of the 262 lines in a field plays a sample, vertical sync included, so
+audio must be encoded at 15,720 Hz. If the original FLACs are not at hand,
+`tools/rerate_music.py` converts a bundle encoded at another rate.
 
 Build in `default` with `make all`. `make ADPCM=0 all` selects the original
 inline effects backend; `make SOUND=0 all` disables audio. Backend changes

@@ -12,10 +12,40 @@ external full kernel; the private kernel is for this game's Mode-18 build.
 `SetRenderingParameters`; `io_table.inc` documents all 25 original I/O writes.
 Its flash-streaming loop saves 149 startup cycles. `uart_tx.s` implements the
 64-byte transmit-ring `um_write` hook: 22 cycles accepted, 15 cycles full,
-versus 25/19 in the retained build-59 reference. These are hand-written assembly,
+versus 25/19 in the retained build-59 reference (as `jnb_tx_put`; `um_write` now
+adds a check for the delimiter, which opens and closes a frame). These are hand-written assembly,
 included at the original positions in `assembly/support.s`. Production compiles
 no C. `uzeboxCore.c` stays as a scalar/configuration reference, including the
 stock controller reader used by the explicit reference configuration below.
+
+With `JNB_AUDIO=1` the line interrupt runs the whole music stream, so a game frame
+that takes too long cannot interrupt the sound. The UART runs at 298,295 baud
+(UBRR 11), at most 1.9 bytes per scanline. The mixer has two 46-clock UART slots on
+each of the 262 lines, equalizing lines included: a slot stores one received byte
+(music in the sample ring, network bytes in `uart_rx_buf`), or sends one, or asks
+the module for more music when 32 samples have been played. The foreground only
+mixes sound effects into what has arrived.
+
+Online, music and network frames share the wire, so PA7 must not be used to pause
+the module: that would stop the music as well. When `uart_rx_buf` is full the
+interrupt instead skips the frame that does not fit, to its closing delimiter.
+Player updates repeat every tick and requests are retried. For the same reason the
+game lets the module send an update in one piece (`JNB_NET_BATCH_CAP` 30).
+
+`audio/jnb_stream.h` is the C
+reference, `scanlineMixer/jnbStream.inc` the assembly; every build runs
+`tests/run_stream_asm.py`, which compares the two line by line and checks that each
+line takes exactly 135 clocks (136 on equalizing lines), and also covers `um_write`.
+`tests/audio_feed_test.c`
+(`make audio-test`) checks the feed: every line plays the next sample, offline
+and online, and a lost byte is recovered from.
+
+The sample ring is the last SRAM page (0x1000-0x10ff), so the stack starts at
+0x0fff. The mixer uses GPIOR0-2 and the EEPROM and TWI data registers (EEDR,
+EEARL, TWBR, OCR0B): an audio build must not use the EEPROM or TWI. The
+end-of-field interrupt has a short form that saves ten registers only when
+`process_music` has work to do. The two user vsync callbacks, never used by this
+game, are left out, and referring to them no longer links.
 
 The original full-snapshot history follows; the active tree is now pruned.
 

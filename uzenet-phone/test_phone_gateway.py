@@ -311,6 +311,7 @@ def main() -> None:
             "14045550199",
             "Bob BYO SIP",
             secret,
+            allow_private_host=True,
         )
 
         # Mock room sidecar listener on localhost TCP
@@ -327,6 +328,7 @@ def main() -> None:
         env["UZENET_PHONE_UDP_PORT"] = "0"
         env["UZENET_PHONE_COOLDOWN_SEC"] = "0"
         env["UZENET_PHONE_PUBLIC_IP"] = "127.0.0.1"
+        env["UZENET_PHONE_ALLOW_PRIVATE_BYO"] = "1"
 
         proc = subprocess.Popen([str(PHONE_DIR / "uzenet-phone-server")], env=env)
         try:

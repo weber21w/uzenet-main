@@ -7,6 +7,7 @@
 #include "JnbAudio.h"
 #include "jnb_edge_cache.h"
 #include "../network/jnb_net_memory.h"
+#include "../JnbUzeNet.h"
 #include "../data/mode18_foreground_presence.inc"
 #include "../data/audio/uzmod_meta.h"
 #if defined(__AVR__) && M18_ASM_BLIT
@@ -15,6 +16,7 @@ extern uint8_t jnb_sfx_gain;
 #endif
 #include "../data/audio/layout.h"
 
+#define JNB_MIX_LEAD 3u /* lines the player may advance before mixing catches up */
 typedef char SfxCacheBeforeNetwork[JNB_SFX_BASE+2*JNB_SFX_BYTES<=0xd000UL?1:-1];
 typedef char MenuMapBeforeMusic[JNB_MENU_MAP+46*512UL<=JNB_MUSIC_BASE?1:-1];
 
@@ -24,8 +26,10 @@ static const uint8_t  jnb_magic[8] PROGMEM={'J','N','B','A','U','D','0','6'};
 
 uint8_t jnb_ram_banks,jnb_music_available,jnb_audio_loaded;
 uint8_t jnb_asset_error;
-volatile uint8_t jnb_audio_ring[256];
-volatile uint8_t jnb_audio_write,jnb_audio_decode_state,jnb_audio_underruns;
+#ifndef __AVR_ARCH__
+volatile uint8_t jnb_audio_ring[256]; /* the ROM's is placed by default/Makefile */
+#endif
+volatile uint8_t jnb_audio_write,jnb_audio_wraps,jnb_tx_busy;
 static volatile uint8_t effect_request=255,effect_gain=96,song_request=255;
 static uint8_t service_busy,sfx_active;
 extern volatile uint8_t m18_loading_raster;
@@ -36,8 +40,8 @@ static __attribute__((noinline)) void ring_fill(uint8_t i,uint8_t n,uint8_t v){
 
 /* Persistent audio + ESP8266 UZMOD state in SPI RAM (0 B AVR .bss). */
 typedef struct {
-    uint8_t  song,cp_mode; /* cp_mode: 0=off, 1=offline 1.79M coproc, 2=online PA7 mux */
-    uint8_t  inflight,cp_age,rx_rem,rx_pcm_rem,online_init,rx_in7e;
+    uint8_t  song,cp_mode; /* cp_mode: 0=off, 1=offline, 2=online PA7 mux */
+    uint16_t mixed;        /* write position the running effect has reached */
     uint16_t sfx_cur,sfx_end;
     uint16_t mod_page;    /* flash offset >> 8 (4 KiB aligned, < 2 MiB) */
 } AudioState;
@@ -64,21 +68,15 @@ static __attribute__((noinline)) void save_state(const AudioState *s){
 #ifndef F_CPU
 #define F_CPU 28636360UL
 #endif
-#include <util/atomic.h>
 #include <util/delay.h>
-extern u8 um_write(u8);
 extern u8 UartUnreadCount(void);
 extern s16 UartReadChar(void);
-extern void InitUartRxBuffer(void);
-extern void InitUartTxBuffer(void);
 extern volatile u8 uart_rx_buf[64],uart_rx_head,uart_rx_tail;
-extern volatile u8 uart_tx_head,uart_tx_tail;
+extern volatile u8 uart_tx_buf[64],uart_tx_head,uart_tx_tail;
 extern u16 GetVsyncCounter(void);
 extern void WaitVsync(int);
 extern void JnbNetSetBaud(u8 ubrr);
-extern u8 JnbPrepLinesLeft(void);
-
-#define JNB_CP_UBRR_1790K 1u
+#include "jnb_stream.h"
 
 /* APU_CONFIG(30) + MOD_LOAD hdr(10) — 0xA5 NO_ACK|NO_CRC, lossless 15,734 Hz MONO_U8 (zero ADPCM!). */
 static const uint8_t jnb_apu_start[40] PROGMEM={
@@ -87,14 +85,12 @@ static const uint8_t jnb_apu_start[40] PROGMEM={
     0xA5u,0x79u,0u,5u,12u,0u, 0x11u,7u,0u,0u
 };
 /* CRC-8 binary COPROC_CMD_PING open v2:
- * baud=1,769,471 (0x001AFFFF -> ESP8266 divider 45 = 1,777,778 bps, -0.67% err, ZERO 0x1B BL6 clash!),
+ * baud=298,295 (0x00048D37 -> ESP8266 divider 268 = 298,507 bps, +0.07% err, no 0x1B BL6 clash),
  * ARENA_RANGE(1,4)=0x0401, flags=ARENA_RANGE|AUTO_BORROW|SHORT_ACK (0x0E). */
 static const uint8_t jnb_cp_open[15] PROGMEM={
     0xA5u,0x01u,0x00u,0x00u,0x08u,0x00u,
-    0xFFu,0xFFu,0x1Au,0x00u,0x01u,0x04u,0x0Eu,0x00u,0xBDu
+    0x37u,0x8Du,0x04u,0x00u,0x01u,0x04u,0x0Eu,0x00u,0xADu
 };
-/* Enable PA7 hardware TX flow-gating (0xA5 NO_ACK|NO_CRC, PA7 LOW=ready, HIGH=pause). */
-static const uint8_t jnb_pa7_gate[10] PROGMEM={0xA5u,0x15u,0u,5u,4u,0u,0u,8u,0u,0u};
 static const uint8_t jnb_fslot_hdr[6] PROGMEM={0xA5u,0x53u,0u,4u,20u,0u};
 static const uint8_t jnb_fslot_tail[19] PROGMEM={
     0u,0u,0u,
@@ -105,7 +101,6 @@ static const uint8_t jnb_fslot_tail[19] PROGMEM={
     (uint8_t)(JNB_UZMOD_CRC32>>16),(uint8_t)(JNB_UZMOD_CRC32>>24)
 };
 static const uint8_t jnb_fw_hdr[6] PROGMEM={0xA5u,0x51u,0u,4u,8u,2u};
-static const uint8_t jnb_apu_ren[6] PROGMEM={0xA6u,0x7Au,4u,0u,0xFFu,0u};
 static const uint8_t jnb_cp_exit[3] PROGMEM={0xA6u,0xFFu,0u};
 static const uint8_t jnb_song_hdr[8] PROGMEM={0xA5u,0x79u,0u,5u,6u,0u,0x12u,4u};
 static const uint8_t jnb_mod_tail[3] PROGMEM={1u,255u,0u};
@@ -116,10 +111,9 @@ static __attribute__((noinline)) void cp_pa7(uint8_t low){
     if(low)DDRA|=_BV(PA7);
     else DDRA&=(uint8_t)~_BV(PA7);
 }
-/* Direct UDR0 TX (boot, offline 1.79M, and online 1.79M when uart_tx_buf is idle). */
+/* Queue one byte; the line interrupt sends it. */
 static __attribute__((noinline)) void cp_tx(uint8_t b){
-    while(!(UCSR0A&_BV(UDRE0))){}
-    UDR0=b;
+    while(!jnb_tx_put(b)){}
 }
 static __attribute__((noinline)) void cp_tx_P(const uint8_t *p,uint8_t n){
     while(n--)cp_tx(pgm_read_byte(p++));
@@ -127,28 +121,22 @@ static __attribute__((noinline)) void cp_tx_P(const uint8_t *p,uint8_t n){
 static __attribute__((noinline)) void cp_tx_page(uint16_t pg){
     cp_tx(0u);cp_tx((uint8_t)pg);cp_tx((uint8_t)(pg>>8));cp_tx(0u);
 }
-/* VBlank-safe direct UDR0 RX for boot (9600 open or 1.79M PA7-gated flash erase/write). */
+/* The next received byte, or -1 after 45 fields. */
 static __attribute__((noinline)) int16_t cp_rx_boot(void){
     uint8_t t0=(uint8_t)GetVsyncCounter();
-    while((uint8_t)((uint8_t)GetVsyncCounter()-t0)<45u){
-        if(UCSR0A&_BV(RXC0))goto got;
-        if(JnbPrepLinesLeft()<16u){
-            cp_pa7(0u);
-            uint8_t k=0u;
-            do{if(UCSR0A&_BV(RXC0))goto got;}while(--k);
-            WaitVsync(1);
-            cp_pa7(1u);
-        }
-    }
+    do{
+        int16_t c=UartReadChar();
+        if(c>=0)return c;
+    }while((uint8_t)((uint8_t)GetVsyncCounter()-t0)<45u);
     return -1;
-got:
-    return (int16_t)UDR0;
 }
-/* Universal 3 ms PD1 UART BREAK + binary COPROC_CMD_PING open v2 -> 1,789,772 bps + PA7 TX_GATE. */
+/* Universal 3 ms PD1 UART BREAK + binary COPROC_CMD_PING open v2 -> 298,295 bps.
+ * No PA7 gating here: the line interrupt keeps up, and a stray byte must not
+ * be able to hold the music back. Inside a network session it is always on. */
 static __attribute__((noinline)) uint8_t cp_enter_at(void){
     UCSR0B=0u;PORTD&=(uint8_t)~_BV(PD1);DDRD|=_BV(PD1);
     _delay_ms(3);
-    JnbNetSetBaud(0u);GPIOR2=0u;
+    JnbNetSetBaud(0u);
     WaitVsync(1);
     UCSR0B=_BV(RXEN0)|_BV(TXEN0);
     cp_tx_P(jnb_cp_open,sizeof jnb_cp_open);
@@ -159,8 +147,7 @@ static __attribute__((noinline)) uint8_t cp_enter_at(void){
         if((uint8_t)c==0x81u && seen){(void)cp_rx_boot();ok=1;break;}
         seen=((uint8_t)c==0xA6u);
     }
-    cp_pa7(0u);
-    if(ok){WaitVsync(1);JnbNetSetBaud(JNB_CP_UBRR_1790K);cp_tx_P(jnb_pa7_gate,sizeof jnb_pa7_gate);}
+    if(ok){WaitVsync(3);JnbNetSetBaud(JNB_CP_UBRR);} /* the module needs 15 ms to change over; one field may be pending already */
     else UCSR0B=0;
     return ok;
 }
@@ -173,7 +160,6 @@ static __attribute__((noinline)) uint8_t cp_read_n(uint8_t n){
 static __attribute__((noinline)) uint8_t cp_recv_a5(uint8_t expect_op){
     uint8_t *dst=rcproam_vm_ram_tiles+768;
     uint8_t ok=0;
-    cp_pa7(1u);
     for(;;){
         int16_t c=cp_rx_boot();
         if(c<0)break;
@@ -181,38 +167,22 @@ static __attribute__((noinline)) uint8_t cp_recv_a5(uint8_t expect_op){
         if(cp_read_n(5u) && dst[0]==expect_op)ok=cp_read_n(dst[3]);
         break;
     }
-    cp_pa7(0u);
     return ok;
 }
 static __attribute__((noinline)) void cp_send_fslot(uint8_t op){
     cp_tx_P(jnb_fslot_hdr,6u);cp_tx(op);cp_tx_P(jnb_fslot_tail,19u);
 }
-static __attribute__((noinline)) void cp_poll_tx(AudioState *s){
-    if(uart_tx_head!=uart_tx_tail)return;
-    uint8_t now=(uint8_t)GetVsyncCounter();
-    if(s->inflight && (uint8_t)(now-s->cp_age)>=4u){s->inflight=0u;jnb_audio_decode_state=0u;}
-    if(s->online_init){
-        cp_tx_P(jnb_apu_start,sizeof jnb_apu_start);
-        cp_tx_page(s->mod_page);
-        cp_tx(s->song);cp_tx_P(jnb_mod_tail,3u);
-        s->online_init=0u;
-        return;
-    }
-    if(song_request<3u){
-        if(s->song!=song_request){
-            s->song=song_request;
-            cp_tx_P(jnb_song_hdr,sizeof jnb_song_hdr);cp_tx(s->song);cp_tx_P(jnb_fslot_tail,3u);
-        }
-        song_request=255u;
-        return;
-    }
-    uint8_t free_sp=(uint8_t)(GPIOR0-jnb_audio_write-1u);
-    if(!s->inflight && free_sp>=32u){
-        if(free_sp>240u)free_sp=240u;
-        cp_tx_P(jnb_apu_ren,3u);cp_tx(free_sp);cp_tx_P(jnb_apu_ren+3u,3u);
-        s->cp_age=now;
-        s->inflight=1u;
-    }
+/* Configure the synthesizer, start the song and hand the UART to the stream.
+ * The transmit ring is empty here: every caller has just set the baud. */
+static __attribute__((noinline)) void cp_start(AudioState *s,uint8_t mode){
+    s->cp_mode=mode;
+    cp_pa7(1u);
+    cp_tx_P(jnb_apu_start,sizeof jnb_apu_start);
+    cp_tx_page(s->mod_page);
+    cp_tx(s->song);cp_tx_P(jnb_mod_tail,3u);
+    jnb_audio_due=jnb_audio_write;
+    GPIOR2=JNB_RX_NET;
+    jnb_tx_busy=0u;
 }
 static __attribute__((noinline)) uint8_t cp_sync_uzmod_flash(M18FsState *fs,uint16_t *out_page){
     if(!cp_enter_at())return 0;
@@ -265,6 +235,15 @@ static __attribute__((noinline)) void mix_sfx_wrap(AudioState *s,uint8_t wr,uint
     sfx_active=(s->sfx_cur!=s->sfx_end);
 }
 
+static uint16_t write_position(void){
+#if defined(__AVR__) && JNB_UZENET
+    uint8_t hi,lo;
+    do{hi=jnb_audio_wraps;lo=jnb_audio_write;}while(hi!=jnb_audio_wraps);
+    return (uint16_t)hi<<8|lo;
+#else
+    return jnb_audio_write;
+#endif
+}
 static void select_sfx(AudioState *s,uint8_t id){
     s->sfx_cur=pgm_read_word(jnb_sfx_off+id);
     s->sfx_end=pgm_read_word(jnb_sfx_off+id+1u);
@@ -273,61 +252,6 @@ static void select_sfx(AudioState *s,uint8_t id){
     jnb_sfx_gain=effect_gain;
 #endif
 }
-
-#if defined(__AVR__) && JNB_UZENET
-/* Unified 1.79M PA7 VBlank burst collector (offline + online, zero SPI while PA7 is LOW).
- * Routes 0xA6 0xF0 lossless 15,734 Hz MONO_U8 directly into jnb_audio_ring and 0x7E into uart_rx_buf. */
-static __attribute__((noinline)) void cp_burst_rx(AudioState *s){
-    if(GPIOR2 || JnbPrepLinesLeft()<20u)return;
-    uint8_t start_wr=jnb_audio_write,wr=start_wr,max_wr=(uint8_t)(GPIOR0-1u);
-    uint8_t head=uart_rx_head,pa7=1u;
-    uint16_t wait=4800u;
-    cp_pa7(1u);
-    for(;;){
-        if(!pa7 || (((uint8_t)(uart_rx_tail-head-1u)&48u) && JnbPrepLinesLeft()>=16u)){
-            uint16_t u=wait;
-            do{if(UCSR0A&_BV(RXC0))goto have_b;}while(--u);
-        }
-        if(!pa7)break;
-        cp_pa7(0u);pa7=0u;wait=256u;continue;
-    have_b:;
-        wait=1024u;
-        uint8_t b=UDR0,st=jnb_audio_decode_state;
-        if(!s->cp_mode || (!st && (b!=0xA6u || s->rx_in7e))){
-            if(s->cp_mode!=1u){
-                if(b==0x7Eu)s->rx_in7e^=1u;
-                uint8_t next=(uint8_t)((head+1u)&63u);
-                if(next!=uart_rx_tail){uart_rx_buf[head]=b;head=next;}
-            }
-            continue;
-        }
-        if(!st){st=1u;}
-        else if(st==1u){s->rx_pcm_rem=(b==0xF0u);st=2u;}
-        else if(st==2u){
-            s->rx_rem=b;
-            s->rx_pcm_rem=(s->rx_pcm_rem && b>4u)?(uint8_t)(b-4u):0u;
-            st=b?3u:0u;
-        }else{
-            if(s->rx_rem<=s->rx_pcm_rem && wr!=max_wr)jnb_audio_ring[wr++]=b;
-            if(--s->rx_rem==0u){
-                st=0u;
-                if(s->rx_pcm_rem){
-                    s->inflight=0u;
-                    if(s->cp_mode==1u){jnb_audio_decode_state=0u;break;}
-                }
-            }
-        }
-        jnb_audio_decode_state=st;
-    }
-    cp_pa7(0u);
-    uart_rx_head=head;
-    uint8_t got=(uint8_t)(wr-start_wr);
-    if(got){
-        mix_sfx_wrap(s,start_wr,got);
-        jnb_audio_write=wr;
-    }
-}
-#endif
 
 uint8_t JnbLoadAssets(uint16_t row_base,uint16_t row_bytes){
     jnb_asset_error=0;
@@ -371,11 +295,8 @@ uint8_t JnbLoadAssets(uint16_t row_base,uint16_t row_bytes){
 #if defined(__AVR__) && JNB_UZENET
     if(cp_sync_uzmod_flash(fs,&s->mod_page))jnb_music_available=1;
 #endif
-    jnb_audio_decode_state=0;
     ring_fill(120u,120u,0x07u);
     M18BootFsSpiRamEarlySetup();
-    s->cp_mode=jnb_music_available;
-    s->online_init=jnb_music_available;
     save_state(s);
 
     SpiRamReadInto(0u,32u*704u,b,704u);
@@ -391,7 +312,15 @@ fail:
 
 void JnbAudioInit(void){
     ring_fill(0u,0u,0x80u);
-    GPIOR1=128;if(jnb_music_available)jnb_audio_write=192u;
+    GPIOR1=128;
+#if defined(__AVR__) && JNB_UZENET
+    if(jnb_music_available){
+        AudioState s;load_state(&s);
+        jnb_audio_write=192u;
+        cp_start(&s,1u);
+        save_state(&s);
+    }
+#endif
     jnb_audio_loaded=1;
     JnbAudioFill();
 }
@@ -430,25 +359,49 @@ void JnbAudioMusic(uint8_t song){if(song<3)song_request=song;}
 
 void JnbAudioFillBorrow(void *workspace){
     if(!jnb_audio_loaded || service_busy)return;
-    service_busy=1;
-    AudioState *s=workspace;load_state(s);
-    if(effect_request<5){select_sfx(s,effect_request);effect_request=255;}
-    uint8_t target=255u;
 #if defined(__AVR__) && JNB_UZENET
-    if(s->cp_mode){
-        if(s->cp_mode==1u){
-            if(s->inflight && JnbPrepLinesLeft()<90u)cp_burst_rx(s);
-            cp_poll_tx(s);
-        }
-        target=32u;
+    if(JNB_STREAMING()){
+        /* On the error screen, and offline in a session kept for later, nobody
+         * reads network bytes. Keep stray ones from holding the sender. */
+        if(!jnb_un_active || jnb_un_stage==JNB_NET_ERROR){uart_rx_tail=uart_rx_head;cp_pa7(1u);}
+        if((effect_request&song_request)==255u && !sfx_active)return;
     }
 #endif
-    uint8_t wr=jnb_audio_write,buffered=(uint8_t)(wr-GPIOR0);
-    if(buffered<target){
-        uint8_t start=wr,need=(uint8_t)(target-buffered);
-        ring_fill(wr,need,128u);
-        mix_sfx_wrap(s,start,need);
-        jnb_audio_write=(uint8_t)(wr+need);
+    service_busy=1;
+    AudioState *s=workspace;load_state(s);
+    {uint8_t id=effect_request;if(id<5u){select_sfx(s,id);effect_request=255;s->mixed=(uint16_t)(write_position()-255u);}} /* start in what is queued */
+#if defined(__AVR__) && JNB_UZENET
+    if(JNB_STREAMING()){
+        uint8_t song=song_request;
+        /* Twelve bytes, but not into the middle of a network frame. */
+        if(song<3u && !jnb_tx_busy && ((uint8_t)(uart_tx_tail-uart_tx_head-1u)&48u)){
+            if(s->song!=song){
+                s->song=song;
+                jnb_tx_busy=1u;
+                cp_tx_P(jnb_song_hdr,sizeof jnb_song_hdr);cp_tx(song);cp_tx_P(jnb_fslot_tail,3u);
+                jnb_tx_busy=0u;
+            }
+            song_request=255u;
+        }
+        /* The interrupt stores music; add the running effect to what has
+         * arrived since last time, staying clear of the player. */
+        if(sfx_active){
+            uint16_t now=write_position(),todo=now-s->mixed;
+            uint8_t wr=(uint8_t)now,ahead=(uint8_t)(wr-GPIOR0);
+            ahead=ahead>JNB_MIX_LEAD?(uint8_t)(ahead-JNB_MIX_LEAD):0u;
+            if(todo>ahead)todo=ahead;
+            mix_sfx_wrap(s,(uint8_t)(wr-todo),(uint8_t)todo);
+            s->mixed=now;
+        }
+    }else
+#endif
+    {
+        uint8_t wr=jnb_audio_write,need=(uint8_t)(GPIOR0-wr-1u);
+        if(need){
+            ring_fill(wr,need,128u);
+            mix_sfx_wrap(s,wr,need);
+            jnb_audio_write=(uint8_t)(wr+need);
+        }
     }
     save_state(s);
     service_busy=0;
@@ -472,23 +425,15 @@ void JnbAudioCoproc(uint8_t ev,uint8_t arg){
 #if defined(__AVR__) && JNB_UZENET
     AudioState s;
     load_state(&s);
-    if(ev==JNB_AUD_CP_BURST_RX){
-        cp_burst_rx(&s);
-    }else if(!jnb_music_available){
-        return;
-    }else if(ev==JNB_AUD_CP_ONLINE_TX){
-        if(s.cp_mode==2u)cp_poll_tx(&s);
-    }else{
-        uint8_t prev=s.cp_mode;
-        s.inflight=0u;s.rx_in7e=0u;jnb_audio_decode_state=0u;
-        s.cp_mode=0u;
-        if(ev==JNB_AUD_CP_ENTER_COLD){
-            if(prev==1u){cp_tx_P(jnb_cp_exit,3u);WaitVsync(2);}
-        }else if(ev<JNB_AUD_CP_LEAVE_COLD?(arg==JNB_CP_UBRR_1790K):cp_enter_at()){
-            if(ev==JNB_AUD_CP_LEAVE_WARM)JnbNetSetBaud(JNB_CP_UBRR_1790K);
-            s.cp_mode=(ev==JNB_AUD_CP_ONLINE_RDY)?2u:1u;
-            s.online_init=1u;
-        }
+    if(!jnb_music_available)return;
+    uint8_t prev=s.cp_mode;
+    s.cp_mode=0u;GPIOR2=JNB_RX_RAW;jnb_tx_busy=128u;
+    if(ev==JNB_AUD_CP_ENTER_COLD){
+        if(prev==1u){cp_tx_P(jnb_cp_exit,3u);WaitVsync(2);}
+        cp_pa7(0u);
+    }else if(ev<JNB_AUD_CP_LEAVE_COLD?(arg==JNB_CP_UBRR):cp_enter_at()){
+        if(ev==JNB_AUD_CP_LEAVE_WARM)JnbNetSetBaud(JNB_CP_UBRR);
+        cp_start(&s,(ev==JNB_AUD_CP_ONLINE_RDY)?2u:1u);
     }
     save_state(&s);
 #else

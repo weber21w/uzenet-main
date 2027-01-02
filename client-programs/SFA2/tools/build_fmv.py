@@ -61,7 +61,7 @@ DRESULT disk_readp(BYTE *buffer,DWORD lba,WORD offset,WORD count){
 }
 '''
 (O/'diskio.c').write_text(s)
-flags=['-mmcu=atmega644','-Os','-mcall-prologues','-g','-ffunction-sections','-fdata-sections','-DF_CPU=28636360UL','-DVIDEO_MODE=0','-DSFA2_HEIGHT=128','-DVIDEO_MODE_PATH='+str(R/'fifo_display').replace('\\','/'),'-DINTRO_LOGO=0','-DSOUND_MIXER=3','-DCUSTOM_SOUND_MIXER=1','-DNO_CHANNELS=1','-DAUDIO_OUT_HSYNC_CYCLES=240','-DAUDIO_OUT_VSYNC_CYCLES=62','-DSCROLLING=0','-DUART=0','-DENABLE_MIXER=0','-DPF_USE_LSEEK=1','-I'+str(K),'-I'+str(O)]
+flags=['-mmcu=atmega644','-Os','-mcall-prologues','-g','-ffunction-sections','-fdata-sections','-DF_CPU=28636360UL','-DVIDEO_MODE=0','-DSFA2_HEIGHT=128','-DVIDEO_MODE_PATH='+str(R/'fifo_display').replace('\\','/'),'-DINTRO_LOGO=0','-DSOUND_MIXER=3','-DCUSTOM_SOUND_MIXER=1','-DNO_CHANNELS=1','-DAUDIO_OUT_HSYNC_CYCLES=240','-DAUDIO_OUT_VSYNC_CYCLES=240','-DSCROLLING=0','-DUART=0','-DENABLE_MIXER=0','-DPF_USE_LSEEK=1','-I'+str(K),'-I'+str(O)]
 sources=[K/'uzeboxVideoEngineCore.s',K/'uzeboxCore.c',K/'uzeboxVideoEngine.c',R/'fifo_display/fmv_main.c',R/'fifo_display/bus.c',K/'spiram.s',K/'petitfatfs/pff.c',O/'diskio.c',R/'fifo_display/mixer/three.s']
 flags.append('-DSFA2_NET=0')
 if RAM128:flags.append('-DFMV_RAM128=1')

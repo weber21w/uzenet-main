@@ -174,15 +174,16 @@ def main() -> int:
     p.add_argument("--base", default="/etc/uzenet/runtime")
     sub=p.add_subparsers(dest="command",required=True)
     c=sub.add_parser("create"); c.add_argument("--domain",required=True); c.add_argument("--ca-days",type=int,default=DEFAULT_CA_DAYS); c.add_argument("--server-days",type=int,default=DEFAULT_SERVER_DAYS)
-    r=sub.add_parser("renew-server"); r.add_argument("--days",type=int,default=DEFAULT_SERVER_DAYS); r.add_argument("--if-within-days",type=int,default=-1); r.add_argument("--restart-service")
+    r=sub.add_parser("renew-server"); r.add_argument("--domain"); r.add_argument("--days",type=int,default=DEFAULT_SERVER_DAYS); r.add_argument("--if-within-days",type=int,default=-1); r.add_argument("--restart-service")
     sub.add_parser("status")
     a=p.parse_args(); root=Path(a.base)
     if a.command=="create": create(root,a.domain,ca_days=a.ca_days,server_days=a.server_days); print(format_status(root)); return 0
     if a.command=="status": print(format_status(root)); return 0
-    meta=read_metadata(root)
-    if a.if_within_days >= 0 and not expires_within(meta["server_not_after_at"],a.if_within_days):
-        print("Room runtime certificate renewal not needed"); return 0
-    issue_server(root,days=a.days)
+    if a.if_within_days >= 0:
+        meta=read_metadata(root)
+        if not expires_within(meta["server_not_after_at"],a.if_within_days):
+            print("Room runtime certificate renewal not needed"); return 0
+    issue_server(root,domain=a.domain,days=a.days)
     if a.restart_service:
         if not re.fullmatch(r"[A-Za-z0-9_.@-]+",a.restart_service): raise ValueError("invalid service name")
         subprocess.run(["systemctl","try-restart",a.restart_service],check=True)

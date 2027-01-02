@@ -9,7 +9,7 @@ apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential pkg-config libssl-dev libwebsockets-dev libjson-c-dev python3-websockets
 make -C "$SOURCE"
 install -d -m 0755 /opt/uzenet/uzenet-browser
-install -m 0644 "$SOURCE/bridge.py" "$SOURCE/"*_gateway.py "$SOURCE/native_control.py" "$SOURCE/browser_chat.py" "$SOURCE/guests.py" "$SOURCE/endpoint.so" /opt/uzenet/uzenet-browser/
+install -m 0644 "$SOURCE/bridge.py" "$SOURCE/"*_gateway.py "$SOURCE/native_control.py" "$SOURCE/browser_chat.py" "$SOURCE/browser_rejoin.py" "$SOURCE/guests.py" "$SOURCE/endpoint.so" /opt/uzenet/uzenet-browser/
 install -m 0755 "$SOURCE/packet-frontend" /opt/uzenet/uzenet-browser/
 cat >/etc/systemd/system/uzenet-browser.service <<'UNIT'
 [Unit]

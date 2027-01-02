@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 R = Path(__file__).resolve().parents[1]
-RATE = 15180
+RATE = 15720
 
 def generate():
     rom = (R/'assets/Street Fighter Alpha 2 (USA).sfc').read_bytes()

@@ -25,7 +25,6 @@
    const response=await fetch(email?'/api/console-email-agreement':'/api/console-agreement',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
    const result=await response.json();if(!response.ok)throw Error(result.error||'Agreement could not be saved.');
    byId('agreementMsg').textContent=(result.display_name?'For '+result.display_name+': ':'')+result.message;
-   if(result.invitation_code){byId('approvedCode').textContent=result.invitation_code;byId('approvedInvite').classList.remove('hidden');}
    byId('agreementForm').classList.add('hidden');
   }catch(error){byId('agreementMsg').textContent=error.message;byId('acceptButton').disabled=false;}
   finally{busy=false;}

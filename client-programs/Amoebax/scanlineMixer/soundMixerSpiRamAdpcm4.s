@@ -757,6 +757,7 @@ adpcm4_phase0:
     sbrs r16,0
     rjmp .L4p0_idle
     SEEK_ACTUAL spiram_adpcm_music_refill_pos
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi SYNC_IO,SYNC_PIN
     ADPCM_RENDER_OUTPUT
     SEEK_POST_OPEN
@@ -764,6 +765,7 @@ adpcm4_phase0:
     ADPCM_RETURN
 .L4p0_idle:
     SEEK_IDLE
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi SYNC_IO,SYNC_PIN
     ADPCM_RENDER_OUTPUT
     SEEK_POST_CLOSED
@@ -775,12 +777,14 @@ adpcm4_phase1:
     sbrs r16,0
     rjmp .L4p1_idle
     READ_ACTUAL spiram_adpcm_music_refill_pos
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi SYNC_IO,SYNC_PIN
     ADPCM_RENDER_OUTPUT
     MUSIC_FIRST_READ_POST 1
     ADPCM_RETURN
 .L4p1_idle:
     READ_IDLE
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi SYNC_IO,SYNC_PIN
     ADPCM_RENDER_OUTPUT
     MUSIC_FIRST_READ_POST 0
@@ -791,6 +795,7 @@ adpcm4_phase2:
     sbrs r16,0
     rjmp .L4p2_idle
     SEEK_ACTUAL spiram_adpcm_sfx_refill_pos
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi SYNC_IO,SYNC_PIN
     ADPCM_RENDER_OUTPUT
     SEEK_POST_OPEN
@@ -799,6 +804,7 @@ adpcm4_phase2:
     ADPCM_RETURN
 .L4p2_idle:
     SEEK_IDLE
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi SYNC_IO,SYNC_PIN
     ADPCM_RENDER_OUTPUT
     SEEK_POST_CLOSED
@@ -811,12 +817,14 @@ adpcm4_phase3:
     sbrs r16,0
     rjmp .L4p3_idle
     READ_ACTUAL spiram_adpcm_sfx_refill_pos
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi SYNC_IO,SYNC_PIN
     ADPCM_RENDER_OUTPUT
     SFX_READ_POST 1
     ADPCM_RETURN
 .L4p3_idle:
     READ_IDLE
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi SYNC_IO,SYNC_PIN
     ADPCM_RENDER_OUTPUT
     SFX_READ_POST 0
@@ -827,6 +835,7 @@ adpcm4_phase4:
     sbrs r16,0
     rjmp .L4p4_idle
     SEEK_ACTUAL spiram_adpcm_music_refill_pos
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi SYNC_IO,SYNC_PIN
     ADPCM_RENDER_OUTPUT
     SEEK_POST_OPEN
@@ -835,6 +844,7 @@ adpcm4_phase4:
     ADPCM_RETURN
 .L4p4_idle:
     SEEK_IDLE
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi SYNC_IO,SYNC_PIN
     ADPCM_RENDER_OUTPUT
     SEEK_POST_CLOSED
@@ -847,12 +857,14 @@ adpcm4_phase5:
     sbrs r16,0
     rjmp .L4p5_idle
     READ_ACTUAL spiram_adpcm_music_refill_pos
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi SYNC_IO,SYNC_PIN
     ADPCM_RENDER_OUTPUT
     MUSIC_SECOND_READ_POST 1
     ADPCM_RETURN
 .L4p5_idle:
     READ_IDLE
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi SYNC_IO,SYNC_PIN
     ADPCM_RENDER_OUTPUT
     MUSIC_SECOND_READ_POST 0
@@ -862,6 +874,7 @@ adpcm4_phase6:
     ADPCM_DECODE_BOTH_SHARED
     ADPCM_UART_RX
     ADPCM_PAD 2
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi SYNC_IO,SYNC_PIN
     ADPCM_RENDER_OUTPUT
     MUSIC_PREARM_POST
@@ -870,6 +883,7 @@ adpcm4_phase6:
 adpcm4_phase7:
     ADPCM_DECODE_BOTH_SHARED
     MUSIC_PHASE7_PRE
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi SYNC_IO,SYNC_PIN
     ADPCM_RENDER_OUTPUT
     SFX_PHASE7_POST
@@ -906,8 +920,10 @@ update_sound:
     clr r1
     sbrc ZL,0
     rjmp .L4_eq_path
-    sbrs ZL,1
-    rjmp .L4_double_path
+    /* T = serration. This BST replaces a two-cycle mode test; the BRTS before
+     * each phase's SBI spends the cycle, so HSYNC timing is unchanged. */
+    bst ZL,2
+.Lvsync_sample:
     in r16,AUDIO_PHASE_IO
     inc r16
     andi r16,15
@@ -941,21 +957,10 @@ update_sound:
     ADPCM_PAD 44
 #endif
     sbi SYNC_IO,SYNC_PIN
-    rjmp .L4_vsync_return
-.L4_double_path:
-#if AX_NET
-    /* COMPB still owns the serration edge, hundreds of cycles later. */
-    ADPCM_UART_RX
-#endif
-.L4_vsync_return:
-    clr r1
-    pop r21
-    pop r20
-    pop r19
-    pop r18
-    pop r17
-    pop r16
-    ret
+    /* The phase then runs as on any other line, so all 262 lines of a field
+     * play one sample. Its own SBI finds SYNC already high. */
+    clt
+    rjmp .Lvsync_sample
 
 #include "generated/spiram_adpcm4_music_lut.inc"
 #include "generated/spiram_adpcm4_aux_lut.inc"

@@ -11,7 +11,7 @@ extern void JnbUiControl(void),JnbChatReceive(void),UiOpCall(void),UiGlyphCall(v
 static uint8_t buf[30],before[30],leave_calls,title_calls,line_calls,line_kind,line_row;
 static uint16_t spi_at;
 static void fail(uint8_t n){core_result=n;for(;;);}
-void JnbUzeNet_Leave(void){leave_calls++;}
+void JnbUzeNet_Quit(void){if(jnb_un_active)leave_calls++;}
 void JnbUzeNet_Title(void){
     title_calls++;jnb_un_stage=5;jnb_ui_menu=jnb_ui_row=jnb_ui_owner=jnb_chat_flags=jnb_chat_stamp=0;
 }

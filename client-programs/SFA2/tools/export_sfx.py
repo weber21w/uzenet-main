@@ -5,7 +5,7 @@ import numpy as np
 from audio_codec import encode_precedent, decode_precedent
 
 ROOT = Path(__file__).resolve().parents[1]
-RATE = 15180
+RATE = 15720
 
 def export():
     out = ROOT / 'build/sfx'
@@ -102,7 +102,7 @@ def export():
     input{box-sizing:border-box;padding:10px;background:#10151f;color:white;border:1px solid #55647a;border-radius:5px}
     button{padding:12px 18px;margin:8px 0 24px;cursor:pointer}</style>
     <h1>Fighter sound audition</h1><p>All supplied PS1 clips, identified by their original numbers.
-    Game assignments use content-verified catalog overrides where available; other filename-based assignments remain provisional. Unassigned clips are kept here even when omitted from the game. Compare the source with our 15,180 Hz, 2-bit ADPCM conversion.
+    Game assignments use content-verified catalog overrides where available; other filename-based assignments remain provisional. Unassigned clips are kept here even when omitted from the game. Compare the source with our 15,720 Hz, 2-bit ADPCM conversion.
     Preview is the decoded sample alone; console playback also applies mixer volume and timing.</p>
     <p>Complete in-game phrases combine multiple source clips with their recovered spacing. Audition IDs remain stable; the game's compact runtime IDs are resolved separately.</p>
     <button id="save">Download labels</button><main>''' + ''.join(cards) + '''</main><script>

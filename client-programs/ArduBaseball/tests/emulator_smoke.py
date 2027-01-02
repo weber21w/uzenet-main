@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1]
 EMU=Path(os.environ.get('CUZEBOX_ROOT','/home/datastream/dev/cuzebox-ex'))
 WORK=ROOT/'build/emulator'
 
-def build(online=False,features=False,audio=False,tactics=False,stats=False,rules=False,baseball=False):
+def build(online=False,features=False,audio=False,baseball=False):
     WORK.mkdir(parents=True,exist_ok=True)
     makeflags=subprocess.check_output(['make','-s','SOCCER_UART_BAUD='+os.environ.get('SOCCER_UART_BAUD','57600'),'-f','Makefile','--eval=print:;@echo $(COMMON)','print'],cwd=ROOT,text=True).strip().split()
     subprocess.run(['avr-g++',*makeflags,'-std=gnu++11','-Wno-invalid-offsetof','-c',str(ROOT/'tests/layout.cpp'),'-o',str(WORK/'layout.o')],cwd=ROOT,check=True)
@@ -38,7 +38,7 @@ def build(online=False,features=False,audio=False,tactics=False,stats=False,rule
             AUDIO_PENDING=symbols['soccerAudioPending']-0x800000,AUDIO_SERVICE_PC=symbols['SoccerAudioServiceComplete']//2,
             AUDIO_GAIN=symbols['soccerCrowdGain']-0x800000,AUDIO_FIELDS=symbols['soccerCrowdFields']-0x800000,
             AUDIO_BOOT_PC=symbols['SoccerAudioBootComplete']//2)
-    if tactics or stats or rules or baseball:
+    if baseball:
         calls={'BB_RESET':'_ZN8Baseball5resetEv','BB_SEAT':'_ZN8Baseball4seatEhh','BB_PITCH':'_ZN8Baseball5pitchEh','BB_CONTACT':'_ZN8Baseball7contactEhj','BB_AWARD':'_ZN8Baseball5awardEh','BB_OUT':'_ZN8Baseball3outEhb','BB_RUNNERS':'_ZN8Baseball7runnersEj','BB_NEXT':'_ZN8Baseball10nextBatterEv','BB_UPDATE':'_ZN8Baseball6updateEv','BB_FIELD':'_ZN8Baseball8fieldersEv','BB_DUEL':'_ZN8Baseball4duelEv','BB_THROW':'_ZN8Baseball7throwToEh','RULES':'_ZN5Match5rulesEv','CLEAR_ICE':'_ZN5Match11recordClearEv','PENALIZE':'_ZN5Match8penalizeEP6Person','RELEASE':'_ZN5Match7releaseEh','STRENGTH':'_ZN5Match8strengthEh','RULE_HUD':'_ZN5Match12drawRulesHudEv','FACEOFF':'_ZN5Match7faceoffEiih','PASS_TO':'_ZN6Person6passToEPS_h','TRY_PASS':'_ZN6Person7tryPassEhh',
           'CONTROL':'_ZN6Person14controlActionsEjRjh','TAKE':'_ZN6Person8takeBallEv',
           'SWITCH':'_ZN4Team28calculateCycleSelectedPlayerEv','TACTICS':'_ZN4Team14prepareTacticsEv',
@@ -73,7 +73,7 @@ static inline int SDL_PushEvent(SDL_Event*e){return 1;}
 ''')
     core=(EMU/'cu_avr.c').read_text();old='#else\n  cu_avr_exec();';assert core.count(old)==1
     (WORK/'cu_avr.c').write_text(core.replace(old,'#else\n  if(execution_hook)execution_hook(cpu_state.pc & 0x7fffU);\n  cu_avr_exec();'))
-    cmd=['cc','-std=gnu17','-O2','-ffunction-sections','-fdata-sections','-DHEADLESS=1','-DFLAG_NOCONSOLE=1','-DFLAG_SELFCONT=1','-DENABLE_ESP=1','-I'+str(WORK/'include'),'-I'+str(WORK),'-I'+str(EMU),str(ROOT/('tests/baseball_smoke.c' if baseball else 'tests/rules_smoke.c' if rules else 'tests/stats_smoke.c' if stats else 'tests/tactics_smoke.c' if tactics else 'tests/audio_smoke.c' if audio else 'tests/features_smoke.c' if features else 'tests/online_smoke.c' if online else 'tests/emulator_smoke.c')),str(WORK/'cu_avr.c')]
+    cmd=['cc','-std=gnu17','-O2','-ffunction-sections','-fdata-sections','-DHEADLESS=1','-DFLAG_NOCONSOLE=1','-DFLAG_SELFCONT=1','-DENABLE_ESP=1','-I'+str(WORK/'include'),'-I'+str(WORK),'-I'+str(EMU),str(ROOT/('tests/baseball_smoke.c' if baseball else 'tests/audio_smoke.c' if audio else 'tests/features_smoke.c' if features else 'tests/online_smoke.c' if online else 'tests/emulator_smoke.c')),str(WORK/'cu_avr.c')]
     cmd += [str(EMU/n) for n in ['cu_avrc.c','cu_avrfg.c','cu_ctr.c','cu_multitap.c','cu_vdev.c','cu_uart.c']]
     if online:
         vendor=EMU/'third_party/uzenet'
@@ -87,7 +87,7 @@ static inline int SDL_PushEvent(SDL_Event*e){return 1;}
         endpoint=endpoint.replace(marker,marker+'\n    extern void fixture_input_wire(const uint8_t*,uint8_t);fixture_input_wire(p,n);')
         (WORK/'un_endpoint.c').write_text(endpoint)
         cmd+=['-DENABLE_UZENET=1','-DENABLE_OPENSSL=1','-I'+str(vendor/'include')]+[str(WORK/'un_endpoint.c') if p.name=='un_endpoint.c' else str(p) for p in sorted((vendor/'src').glob('*.c'))]+['-lssl','-lcrypto']
-    exe=WORK/('tactics' if tactics else 'audio' if audio else 'features' if features else 'online' if online else 'smoke');subprocess.run(cmd+['-Wl,--gc-sections','-o',str(exe)],check=True)
+    exe=WORK/('audio' if audio else 'features' if features else 'online' if online else 'smoke');subprocess.run(cmd+['-Wl,--gc-sections','-o',str(exe)],check=True)
     return exe
 
 def main():

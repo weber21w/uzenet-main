@@ -136,7 +136,7 @@ def tool(name,*args):
         raise RuntimeError(r.stdout+r.stderr)
     return r.stdout
 
-flags=['-mmcu=atmega644','-Os','-flto','-fno-ipa-sra','-fno-move-loop-invariants','-fno-tree-loop-optimize','-fno-tree-forwprop','-finline-limit=2','-mcall-prologues',*SIZE_FLAGS,'-g','-ffunction-sections','-fdata-sections','-DF_CPU=28636360UL','-DVIDEO_MODE=0','-DSFA2_HEIGHT=128','-DVIDEO_MODE_PATH='+str(ROOT/'actor_video').replace('\\','/'),'-DINTRO_LOGO=0','-DSOUND_MIXER=3','-DCUSTOM_SOUND_MIXER=1','-DNO_CHANNELS=1','-DAUDIO_OUT_HSYNC_CYCLES=240','-DAUDIO_OUT_VSYNC_CYCLES=62','-DSCROLLING=0','-DUART=0','-DENABLE_MIXER=0','-DPF_USE_LSEEK=1','-I'+str(KERNEL),'-I'+str(OUT)]
+flags=['-mmcu=atmega644','-Os','-flto','-fno-ipa-sra','-fno-move-loop-invariants','-fno-tree-loop-optimize','-fno-tree-forwprop','-finline-limit=2','-mcall-prologues',*SIZE_FLAGS,'-g','-ffunction-sections','-fdata-sections','-DF_CPU=28636360UL','-DVIDEO_MODE=0','-DSFA2_HEIGHT=128','-DVIDEO_MODE_PATH='+str(ROOT/'actor_video').replace('\\','/'),'-DINTRO_LOGO=0','-DSOUND_MIXER=3','-DCUSTOM_SOUND_MIXER=1','-DNO_CHANNELS=1','-DAUDIO_OUT_HSYNC_CYCLES=240','-DAUDIO_OUT_VSYNC_CYCLES=240','-DSCROLLING=0','-DUART=0','-DENABLE_MIXER=0','-DPF_USE_LSEEK=1','-I'+str(KERNEL),'-I'+str(OUT)]
 network=os.environ.get('MK_NET','1')=='1'
 flags+=['-DMK_SFA_BACKGROUND='+str(int(options.sfa_background))]
 flags+=['-DMK_NET='+str(int(network))]
@@ -220,7 +220,8 @@ sizes={k:int(v) for k,v in re.findall(r'^(\.\w+)\s+(\d+)\s+',tool('avr-size','-A
 flash=sizes.get('.text',0)+sizes.get('.data',0)
 sram=sizes.get('.data',0)+sizes.get('.bss',0)
 assert flash<=61440 and sram<4096,(flash,sram)
-(OUT/'gameinfo.properties').write_text('name=MK enhanced port\nauthor=Uzebox port study\nyear=2026\nesp8266=default\nspiram=64\ndependency=MK.ALL\n')
+(OUT/'icon.raw').write_bytes((ROOT/'icon.raw').read_bytes())
+(OUT/'gameinfo.properties').write_text('name=MK enhanced port\nauthor=Uzebox port study\nyear=2026\nesp8266=default\nspiram=64\nicon=icon.raw\ndependency=MK.ALL\n')
 r=subprocess.run([str(Path(os.environ.get('PACKROM',str(SDK/'tools/packrom'/('packrom'+EXE))))),'MK.hex','MORTALK1.UZE','gameinfo.properties'],cwd=OUT,capture_output=True,text=True)
 (OUT/'packrom.log').write_text(r.stdout+r.stderr);r.check_returncode()
 rom=(OUT/'MK.bin').read_bytes();uze=(OUT/'MORTALK1.UZE').read_bytes()

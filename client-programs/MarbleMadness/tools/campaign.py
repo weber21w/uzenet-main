@@ -13,7 +13,8 @@ def build(out=None):
         struct.pack_into('<III',table,16+course*12,561152+course*61952,len(image),zlib.crc32(image))
         variants.append(image)
     subprocess.run(['python3','-B',str(ROOT/'tools/build.py'),'manager'],check=True)
-    (out/'gameinfo.properties').write_text('name=Marble Madness Campaign\ndesc=Six-course two-player campaign development\nauthor=Marble Madness port\nyear=2026\nspiram=2\ndependency=campaign.dat\n')
+    (out/'icon.raw').write_bytes((ROOT/'icon.raw').read_bytes())
+    (out/'gameinfo.properties').write_text('name=Marble Madness Campaign\ndesc=Six-course two-player campaign development\nauthor=Marble Madness port\nyear=2026\nspiram=2\nicon=icon.raw\ndependency=campaign.dat\n')
     command=[str(ROOT/'build/manager/packrom'),str(ROOT/'build/manager/MarbleMadness.hex'),str(out/'MarbleMadness.uze'),str(out/'gameinfo.properties')]
     for pass_index in range(2):
         struct.pack_into('<I',table,508,zlib.crc32(table[:508]))

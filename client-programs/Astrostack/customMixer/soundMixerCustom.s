@@ -812,6 +812,7 @@ astro_phase0:
     sbrs r16, 0                       /* actual +2, idle +1 */
     rjmp .Lp0_idle                    /* idle +2: actual 21, idle 22 */
     ASTRO_SEEK_ACTUAL astro_music_refill_pos /* +74 => 95 */
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     ASTRO_RENDER_OUTPUT
     ASTRO_SEEK_POST_OPEN              /* 6 */
@@ -822,6 +823,7 @@ astro_phase0:
     ASTRO_RETURN
 .Lp0_idle:
     ASTRO_SEEK_IDLE                   /* 73 => 95 */
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     ASTRO_RENDER_OUTPUT
     ASTRO_SEEK_POST_CLOSED            /* 6 */
@@ -836,6 +838,7 @@ astro_phase1:
     sbrs r16, 0                       /* actual 4, idle 3 */
     rjmp .Lp1_idle                    /* idle 5 */
     ASTRO_READ_ACTUAL astro_music_refill_pos /* +91 => 95 */
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     ASTRO_RENDER_OUTPUT
     ASTRO_READ_POST_VALID             /* 6 */
@@ -846,6 +849,7 @@ astro_phase1:
     ASTRO_RETURN
 .Lp1_idle:
     ASTRO_READ_IDLE                   /* +90 => 95 */
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     ASTRO_RENDER_OUTPUT
     ASTRO_READ_POST_INVALID
@@ -861,6 +865,7 @@ astro_phase2:
     .rept 15
     nop
     .endr
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     ASTRO_RENDER_OUTPUT
     ASTRO_COMMIT_PAIR astro_music_fifo, astro_music_fifo_valid, astro_music_pair_terminal, astro_music_refill_pairs
@@ -869,6 +874,7 @@ astro_phase2:
 astro_phase3:
     ASTRO_DECODE_BOTH                 /* 60 */
     ASTRO_SFX_PHASE3_PRE              /* 35 */
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     ASTRO_RENDER_OUTPUT
     ASTRO_MUSIC_PHASE3_POST           /* 41 */
@@ -879,6 +885,7 @@ astro_phase4:
     sbrs r16, 0
     rjmp .Lp4_idle
     ASTRO_SEEK_ACTUAL astro_sfx_refill_pos
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     ASTRO_RENDER_OUTPUT
     ASTRO_SEEK_POST_OPEN              /* 6 */
@@ -887,6 +894,7 @@ astro_phase4:
     ASTRO_RETURN
 .Lp4_idle:
     ASTRO_SEEK_IDLE
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     ASTRO_RENDER_OUTPUT
     ASTRO_SEEK_POST_CLOSED
@@ -899,6 +907,7 @@ astro_phase5:
     sbrs r16, 0
     rjmp .Lp5_idle
     ASTRO_READ_ACTUAL astro_sfx_refill_pos
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     ASTRO_RENDER_OUTPUT
     ASTRO_READ_POST_VALID             /* 6 */
@@ -906,6 +915,7 @@ astro_phase5:
     ASTRO_RETURN
 .Lp5_idle:
     ASTRO_READ_IDLE
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     ASTRO_RENDER_OUTPUT
     ASTRO_READ_POST_INVALID
@@ -918,6 +928,7 @@ astro_phase6:
     .rept 15
     nop
     .endr
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     ASTRO_RENDER_OUTPUT
     ASTRO_COMMIT_PAIR astro_sfx_fifo, astro_sfx_fifo_valid, astro_sfx_pair_terminal, astro_sfx_refill_pairs
@@ -926,6 +937,7 @@ astro_phase6:
 astro_phase7:
     ASTRO_DECODE_BOTH                 /* 60 */
     ASTRO_MUSIC_PHASE7_PRE            /* 35 */
+    brts .+2                    /* serration: COMPB raises SYNC */
     sbi  SYNC_IO, SYNC_PIN
     ASTRO_RENDER_OUTPUT
     ASTRO_SFX_PHASE7_POST             /* 41 */
@@ -968,8 +980,10 @@ update_sound:
      * ZL=4 long equalization/serration. */
     sbrc ZL, 0
     rjmp .Leq_path
-    sbrs ZL, 1
-    rjmp .Ldouble_rate_path
+    /* T = serration. This BST replaces a two-cycle mode test; the BRTS before
+     * each phase's SBI spends the cycle, so HSYNC timing is unchanged. */
+    bst ZL,2
+.Lvsync_sample:
 
     /* Five cycles: preserve the old epoch/phase while advancing the 4-bit
      * scanline epoch.  Low three bits remain the scheduler phase. */
@@ -1009,18 +1023,9 @@ update_sound:
     nop
     .endr
     sbi  SYNC_IO, SYNC_PIN
-    rjmp .Lreturn_short
-
-.Ldouble_rate_path:
-    /* Serration/double-rate pulse termination is timer controlled. */
-.Lreturn_short:
-    clr  r1
-    pop  r21
-    pop  r20
-    pop  r19
-    pop  r18
-    pop  r17
-    pop  r16
-    ret
+    /* The phase then runs as on any other line, so all 262 lines of a field
+     * play one sample. Its own SBI finds SYNC already high. */
+    clt
+    rjmp .Lvsync_sample
 
 #include "../audioEx/generated/astro_adpcm_lut.inc"

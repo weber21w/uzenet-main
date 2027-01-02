@@ -37,8 +37,8 @@ def prepare():
    ev=[[0,'PC_PITCH',note],[0,'PC_ENV_VOL',232],[1,'PC_ENV_VOL',64],[2,'PC_ENV_VOL',0],[4,'PC_ENV_VOL',168],[5,'PC_ENV_VOL',40]]
   variants[ident]={'name':ident+' pitched impact','components':[{'patch':p,'type':2,'wave':slot,'events':ev,'end':6}]}
  # Existing voice wave versus one extra vowel wave, with the same vocal rhythm.
- source=OUT/'hurry-source-15180.wav'
- subprocess.run(['ffmpeg','-v','error','-y','-i',ROOT/'data/voice/hurryupvoice.wav','-ac','1','-ar','15180',source],check=True)
+ source=OUT/'hurry-source-15720.wav'
+ subprocess.run(['ffmpeg','-v','error','-y','-i',ROOT/'data/voice/hurryupvoice.wav','-ac','1','-ar','15720',source],check=True)
  with wave.open(str(source))as f:voice=np.frombuffer(f.readframes(f.getnframes()),'<i2').astype(float)/32768
  active=np.flatnonzero(abs(voice)>.005);voice=voice[active[0]:active[-1]+1];count=math.ceil(len(voice)/253)
  rms=rms_frames(voice,count);padded=np.pad(voice,(512,1024));freqs=[];confidence=[];windows=[]

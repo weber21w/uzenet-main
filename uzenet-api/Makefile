@@ -17,6 +17,7 @@ test:
 	@python3 tests/test_esp_cert.py
 	@python3 tests/test_invite_enrollment.py
 	@python3 tests/test_guest_enrollment.py
+	@python3 tests/test_guest_pass_admin.py
 	@python3 tests/test_console_accounts.py
 	@python3 tests/test_invite_adversarial.py
 	@python3 tests/test_enrollment_ca_lifecycle.py

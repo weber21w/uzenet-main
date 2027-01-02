@@ -59,16 +59,17 @@ update_sound:
     nop
     .endr
     sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
-    ret
+    ldi ZL,0
 .Lnormal:
-    sbrs ZL,1
-    rjmp .Lend
     push r18
     push r19
     push r20
     push r21
     push r22
     push r23
+    /* EQ and serration lines synthesize too. Bit 1 marks normal HSYNC, the
+       only mode that raises its edge below. */
+    mov r22,ZL
     lds r18,GbCenter
     GB_PULSE 0
     GB_PULSE 6
@@ -104,6 +105,7 @@ update_sound:
     .rept 17
     nop
     .endr
+    sbrc r22,1
     sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
     /* 24-bit 16.8 phase, modulo 32767 or 127. Max step is <35 bits/sample;
      * either period therefore needs at most one subtraction. */
@@ -190,5 +192,4 @@ link_uart_end:
     pop r20
     pop r19
     pop r18
-.Lend:
     ret
