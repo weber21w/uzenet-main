@@ -1,0 +1,716 @@
+{
+  "result": "PASS",
+  "build": 3,
+  "sha256": "eb860db8df1a2c007c578374492f91e567074df3960a70ac328d107f8ba68cc8",
+  "bytes": 133728,
+  "graphics": {
+    "original_nes_sprite_pixels": true,
+    "standing_player": [
+      16,
+      16
+    ],
+    "jumping_player": [
+      16,
+      24
+    ],
+    "coily": [
+      16,
+      40
+    ],
+    "cubes": [
+      32,
+      32
+    ],
+    "viewport": [
+      192,
+      64
+    ],
+    "physical_scanlines": 64
+  },
+  "camera": {
+    "online": "follow assigned player; follow survivor during death",
+    "local": "shared team center",
+    "offscreen_teammates": "numbered edge indicators"
+  },
+  "package": {
+    "result": "PASS",
+    "native_nes_gameplay": true,
+    "interpreter_program_linked": false,
+    "sha256": "eb860db8df1a2c007c578374492f91e567074df3960a70ac328d107f8ba68cc8",
+    "bytes": 133728,
+    "program_span_bytes": 61205,
+    "dependency_bytes": 71776,
+    "ordinary_sram_bytes": 1756,
+    "fixed_workspaces_bytes": 1840,
+    "all_reserved_sram_bytes": 3596,
+    "main_stack_safe_bytes": 496,
+    "time_shared_game_tiles_bytes": 1024,
+    "canonical_game_state_bytes": 1377,
+    "maximum_ram_tiles": 67,
+    "runtime_files": [
+      "QBERT.UZE"
+    ],
+    "separate_runtime_data_files": []
+  },
+  "renderer": {
+    "result": "PASS",
+    "game_ticks": 27000,
+    "rendered_frames": 17598,
+    "nes_rounds": 36,
+    "viewports": 1,
+    "busy_camera_alignments_per_layout_per_viewport": 64,
+    "maximum_ram_tiles": 59,
+    "alignment_adjustments": 0,
+    "row_selectors_valid": true,
+    "camera_modes_and_edge_indicators_checked": true,
+    "complete_game_state_roundtrip_checked": true,
+    "pixel_reference_cases": 2208,
+    "frames_using_game_tile_bank": 17598,
+    "simulation_unmodified_by_rendering": true,
+    "address_and_undefined_sanitizers": true
+  },
+  "merge": {
+    "result": "PASS",
+    "avr_assembly_cases": 6192,
+    "first_failure": 0,
+    "reference": "mode74/game/merge.c",
+    "all_nibble_shifts": true,
+    "transparent_and_masked": true,
+    "all_roi_sizes": true
+  },
+  "stream": {
+    "result": "PASS",
+    "paced_ticks": 49152,
+    "seats_tested": 2,
+    "input_leads_tested": [
+      4,
+      6,
+      8
+    ],
+    "sequence_wrap": true,
+    "field_counter_wrap": true,
+    "duplicate_retention": true,
+    "gap_recovery": true,
+    "priming_and_rebuffering": true,
+    "full_buffer_backpressure": true,
+    "variable_delivery_delay_fields": [
+      0,
+      1,
+      2
+    ],
+    "consecutive_lost_events": 2,
+    "zero_missing_paced_ticks": true,
+    "asynchronous_checks": true,
+    "address_and_undefined_sanitizers": true
+  },
+  "network": {
+    "result": "PASS",
+    "starting_nes_level": 9,
+    "stable_60hz": true,
+    "independent_movement_during_sample": true,
+    "rom_sha256": "eb860db8df1a2c007c578374492f91e567074df3960a70ac328d107f8ba68cc8",
+    "actual_network_gameplay": true,
+    "stock_mode74": true,
+    "esp_graphics_used": false,
+    "uart_baud": 115200,
+    "states": [
+      {
+        "entry": 6,
+        "phase": 5,
+        "mask": 1,
+        "applied": 1,
+        "error": 0,
+        "ticks": 1714,
+        "hash": "7e0e55ab",
+        "baud": 5,
+        "delay": 6,
+        "produced": 184,
+        "accepted": 183,
+        "remote_until": 182,
+        "check_frame": 1663,
+        "check_pending": 0
+      },
+      {
+        "entry": 6,
+        "phase": 5,
+        "mask": 2,
+        "applied": 1,
+        "error": 0,
+        "ticks": 1713,
+        "hash": "7e0e55ab",
+        "baud": 5,
+        "delay": 6,
+        "produced": 183,
+        "accepted": 181,
+        "remote_until": 181,
+        "check_frame": 1663,
+        "check_pending": 0
+      }
+    ],
+    "performance": [
+      {
+        "display_fps": 60.00439637334675,
+        "simulation_hz": 60.00439637334675,
+        "pacing": {
+          "fields": 1199,
+          "starved": 0,
+          "catchups": 0
+        },
+        "emulated_cpu_seconds": 19.981869204046884,
+        "host_wall_seconds": 47.75571924099859
+      },
+      {
+        "display_fps": 60.00439637334675,
+        "simulation_hz": 60.00439637334675,
+        "pacing": {
+          "fields": 1199,
+          "starved": 0,
+          "catchups": 0
+        },
+        "emulated_cpu_seconds": 19.981869204046884,
+        "host_wall_seconds": 47.75571924099859
+      }
+    ],
+    "clock_test": "paired NTSC fields",
+    "viewports": [
+      {
+        "focus": 1,
+        "preset": 0,
+        "logical_rows": 64,
+        "physical_lines": 64
+      },
+      {
+        "focus": 2,
+        "preset": 0,
+        "logical_rows": 64,
+        "physical_lines": 64
+      }
+    ],
+    "canonical_game_state_identical": true,
+    "canonical_bytes_compared": 1377,
+    "checksum_matches_python_fnv1a": true,
+    "checksum_snapshot_tick": 1664,
+    "current_granted_ticks": [
+      1714,
+      1713
+    ],
+    "canonical_comparison": "entire immutable checkpoint",
+    "checkpoint_hashing_nonblocking": true,
+    "timings": [
+      {
+        "rows": 64,
+        "cycles": 1820
+      },
+      {
+        "rows": 64,
+        "cycles": 1820
+      }
+    ],
+    "screenshots": [
+      "player-1.png",
+      "player-2.png"
+    ],
+    "audio": [
+      {
+        "fields": 1199,
+        "missed": 0,
+        "dropped": 0,
+        "requests": 105
+      },
+      {
+        "fields": 1199,
+        "missed": 0,
+        "dropped": 0,
+        "requests": 105
+      }
+    ],
+    "audio_stress_original_music_request": 57,
+    "audio_captures": [
+      {
+        "ok": 1,
+        "kind": "source",
+        "start": 0,
+        "count": 314400,
+        "min": 83,
+        "max": 186,
+        "silent": 0,
+        "mean_x1000": 127795,
+        "rms_centered_x1000": 10992,
+        "changes": 74391,
+        "first_change": 3,
+        "rail_low": 0,
+        "rail_high": 0
+      },
+      {
+        "ok": 1,
+        "kind": "source",
+        "start": 0,
+        "count": 314400,
+        "min": 83,
+        "max": 189,
+        "silent": 0,
+        "mean_x1000": 127812,
+        "rms_centered_x1000": 10971,
+        "changes": 74057,
+        "first_change": 4,
+        "rail_low": 0,
+        "rail_high": 0
+      }
+    ]
+  },
+  "web": {
+    "result": "PASS",
+    "sha256": "eb860db8df1a2c007c578374492f91e567074df3960a70ac328d107f8ba68cc8",
+    "web_audio_peak_rms": 16.446127132436075,
+    "web_audio": [
+      {
+        "state": "running",
+        "rms": 9.42416794238356,
+        "min": 118,
+        "max": 157
+      }
+    ],
+    "url": "https://uzenet.us/try/",
+    "uploaded_single_uze": true,
+    "loaded_from_published_catalog": false,
+    "before": {
+      "stock_frames": 288,
+      "stock_ticks": 98,
+      "nes_audio_fields": 289,
+      "nes_audio_missed": 0,
+      "nes_audio_dropped": 0
+    },
+    "after": {
+      "stock_frames": 485,
+      "stock_ticks": 296,
+      "nes_audio_fields": 487,
+      "nes_audio_missed": 0,
+      "nes_audio_dropped": 0
+    },
+    "state": {
+      "nes_audio_ready": 1,
+      "nes_audio_error": 0,
+      "nes_audio_loaded": 71776,
+      "stock_screen": 1,
+      "nes_fault_pc": 0,
+      "stock_render_error": 0,
+      "stock_view_height": 64,
+      "stock_physical_lines": 64
+    },
+    "page_errors": [],
+    "audio_button": "Disable audio"
+  },
+  "web_online": {
+    "result": "PASS",
+    "sha256": "eb860db8df1a2c007c578374492f91e567074df3960a70ac328d107f8ba68cc8",
+    "uploaded_single_uze": true,
+    "catalog_id": 143,
+    "sample_seconds": 20.728,
+    "before": [
+      {
+        "screen": 2,
+        "mode": 8,
+        "view": 0,
+        "height": 64,
+        "scanlines": 64,
+        "ticks": 100,
+        "mask": 2,
+        "error": 0,
+        "baud": 5,
+        "delay": 6,
+        "fields": 37,
+        "starved": 0,
+        "catchups": 0,
+        "audioFields": 948,
+        "audioError": 0,
+        "audioDropped": 0,
+        "audioMissed": 0,
+        "focus": 2,
+        "checkFrame": 63,
+        "checkPending": 0,
+        "fault": 0,
+        "renderError": 0,
+        "status": "Online - match connected. Keep this tab visible during play.",
+        "visible": "visible",
+        "backend": 4,
+        "agreedDelay": 6,
+        "metrics": {
+          "sent": 1475,
+          "received": 2555,
+          "packetsSent": 264,
+          "packetsReceived": 384,
+          "rtcSent": 134,
+          "rtcReceived": 126
+        },
+        "netExports": [
+          "_web_net_tick",
+          "_web_net_buffer",
+          "_web_net_receive",
+          "_web_net_delay",
+          "_web_net_frame",
+          "_web_net_state",
+          "_web_net_uart_debug",
+          "_web_net_recoverable",
+          "_web_net_jnb_diagnostics"
+        ]
+      },
+      {
+        "screen": 2,
+        "mode": 8,
+        "view": 0,
+        "height": 64,
+        "scanlines": 64,
+        "ticks": 100,
+        "mask": 1,
+        "error": 0,
+        "baud": 5,
+        "delay": 6,
+        "fields": 42,
+        "starved": 5,
+        "catchups": 0,
+        "audioFields": 608,
+        "audioError": 0,
+        "audioDropped": 0,
+        "audioMissed": 0,
+        "focus": 1,
+        "checkFrame": 63,
+        "checkPending": 0,
+        "fault": 0,
+        "renderError": 0,
+        "status": "Online - match connected. Keep this tab visible during play.",
+        "visible": "visible",
+        "backend": 4,
+        "agreedDelay": 6,
+        "metrics": {
+          "sent": 1482,
+          "received": 2494,
+          "packetsSent": 326,
+          "packetsReceived": 454,
+          "rtcSent": 128,
+          "rtcReceived": 135
+        },
+        "netExports": [
+          "_web_net_tick",
+          "_web_net_buffer",
+          "_web_net_receive",
+          "_web_net_delay",
+          "_web_net_frame",
+          "_web_net_state",
+          "_web_net_uart_debug",
+          "_web_net_recoverable",
+          "_web_net_jnb_diagnostics"
+        ]
+      }
+    ],
+    "after": [
+      {
+        "screen": 2,
+        "mode": 8,
+        "view": 0,
+        "height": 64,
+        "scanlines": 64,
+        "ticks": 1111,
+        "mask": 2,
+        "error": 0,
+        "baud": 5,
+        "delay": 6,
+        "fields": 1062,
+        "starved": 14,
+        "catchups": 0,
+        "audioFields": 1973,
+        "audioError": 0,
+        "audioDropped": 0,
+        "audioMissed": 0,
+        "focus": 2,
+        "checkFrame": 1087,
+        "checkPending": 0,
+        "fault": 0,
+        "renderError": 0,
+        "status": "Online - match connected. Keep this tab visible during play.",
+        "visible": "visible",
+        "backend": 4,
+        "agreedDelay": 6,
+        "metrics": {
+          "sent": 14889,
+          "received": 27813,
+          "packetsSent": 2443,
+          "packetsReceived": 3756,
+          "rtcSent": 1332,
+          "rtcReceived": 1322
+        },
+        "netExports": [
+          "_web_net_tick",
+          "_web_net_buffer",
+          "_web_net_receive",
+          "_web_net_delay",
+          "_web_net_frame",
+          "_web_net_state",
+          "_web_net_uart_debug",
+          "_web_net_recoverable",
+          "_web_net_jnb_diagnostics"
+        ]
+      },
+      {
+        "screen": 2,
+        "mode": 8,
+        "view": 0,
+        "height": 64,
+        "scanlines": 64,
+        "ticks": 1112,
+        "mask": 1,
+        "error": 0,
+        "baud": 5,
+        "delay": 6,
+        "fields": 1089,
+        "starved": 40,
+        "catchups": 0,
+        "audioFields": 1655,
+        "audioError": 0,
+        "audioDropped": 0,
+        "audioMissed": 0,
+        "focus": 1,
+        "checkFrame": 1087,
+        "checkPending": 0,
+        "fault": 0,
+        "renderError": 0,
+        "status": "Online - match connected. Keep this tab visible during play.",
+        "visible": "visible",
+        "backend": 4,
+        "agreedDelay": 6,
+        "metrics": {
+          "sent": 14902,
+          "received": 27220,
+          "packetsSent": 2592,
+          "packetsReceived": 3915,
+          "rtcSent": 1322,
+          "rtcReceived": 1332
+        },
+        "netExports": [
+          "_web_net_tick",
+          "_web_net_buffer",
+          "_web_net_receive",
+          "_web_net_delay",
+          "_web_net_frame",
+          "_web_net_state",
+          "_web_net_uart_debug",
+          "_web_net_recoverable",
+          "_web_net_jnb_diagnostics"
+        ]
+      }
+    ],
+    "wall_clock_simulation_hz": [
+      48.774604399845614,
+      48.822848321111536
+    ],
+    "matching_checkpoints": 17,
+    "hash_mismatches": 0,
+    "independent_cameras": true,
+    "return_to_menu": true,
+    "page_errors": [],
+    "hashes": [
+      {
+        "64": 4062452214,
+        "128": 2090630009,
+        "192": 1824568794,
+        "256": 802087577,
+        "320": 985246300,
+        "384": 280274599,
+        "448": 1732420166,
+        "512": 577343143,
+        "576": 1620392229,
+        "640": 327041030,
+        "704": 858670444,
+        "768": 2572452277,
+        "832": 1099399668,
+        "896": 3094929093,
+        "960": 131156932,
+        "1024": 13445764,
+        "1088": 2413280595
+      },
+      {
+        "64": 4062452214,
+        "128": 2090630009,
+        "192": 1824568794,
+        "256": 802087577,
+        "320": 985246300,
+        "384": 280274599,
+        "448": 1732420166,
+        "512": 577343143,
+        "576": 1620392229,
+        "640": 327041030,
+        "704": 858670444,
+        "768": 2572452277,
+        "832": 1099399668,
+        "896": 3094929093,
+        "960": 131156932,
+        "1024": 13445764,
+        "1088": 2413280595
+      }
+    ]
+  },
+  "audio": {
+    "result": "PASS",
+    "requests": 69,
+    "original_driver_lane_fields_compared": 365178,
+    "source": "user-provided NES cartridge",
+    "source_sha256": "4e917d7801d8009b6b0318848f2eee44e0af3008375b726e796f3d2803c3c096"
+  },
+  "source_rebuild": {
+    "result": "PASS",
+    "byte_identical": true,
+    "bundled_sdk": true
+  },
+  "limitations": [
+    "Physical consoles and geographically separated WAN conditions remain unverified.",
+    "Paired emulated NTSC clocks held 60.00 Hz; two guest browsers on this shared host ran about 48.8 Hz wall-clock with occasional input-buffer refills. Stable 60 Hz browser throughput is not established.",
+    "An earlier intermittent E7 settings negotiation timeout remains undiagnosed.",
+    "Original attract screens and persistent high scores remain unimplemented."
+  ],
+  "local": {
+    "result": "PASS",
+    "renderer": "Unmodified stock Uzebox Mode 74",
+    "actual_local_gameplay": true,
+    "graphics_adapted": true,
+    "gameplay": "NES native translation",
+    "nes_fault_pc": 0,
+    "viewport": 0,
+    "logical_rows": 64,
+    "physical_lines": 64,
+    "cases": [
+      {
+        "scenario": "idle",
+        "display_fps": 60.00409437513738,
+        "simulation_hz": 60.00409437513738,
+        "mean_draw_ms": 4.577750047864174,
+        "maximum_draw_ms": 4.9980165076846355
+      },
+      {
+        "scenario": "independent controllers",
+        "display_fps": 59.949831690667565,
+        "simulation_hz": 59.949831690667565,
+        "mean_draw_ms": 5.444507795191208,
+        "maximum_draw_ms": 7.754162889417509,
+        "input1": [
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "input2": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "ordinary_sram_bytes": 1756,
+    "game_state_bytes": 1377,
+    "fixed_workspaces": {
+      "vram": 192,
+      "ram_tiles": 1120,
+      "row_selector": 51,
+      "sprite_source_scratch": 48,
+      "palette_and_restore_list": 256,
+      "video_stack": 16,
+      "audio": 97,
+      "row_types": 32
+    },
+    "peak_ram_tiles": 22,
+    "ram_tile_capacity": 67,
+    "allocation_errors": 0,
+    "busy_scene_alignment_adjustments": 0,
+    "render_field_counter_crossings": 460,
+    "diagnostics": {
+      "ok": 1,
+      "enabled": 1,
+      "armed": 0,
+      "pending": 0,
+      "mask": 5,
+      "trigger_mask": 480,
+      "events": 0,
+      "instructions": 0,
+      "inputs": 0,
+      "first_event": 0,
+      "bundle_path_hex": "",
+      "status": "Warnings enabled."
+    },
+    "scanlines_checked": 181,
+    "rom_sha256": "eb860db8df1a2c007c578374492f91e567074df3960a70ac328d107f8ba68cc8",
+    "screenshots": [
+      "menu.png",
+      "local-coop.png",
+      "moving-coop.png"
+    ],
+    "viewport_width": 192,
+    "camera": "shared locally; follows assigned teammate online",
+    "audio": {
+      "ready": 1,
+      "error": 0,
+      "loaded": 71776,
+      "fields": 700,
+      "requests": 26,
+      "dropped": 0,
+      "missed": 0
+    },
+    "audio_captures": {
+      "menu": {
+        "ok": 1,
+        "kind": "source",
+        "start": 0,
+        "count": 31440,
+        "min": 89,
+        "max": 177,
+        "silent": 0,
+        "mean_x1000": 128446,
+        "rms_centered_x1000": 12268,
+        "changes": 7184,
+        "first_change": 29,
+        "rail_low": 0,
+        "rail_high": 0
+      },
+      "gameplay": {
+        "ok": 1,
+        "kind": "source",
+        "start": 0,
+        "count": 97464,
+        "min": 83,
+        "max": 190,
+        "silent": 0,
+        "mean_x1000": 127886,
+        "rms_centered_x1000": 12464,
+        "changes": 17609,
+        "first_change": 2,
+        "rail_low": 0,
+        "rail_high": 0
+      },
+      "files": [
+        "menu.wav",
+        "co-op.wav"
+      ]
+    },
+    "stack": {
+      "ok": 1,
+      "enabled": 1,
+      "minimum_sp": 1807,
+      "word_pc": 1295,
+      "cycle": 53611463,
+      "instructions": 230263907,
+      "sph_pairs": 112376,
+      "raw_minimum_sp": 1807,
+      "floor": 0,
+      "floor_break": 0,
+      "floor_hits": 0,
+      "floor_first_sp": 0,
+      "floor_first_word_pc": 0,
+      "floor_first_cycle": 0,
+      "floor_lowest_sp": 0
+    },
+    "time_shared_game_tiles_bytes": 1024,
+    "main_stack_safe_bytes": 496
+  }
+}

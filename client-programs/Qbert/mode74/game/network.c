@@ -6,9 +6,11 @@
 #include <avr/pgmspace.h>
 #include <string.h>
 #include <stddef.h>
+#include <spiram.h>
 QbertNetwork qbert_net;
 u8 stock_net_baud;
-const u16 stock_net_layout[] PROGMEM={sizeof(QbertNetwork),offsetof(QbertNetwork,local_mask),offsetof(QbertNetwork,applied),offsetof(QbertNetwork,error),offsetof(QbertNetwork,ticks),offsetof(QbertNetwork,hash),offsetof(QbertNetwork,delay),offsetof(QbertNetwork,produced),offsetof(QbertNetwork,accepted),offsetof(QbertNetwork,remote_until)};
+const u16 stock_net_layout[] PROGMEM={sizeof(QbertNetwork),offsetof(QbertNetwork,local_mask),offsetof(QbertNetwork,applied),offsetof(QbertNetwork,error),offsetof(QbertNetwork,ticks),offsetof(QbertNetwork,hash),offsetof(QbertNetwork,delay),offsetof(QbertNetwork,produced),offsetof(QbertNetwork,accepted),offsetof(QbertNetwork,remote_until),offsetof(QbertNetwork,check_frame),offsetof(QbertNetwork,check_pending)};
+extern u32 StockHashSpan(u32 hash,const u8 *bytes,u16 count);
 extern volatile u8 uart_rx_head,uart_rx_tail;
 static const u8 setup_template[26] PROGMEM={0,0,UM_START,'Q','B','E','R','T','N','7','4',QBERT_COMPAT_BYTES,0,0,0,0,1,2,0x81|UM_DEFER,UM_AUTO_DELAY|8,0,UM_START_OPT_INPUT_SLIM};
 static u16 Now(void){return GetVsyncCounter()*17;}
@@ -63,26 +65,37 @@ static void Accept(u8 n){
 void QbertNetPoll(void){
  QbertNetwork *q=&qbert_net;UnMinimal *s=&q->serial;
  if(q->pad.phase==UMP_OFF||q->pad.phase==UMP_FAILED)return;
- u16 now=Now();um_poll(s,now,7);
+ u16 now=Now();um_poll(s,now,24);
  if(s->phase==UM_FAULT){Fault(0xe0);return;}
  u8 free=(uart_rx_tail-uart_rx_head-1)&(UART_RX_BUFFER_SIZE-1);um_flow(s,free);
- for(u8 budget=32;budget--&&uart_rx_tail!=uart_rx_head;){
+ for(u8 budget=63;budget--&&uart_rx_tail!=uart_rx_head;){
   u8 n=um_byte(s,(u8)UartReadChar());if(n)Accept(n);
   if(q->error||stock_net_baud==2)return;
+ }
+ /* The retained START body needs all 26 bytes only before gameplay. Its last
+  * eight bytes are otherwise unused by slim input/check datagrams. Keep this
+  * scratch in ordinary SRAM so video's palette expansion cannot corrupt it.
+  * A bounded 32-byte slice also runs on fresh fields: a busy renderer must
+  * never starve a checkpoint indefinitely by using all of the idle period. */
+ for(u8 slice=0;q->check_pending&&slice<4;slice++){
+  u16 left=sizeof(QbertGame)-q->check_pos;u8 count=left<8?left:8;
+  SpiRamReadInto(1,0xd000+q->check_pos,q->body+18,count);
+  q->check_hash=StockHashSpan(q->check_hash,q->body+18,count);q->check_pos+=count;
+  if(q->check_pos==sizeof(QbertGame)){q->hash=q->check_hash;q->check_pending=0;q->check_due=1;}
  }
  if(s->pending){if((u16)(now-s->since)>=250&&um_retry(s))s->since=now;return;}
  if(s->length||s->phase!=UM_READY)return;
  if(stock_net_baud==0){
   if(um_set_baud_cap(s,q->body,UM_BAUD_115200,12)){stock_net_baud=1;s->since=now;}
  }else if(stock_net_baud==2&&(u16)(now-s->since)>=100){
-  q->body[2]=UM_DELAY_POLICY;q->body[3]=4;q->body[4]=17;
+  q->body[2]=UM_DELAY_POLICY;q->body[3]=6;q->body[4]=17;
   if(um_request(s,q->body,2)){stock_net_baud=4;s->since=now;}
  }else if(stock_net_baud==3){
   memcpy_P(q->body,setup_template,26);q->body[14]^=q->mode;
   if(um_request(s,q->body,22)){s->since=now;stock_net_baud=5;q->pad.phase=UMP_CONNECT;}
  }else if(q->local_mask&&q->applied){
   if(q->check_due){
-   u32 frame=q->ticks-1;q->body[0]=UN_CHECK_WRITE;
+   u32 frame=q->check_frame;q->body[0]=UN_CHECK_WRITE;
    memcpy(q->body+1,&frame,4);memcpy(q->body+5,&q->hash,4);
    if(um_datagram(s,q->body,8))q->check_due=0;
   }else if(q->dirty||(q->accepted!=q->produced&&(u16)(GetVsyncCounter()-q->upload_field)>=2)){
@@ -92,6 +105,9 @@ void QbertNetPoll(void){
    if(um_datagram(s,q->body,2+count)){q->dirty=0;q->upload_field=GetVsyncCounter();}
   }
  }
+ /* Encode newly queued input immediately. The stock UART drains its FIFO
+  * while simulation/rendering run, hiding that work behind the transfer. */
+ um_poll(s,now,24);
 }
 u8 QbertPackPad(u16 buttons){
  return (!!(buttons&BTN_UP))| (!!(buttons&BTN_DOWN)<<1)| (!!(buttons&BTN_LEFT)<<2)| (!!(buttons&BTN_RIGHT)<<3)| (!!(buttons&(BTN_A|BTN_START))<<4)| (!!(buttons&(BTN_B|BTN_SELECT))<<5);
@@ -110,7 +126,7 @@ u8 QbertNetAdvance(u8 local_input,u8 tick_ready){
   }
  }
  u8 frame=q->ticks;
- if(!tick_ready||q->check_due)return 0;
+ if(!tick_ready)return 0;
  /* Keep the negotiated lead rather than draining it in catch-up bursts.
   * Upload/retention stays active during priming and loss recovery. */
  if(q->buffering){
@@ -121,6 +137,11 @@ u8 QbertNetAdvance(u8 local_input,u8 tick_ready){
  u8 local=q->local[frame&(QBERT_NET_RING-1)],remote=q->remote[frame&(QBERT_NET_RING-1)];
  ApplyPad(0,q->local_mask==1?local:remote);ApplyPad(1,q->local_mask==2?local:remote);
  QbertTick();q->ticks++;q->dirty=1;
- q->check_due=!(q->ticks&63);if(q->check_due)q->hash=StockStateHash();
+ if(!(q->ticks&63)){
+  if(q->check_pending||q->check_due){Fault(0xe8);return 0;}
+  q->check_frame=q->ticks-1;q->check_hash=2166136261UL;q->check_pos=0;q->check_pending=1;
+  /* This immutable checkpoint is separate from the per-display C000 save. */
+  SpiRamWriteFrom(1,0xd000,QbertGetGame(),sizeof(QbertGame));
+ }
  QbertNetTickApplied();return QBERT_NET_STEPPED;
 }

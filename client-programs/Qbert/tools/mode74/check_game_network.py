@@ -15,21 +15,11 @@ symbols={p[3]:(int(p[0])&65535,int(p[1])) for l in subprocess.check_output(['avr
 with tempfile.TemporaryDirectory() as d:
  p=Path(d)/'rom.bin';subprocess.run(['avr-objcopy','-O','binary','-R','.eeprom',str(elf),str(p)],check=True);flash=p.read_bytes()
 layout=struct.unpack_from('<10H',flash,symbols['qbert_hash_layout'][0]);apis=[];report={}
-netlayout=struct.unpack_from('<10H',flash,symbols['stock_net_layout'][0])
+netlayout=struct.unpack_from('<12H',flash,symbols['stock_net_layout'][0])
 def memory(api,name):return bytes(api.command(f'READ_MEM SRAM {symbols[name][0]} {symbols[name][1]}')['values'])
 def state(api):
- b=memory(api,'qbert_net');return dict(entry=b[34],phase=b[42],mask=b[netlayout[1]],applied=b[netlayout[2]],error=b[netlayout[3]],ticks=int.from_bytes(b[netlayout[4]:netlayout[4]+4],'little'),hash=b[netlayout[5]:netlayout[5]+4].hex(),baud=memory(api,'stock_net_baud')[0],delay=b[netlayout[6]],produced=b[netlayout[7]],accepted=b[netlayout[8]],remote_until=b[netlayout[9]])
+ b=memory(api,'qbert_net');return dict(entry=b[34],phase=b[42],mask=b[netlayout[1]],applied=b[netlayout[2]],error=b[netlayout[3]],ticks=int.from_bytes(b[netlayout[4]:netlayout[4]+4],'little'),hash=b[netlayout[5]:netlayout[5]+4].hex(),baud=memory(api,'stock_net_baud')[0],delay=b[netlayout[6]],produced=b[netlayout[7]],accepted=b[netlayout[8]],remote_until=b[netlayout[9]],check_frame=int.from_bytes(b[netlayout[10]:netlayout[10]+4],'little'),check_pending=b[netlayout[11]])
 def pacing(api):return {n:int.from_bytes(memory(api,'stock_net_'+n),'little') for n in ['fields','starved','catchups']}
-def wait_pause(api,timeout=20):
- deadline=time.monotonic()+timeout
- while not api.get_state()['paused']:
-  if time.monotonic()>deadline:raise AssertionError('Breakpoint timeout')
-  time.sleep(.01)
-def snapshot(api):
- data=bytearray()
- for i in range(0,layout[0],256):data.extend(api.command(f'READ_MEM SRAM {symbols["qbert"][0]+i} {min(256,layout[0]-i)}')['values'])
- for offset,size in [(layout[1],layout[2]),(layout[3],layout[4])]:data[offset:offset+size]=bytes(size)
- return bytes(data)
 try:
  net.start()
  for i,identity in enumerate(net.identities):
@@ -44,9 +34,6 @@ try:
    a.command('RUN_FRAMES 30');a.wait_run_complete(60)
   assert memory(a,'nes_audio_ready')==b'\1',('audio cache load',memory(a,'nes_audio_error'))
   # Different local display choices must still share exactly the same game.
-  if i:
-   a.command('SET_INPUT 0 128 2');a.command('RUN_FRAMES 4');a.wait_run_complete(60);a.command('CLEAR_INPUT 0')
-   a.command('RUN_FRAMES 4');a.wait_run_complete(60)
   for _ in range(args.level-1):
    a.command('SET_INPUT 0 1 2');a.command('RUN_FRAMES 4');a.wait_run_complete(60);a.command('CLEAR_INPUT 0');a.command('RUN_FRAMES 4');a.wait_run_complete(60)
   a.command('SET_INPUT 0 32 8');a.command('RUN_FRAMES 12');a.wait_run_complete(60);a.command('CLEAR_INPUT 0')
@@ -105,25 +92,25 @@ try:
   elapsed=((final[i]['cycle']-baseline[i]['cycle'])&0xffffffff)/28636360
   counts={n:(v-baseline[i]['pacing'][n])&65535 for n,v in final[i]['pacing'].items()}
   performance.append(dict(display_fps=(final[i]['frames']-baseline[i]['frames'])/elapsed,simulation_hz=(final[i]['ticks']-baseline[i]['ticks'])/elapsed,pacing=counts,emulated_cpu_seconds=elapsed,host_wall_seconds=wall_seconds))
- print('Pacing:',performance,flush=True);both('RESUME')
- # Move independent remote controllers, then compare both canonical states at
- # the same granted tick, without writing any game/simulation state.
- apis[0].command('SET_INPUT 0 128 30');apis[1].command('SET_INPUT 0 32 30');time.sleep(.7)
- for a in apis:a.command('CLEAR_INPUT 0');a.command(f'BREAK SET {symbols["QbertNetAdvance"][0]//2}');a.command('RESUME')
- for a in apis:wait_pause(a)
- checkpoint=((max(state(a)['ticks'] for a in apis)+63)//64)*64
- for attempt in range(300):
+ print('Pacing:',performance,flush=True)
+ # Compare the complete immutable checkpoint rather than stopping one peer at
+ # an instruction breakpoint while its partner and the Room keep running.
+ # Debugger pauses can manufacture stale-input errors unrelated to gameplay.
+ for attempt in range(256):
   states=[state(a) for a in apis]
-  if states[0]['ticks']==states[1]['ticks']==checkpoint:break
-  i=0 if states[0]['ticks']<states[1]['ticks'] else 1;a=apis[i]
-  a.command('BREAK CLEAR ALL');a.command('STEP_INTO');a.command(f'BREAK SET {symbols["QbertNetTickApplied"][0]//2}');a.command('RESUME');wait_pause(a)
- else:raise AssertionError(('Could not align ticks',states))
- assert snapshot(apis[0])==snapshot(apis[1]),('Canonical game state differs',states)
- canonical=snapshot(apis[0]);checksum=2166136261
- for offset,value in enumerate(canonical):
-  if any(start<=offset<start+size for start,size in [(layout[1],layout[2]),(layout[3],layout[4])]):continue
-  checksum=((checksum^value)*16777619)&0xffffffff
- assert all(int.from_bytes(bytes.fromhex(s['hash']),'little')==checksum for s in states),('AVR checksum differs from Python FNV-1a',states,checksum)
+  assert not any(x['error'] for x in states),states
+  if states[0]['check_frame']==states[1]['check_frame'] and states[0]['check_frame']>=63 and all(not x['check_pending'] for x in states):break
+  paired_fields(1)
+ else:raise AssertionError(('Could not align immutable checkpoints',states))
+ checkpoint=states[0]['check_frame']+1;frozen=[]
+ for a in apis:
+  raw=bytearray()
+  for offset in range(0,layout[0],256):raw.extend(a.command(f'READ_MEM SPIRAM {0x1d000+offset} {min(256,layout[0]-offset)}')['values'])
+  frozen.append(bytes(raw))
+ assert frozen[0]==frozen[1],('Complete canonical checkpoints differ',states)
+ checksum=2166136261
+ for value in frozen[0]:checksum=((checksum^value)*16777619)&0xffffffff
+ assert all(int.from_bytes(bytes.fromhex(x['hash']),'little')==checksum for x in states),('Async AVR checksum differs from frozen Python FNV-1a',states,checksum)
  timings=[]
  for i,a in enumerate(apis):
   a.command('SCREENSHOT '+str(work/f'player-{i+1}.png'))
@@ -134,10 +121,10 @@ try:
   timings.append(dict(rows=len(rows),cycles=1820))
   assert memory(a,'nes_audio_ready')==b'\1' and memory(a,'nes_audio_error')==b'\0'
   assert int.from_bytes(memory(a,'nes_audio_dropped'),'little')==0
- views=[dict(preset=memory(a,'stock_view')[0],logical_rows=memory(a,'stock_view_height')[0],physical_lines=memory(a,'stock_physical_lines')[0]) for a in apis]
- assert [v['preset'] for v in views]==[1,2],views
+ views=[dict(focus=memory(a,'stock_focus')[0],preset=memory(a,'stock_view')[0],logical_rows=memory(a,'stock_view_height')[0],physical_lines=memory(a,'stock_physical_lines')[0]) for a in apis]
+ assert all(v['logical_rows']==64 and v['physical_lines']==64 for v in views) and {v['focus'] for v in views}=={1,2},views
  stable=all(p['pacing']['starved']==0 and p['pacing']['catchups']==0 and p['pacing']['fields']>=args.fields-1 and 59.9<p['simulation_hz']<60.2 and 59.9<p['display_fps']<60.2 for p in performance)
- report=dict(result='PASS',starting_nes_level=args.level,stable_60hz=stable,independent_movement_during_sample=args.moving,rom_sha256=hashlib.sha256(rom.read_bytes()).hexdigest(),actual_network_gameplay=True,stock_mode74=True,esp_graphics_used=False,uart_baud=115200,states=states,performance=performance,clock_test='independent host clocks' if args.free_run else 'paired NTSC fields',viewports=views,canonical_game_state_identical=True,canonical_bytes_compared=layout[0],checksum_matches_python_fnv1a=True,timings=timings,screenshots=['player-1.png','player-2.png'])
+ report=dict(result='PASS',starting_nes_level=args.level,stable_60hz=stable,independent_movement_during_sample=args.moving,rom_sha256=hashlib.sha256(rom.read_bytes()).hexdigest(),actual_network_gameplay=True,stock_mode74=True,esp_graphics_used=False,uart_baud=115200,states=states,performance=performance,clock_test='independent host clocks' if args.free_run else 'paired NTSC fields',viewports=views,canonical_game_state_identical=True,canonical_bytes_compared=layout[0],checksum_matches_python_fnv1a=True,checksum_snapshot_tick=states[0]['check_frame']+1,current_granted_ticks=[x['ticks'] for x in states],canonical_comparison='entire immutable checkpoint',checkpoint_hashing_nonblocking=True,timings=timings,screenshots=['player-1.png','player-2.png'])
  report['audio']=[{n:(final[i]['audio'][n]-baseline[i]['audio'][n])&65535 for n in ['fields','missed','dropped','requests']} for i in range(2)]
  report['audio_stress_original_music_request']=57 if args.music_stress else None
  report['audio_captures']=audio_captures

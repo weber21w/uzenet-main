@@ -1,0 +1,42 @@
+{
+  "result": "PASS",
+  "sha256": "eb860db8df1a2c007c578374492f91e567074df3960a70ac328d107f8ba68cc8",
+  "web_audio_peak_rms": 16.446127132436075,
+  "web_audio": [
+    {
+      "state": "running",
+      "rms": 9.42416794238356,
+      "min": 118,
+      "max": 157
+    }
+  ],
+  "url": "https://uzenet.us/try/",
+  "uploaded_single_uze": true,
+  "loaded_from_published_catalog": false,
+  "before": {
+    "stock_frames": 288,
+    "stock_ticks": 98,
+    "nes_audio_fields": 289,
+    "nes_audio_missed": 0,
+    "nes_audio_dropped": 0
+  },
+  "after": {
+    "stock_frames": 485,
+    "stock_ticks": 296,
+    "nes_audio_fields": 487,
+    "nes_audio_missed": 0,
+    "nes_audio_dropped": 0
+  },
+  "state": {
+    "nes_audio_ready": 1,
+    "nes_audio_error": 0,
+    "nes_audio_loaded": 71776,
+    "stock_screen": 1,
+    "nes_fault_pc": 0,
+    "stock_render_error": 0,
+    "stock_view_height": 64,
+    "stock_physical_lines": 64
+  },
+  "page_errors": [],
+  "audio_button": "Disable audio"
+}

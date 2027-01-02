@@ -1,0 +1,35 @@
+{
+  "result": "PASS",
+  "source": "reference/nes/Qbert-USA.nes",
+  "source_sha256": "4e917d7801d8009b6b0318848f2eee44e0af3008375b726e796f3d2803c3c096",
+  "chr_bank": 0,
+  "metasprite_table": "0x933e",
+  "board_rom_tiles": 43,
+  "font_rom_tiles": 44,
+  "board_cube_size": [
+    32,
+    32
+  ],
+  "character_max_size": [
+    24,
+    40
+  ],
+  "nes_animation_frame_entries": 70,
+  "sprite_tiles": 195,
+  "flash_asset_bytes": 7445,
+  "sprite_cache_bytes": 6240,
+  "nes_graphics_ported": true,
+  "pico8_graphics_used": false,
+  "original_nes_pixel_dimensions": true,
+  "added_coloring": [
+    "orange/blue teammates",
+    "actor family palettes",
+    "silhouette highlights",
+    "cube face shading",
+    "nine level palettes"
+  ],
+  "nes_frame_origins_retained": true,
+  "sprites_horizontal_flip_deduplicated": true,
+  "decoded_pose_parts_checked": 384,
+  "board_compositing_operations_checked": 42
+}

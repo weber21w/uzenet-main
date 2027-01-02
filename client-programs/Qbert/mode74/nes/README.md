@@ -41,24 +41,21 @@ players, enemies, discs and effects into flash assets. It applies separate
 orange/cyan player colors, enemy-family colors, highlights, cube-side shading
 and nine level palettes. Native punctuation fills the NES font's ASCII gaps.
 
-The native view uses 16-by-16 cubes and actor poses up to 8-by-20 pixels.
-Ordinary poses and tall jumps retain their half-size NES proportions. Wider
-horizontal enemy/effect poses fit eight pixels across. The original frame
-origins are retained so side walkers, falls, discs and Coily sit correctly.
-Horizontal mirror tiles are shared in flash. All 210 decoded pose segments
-and 712 board-compositing operations are checked by the asset generator.
-
-The stock blitter reserves a complete 8-by-8 destination footprint even when
-part of a segment is transparent. Capacity checks use that full footprint,
-including all three Coily segments. The host model tests the same reservation
-behavior. HUD text is drawn after sprites so entry/death effects cannot hide
-scores. All of these changes affect presentation; gameplay state is unchanged.
+Sprites retain their original pixels and origins, including 16×16 standing
+players, 16×24 jumps, 16×40 Coily and wider 17/24-pixel poses. Cubes are 32×32.
+The 192×64 window scrolls in both directions. A native per-cell compositor
+shares immutable RAM tiles and selects 35- and 32-tile banks using stock row
+descriptors. The second bank temporarily borrows 1 KiB of canonical game RAM;
+the entire state is saved and restored around display. Pixel and full-state
+roundtrip tests verify that presentation cannot alter gameplay. The AVR merge
+inner loop has a portable C reference and 6,192 cross-check cases.
 
 `tools/nes/audio_assets.py` converts the original NES sound driver and music/SFX
 from the supplied ROM. The AVR player in `game/audio.c` uses the stock inline
 mixer, six logical voice lanes and original priorities. The single `QBERT.UZE`
 appends sound streams and the complete gameplay data range; these load once into SPI
-RAM. Graphics and the five waveform pages stay in flash. Sound state is kept
+RAM. Background/font tiles, common sprite tiles and the five waveform pages
+stay in flash; the complete sprite set is cached in SPI RAM. Sound state is kept
 outside the canonical game, and playback follows the same once-per-field
 fence as network simulation. See [audio and deployment details](../README.md).
 

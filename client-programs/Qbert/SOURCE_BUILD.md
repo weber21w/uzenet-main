@@ -1,8 +1,8 @@
-# Qbert NES Co-op build 2
+# Qbert NES Co-op build 3
 
 The GitHub source package includes the stock Uzebox kernel files needed by
 Mode 74 and the matching packrom source under `vendor/uzebox/`. Install GNU
-make, g++, Python 3, avr-gcc, avr-libc and avr-binutils, then run:
+make, g++, Python 3 with Pillow (Debian package `python3-pil`), avr-gcc, avr-libc and avr-binutils, then run:
 
 ```sh
 bash tools/build_release.sh
@@ -24,8 +24,11 @@ The imported NES reference cartridge is the user-supplied conversion input.
 and native gameplay translation can be regenerated with the scripts in
 `tools/nes/`. The AVR runs native code, not an NES CPU/APU emulator.
 
-The original full verification report is `verification/nes-audio/results.json`.
-Release checks for the build-2 ROM marker and continuous music during ESP startup
-are recorded in `verification/publish-build2/`. Paired-emulator timing is measured
-against NTSC fields; live-browser wall-clock performance is reported separately.
-Physical hardware and geographically separated WAN testing remain outstanding.
+The original audio conversion report is `verification/nes-audio/results.json`.
+Original-size rendering checks are under `verification/nes-original-size/`.
+The source includes the portable C tile-merger reference and its AVR assembly,
+with a cross-check program under `tests/mode74_merge_avr.c`. The custom linker
+layout preserves the complete canonical game while lending its middle 1 KiB
+to the second graphics bank during display. Physical hardware and WAN testing
+remain outstanding; paired-emulator NTSC timing and browser wall-clock timing
+are separate measurements.

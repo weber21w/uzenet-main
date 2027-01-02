@@ -1,7 +1,12 @@
 {
   "result": "PASS",
-  "paced_ticks": 16384,
+  "paced_ticks": 49152,
   "seats_tested": 2,
+  "input_leads_tested": [
+    4,
+    6,
+    8
+  ],
   "sequence_wrap": true,
   "field_counter_wrap": true,
   "duplicate_retention": true,

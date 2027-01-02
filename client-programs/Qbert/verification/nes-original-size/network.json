@@ -1,0 +1,155 @@
+{
+  "result": "PASS",
+  "starting_nes_level": 9,
+  "stable_60hz": true,
+  "independent_movement_during_sample": true,
+  "rom_sha256": "eb860db8df1a2c007c578374492f91e567074df3960a70ac328d107f8ba68cc8",
+  "actual_network_gameplay": true,
+  "stock_mode74": true,
+  "esp_graphics_used": false,
+  "uart_baud": 115200,
+  "states": [
+    {
+      "entry": 6,
+      "phase": 5,
+      "mask": 1,
+      "applied": 1,
+      "error": 0,
+      "ticks": 1714,
+      "hash": "7e0e55ab",
+      "baud": 5,
+      "delay": 6,
+      "produced": 184,
+      "accepted": 183,
+      "remote_until": 182,
+      "check_frame": 1663,
+      "check_pending": 0
+    },
+    {
+      "entry": 6,
+      "phase": 5,
+      "mask": 2,
+      "applied": 1,
+      "error": 0,
+      "ticks": 1713,
+      "hash": "7e0e55ab",
+      "baud": 5,
+      "delay": 6,
+      "produced": 183,
+      "accepted": 181,
+      "remote_until": 181,
+      "check_frame": 1663,
+      "check_pending": 0
+    }
+  ],
+  "performance": [
+    {
+      "display_fps": 60.00439637334675,
+      "simulation_hz": 60.00439637334675,
+      "pacing": {
+        "fields": 1199,
+        "starved": 0,
+        "catchups": 0
+      },
+      "emulated_cpu_seconds": 19.981869204046884,
+      "host_wall_seconds": 47.75571924099859
+    },
+    {
+      "display_fps": 60.00439637334675,
+      "simulation_hz": 60.00439637334675,
+      "pacing": {
+        "fields": 1199,
+        "starved": 0,
+        "catchups": 0
+      },
+      "emulated_cpu_seconds": 19.981869204046884,
+      "host_wall_seconds": 47.75571924099859
+    }
+  ],
+  "clock_test": "paired NTSC fields",
+  "viewports": [
+    {
+      "focus": 1,
+      "preset": 0,
+      "logical_rows": 64,
+      "physical_lines": 64
+    },
+    {
+      "focus": 2,
+      "preset": 0,
+      "logical_rows": 64,
+      "physical_lines": 64
+    }
+  ],
+  "canonical_game_state_identical": true,
+  "canonical_bytes_compared": 1377,
+  "checksum_matches_python_fnv1a": true,
+  "checksum_snapshot_tick": 1664,
+  "current_granted_ticks": [
+    1714,
+    1713
+  ],
+  "canonical_comparison": "entire immutable checkpoint",
+  "checkpoint_hashing_nonblocking": true,
+  "timings": [
+    {
+      "rows": 64,
+      "cycles": 1820
+    },
+    {
+      "rows": 64,
+      "cycles": 1820
+    }
+  ],
+  "screenshots": [
+    "player-1.png",
+    "player-2.png"
+  ],
+  "audio": [
+    {
+      "fields": 1199,
+      "missed": 0,
+      "dropped": 0,
+      "requests": 105
+    },
+    {
+      "fields": 1199,
+      "missed": 0,
+      "dropped": 0,
+      "requests": 105
+    }
+  ],
+  "audio_stress_original_music_request": 57,
+  "audio_captures": [
+    {
+      "ok": 1,
+      "kind": "source",
+      "start": 0,
+      "count": 314400,
+      "min": 83,
+      "max": 186,
+      "silent": 0,
+      "mean_x1000": 127795,
+      "rms_centered_x1000": 10992,
+      "changes": 74391,
+      "first_change": 3,
+      "rail_low": 0,
+      "rail_high": 0
+    },
+    {
+      "ok": 1,
+      "kind": "source",
+      "start": 0,
+      "count": 314400,
+      "min": 83,
+      "max": 189,
+      "silent": 0,
+      "mean_x1000": 127812,
+      "rms_centered_x1000": 10971,
+      "changes": 74057,
+      "first_change": 4,
+      "rail_low": 0,
+      "rail_high": 0
+    }
+  ]
+}

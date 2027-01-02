@@ -3,6 +3,9 @@
 #include "../nes/Game.h"
 void StockVideoInit(void);
 void StockSetView(u8 view);
+/* zero: shared local camera; one/two: follow the assigned online teammate. */
+void StockSetFocus(u8 player);
+void StockRestoreGame(void);
 void StockDraw(void);
 void StockMenu(u8 mode,u8 selection);
 void StockLobby(u8 error);

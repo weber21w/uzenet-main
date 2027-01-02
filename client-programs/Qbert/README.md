@@ -1,20 +1,17 @@
-# Qbert cooperative Uzebox port
+# Qbert NES cooperative Uzebox port
 
-GitHub source checkout: see [SOURCE_BUILD.md](SOURCE_BUILD.md) or run
-`bash tools/build_release.sh`. Deploy only `mode74/QBERT.UZE`.
+The active version runs native NES gameplay on stock Mode 74, with the ESP used
+for Uzenet. Graphics retain the original NES sprite pixels: 16×16 Qbert poses,
+16×24 jumps, 16×40 Coily poses and wider side walkers/effects. Cubes are 32×32.
+A 192×64 scrolling window preserves that size. Online cameras follow each
+assigned player; local co-op uses a shared camera and teammate edge markers.
 
-**The active version uses native NES gameplay and stock Mode 74.** Gameplay
-is translated from the supplied NES cartridge, replacing the PICO-8 simulation.
-It supports simultaneous local and Uzenet co-op, with the ESP used for networking. Actual full-board local
-gameplay measures **about 60 fps with 60 Hz simulation** in all three viewport
-sizes in the emulator. Compact (112 logical rows over 160 display lines) is
-the default; Left/Right on the menu selects Full or Short. The shared camera
-adapts to the team without changing game rules. Graphics now come from the supplied NES cartridge, with orange/cyan teammates,
-shaded cubes and level palettes. Native actor poses extend to 20 pixels tall. NES music and sound effects now play through the stock Uzebox mixer, with the ESP still dedicated to Uzenet.
+Build with `bash tools/build_release.sh`. Deploy only **`mode74/QBERT.UZE`** at
+the SD root, keeping that filename. Its complete dependency payload is appended
+in the one padded cartridge; the standard 128 KiB SPI RAM is required.
 
-Build with `make -C mode74` and deploy **only
-`mode74/QBERT.UZE`**. See [the Mode 74 instructions](mode74/README.md)
-for controls, audio, graphics changes, measurements and remaining hardware testing. Keep the filename **QBERT.UZE** at the SD root; the existing 128 KiB SPI RAM caches the appended sound sequences and read-only gameplay tables at startup.
+See [Mode 74 instructions](mode74/README.md) and [source build notes](SOURCE_BUILD.md)
+for gameplay, sound, the two-bank compositor and verification limits.
 
 The description below covers the retained legacy ESP-graphics build.
 

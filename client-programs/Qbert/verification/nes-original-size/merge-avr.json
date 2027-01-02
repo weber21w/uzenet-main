@@ -1,0 +1,9 @@
+{
+  "result": "PASS",
+  "avr_assembly_cases": 6192,
+  "first_failure": 0,
+  "reference": "mode74/game/merge.c",
+  "all_nibble_shifts": true,
+  "transparent_and_masked": true,
+  "all_roi_sizes": true
+}

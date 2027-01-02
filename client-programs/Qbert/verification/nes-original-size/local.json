@@ -1,0 +1,147 @@
+{
+  "result": "PASS",
+  "renderer": "Unmodified stock Uzebox Mode 74",
+  "actual_local_gameplay": true,
+  "graphics_adapted": true,
+  "gameplay": "NES native translation",
+  "nes_fault_pc": 0,
+  "viewport": 0,
+  "logical_rows": 64,
+  "physical_lines": 64,
+  "cases": [
+    {
+      "scenario": "idle",
+      "display_fps": 60.00409437513738,
+      "simulation_hz": 60.00409437513738,
+      "mean_draw_ms": 4.577750047864174,
+      "maximum_draw_ms": 4.9980165076846355
+    },
+    {
+      "scenario": "independent controllers",
+      "display_fps": 59.949831690667565,
+      "simulation_hz": 59.949831690667565,
+      "mean_draw_ms": 5.444507795191208,
+      "maximum_draw_ms": 7.754162889417509,
+      "input1": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "input2": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "ordinary_sram_bytes": 1756,
+  "game_state_bytes": 1377,
+  "fixed_workspaces": {
+    "vram": 192,
+    "ram_tiles": 1120,
+    "row_selector": 51,
+    "sprite_source_scratch": 48,
+    "palette_and_restore_list": 256,
+    "video_stack": 16,
+    "audio": 97,
+    "row_types": 32
+  },
+  "peak_ram_tiles": 22,
+  "ram_tile_capacity": 67,
+  "allocation_errors": 0,
+  "busy_scene_alignment_adjustments": 0,
+  "render_field_counter_crossings": 460,
+  "diagnostics": {
+    "ok": 1,
+    "enabled": 1,
+    "armed": 0,
+    "pending": 0,
+    "mask": 5,
+    "trigger_mask": 480,
+    "events": 0,
+    "instructions": 0,
+    "inputs": 0,
+    "first_event": 0,
+    "bundle_path_hex": "",
+    "status": "Warnings enabled."
+  },
+  "scanlines_checked": 181,
+  "rom_sha256": "eb860db8df1a2c007c578374492f91e567074df3960a70ac328d107f8ba68cc8",
+  "screenshots": [
+    "menu.png",
+    "local-coop.png",
+    "moving-coop.png"
+  ],
+  "viewport_width": 192,
+  "camera": "shared locally; follows assigned teammate online",
+  "audio": {
+    "ready": 1,
+    "error": 0,
+    "loaded": 71776,
+    "fields": 700,
+    "requests": 26,
+    "dropped": 0,
+    "missed": 0
+  },
+  "audio_captures": {
+    "menu": {
+      "ok": 1,
+      "kind": "source",
+      "start": 0,
+      "count": 31440,
+      "min": 89,
+      "max": 177,
+      "silent": 0,
+      "mean_x1000": 128446,
+      "rms_centered_x1000": 12268,
+      "changes": 7184,
+      "first_change": 29,
+      "rail_low": 0,
+      "rail_high": 0
+    },
+    "gameplay": {
+      "ok": 1,
+      "kind": "source",
+      "start": 0,
+      "count": 97464,
+      "min": 83,
+      "max": 190,
+      "silent": 0,
+      "mean_x1000": 127886,
+      "rms_centered_x1000": 12464,
+      "changes": 17609,
+      "first_change": 2,
+      "rail_low": 0,
+      "rail_high": 0
+    },
+    "files": [
+      "menu.wav",
+      "co-op.wav"
+    ]
+  },
+  "stack": {
+    "ok": 1,
+    "enabled": 1,
+    "minimum_sp": 1807,
+    "word_pc": 1295,
+    "cycle": 53611463,
+    "instructions": 230263907,
+    "sph_pairs": 112376,
+    "raw_minimum_sp": 1807,
+    "floor": 0,
+    "floor_break": 0,
+    "floor_hits": 0,
+    "floor_first_sp": 0,
+    "floor_first_word_pc": 0,
+    "floor_first_cycle": 0,
+    "floor_lowest_sp": 0
+  },
+  "time_shared_game_tiles_bytes": 1024,
+  "main_stack_safe_bytes": 496
+}

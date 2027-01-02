@@ -1,192 +1,131 @@
-# Qbert NES co-op on stock Mode 74
+# Qbert NES co-op on Mode 74
 
-The active cartridge uses gameplay translated from the supplied NES version,
-with the unmodified Uzebox Mode 74 renderer and simultaneous local/Uzenet co-op.
-The AVR runs native gameplay and video. The ESP handles networking.
+The AVR runs native NES gameplay and Mode 74 video. The ESP handles Uzenet.
+The artwork is converted from the user-supplied NES cartridge and colored for
+Uzebox. Sprite pixels are no longer reduced to half size.
 
 ## Build and deploy
 
 ```sh
-make -C mode74
+bash tools/build_release.sh
 ```
 
-Copy **only `mode74/QBERT.UZE`** to the SD card. The padded cartridge
-contains the flash artwork and its concatenated packrom `dependency=` payload,
-including the NES sound sequences and gameplay tables. Keep the exact filename
-**QBERT.UZE** at the SD root. The existing 128 KiB SPI RAM is required. The
-loader checks the payload and copies it into SPI RAM once; gameplay makes no
-SD reads. No separate runtime data files are needed. Both online
-consoles must use the same cartridge and provisioned compatible Uzenet firmware.
-Wi-Fi credentials and identities are not stored in the cartridge.
+Copy **only `mode74/QBERT.UZE`** to the SD root, keeping that exact filename.
+Packrom appends the complete gameplay data, music/effects and sprite data using
+`dependency=`. The standard 128 KiB SPI RAM is required. No separate runtime
+files belong on the SD card. Both online players need the same cartridge and
+compatible provisioned Uzenet firmware. The negotiated input lead is six to
+eight fields, about 100–133 ms before network transport time.
 
-The legacy `default/Qbert.uze` ESP graphics build is unchanged and uses a
-separate matchmaking identity. The preceding PICO-8 Mode 74 version is retained
-locally in `build/mode74/pico8-stable/` as a development fallback.
+## Graphics and camera
 
-## Gameplay and controls
+Qbert's ordinary poses retain their original **16×16** pixels, with **16×24**
+jumping poses. Coily retains the original **16×40** poses. Side walkers and
+effects retain their original wider shapes, including 17- and 24-pixel poses.
+All 384 stored pose segments decode back to the converted NES source pixels.
+Cubes retain their original **32×32** artwork and 24-pixel row spacing.
+Original pose origins, horizontal flips, depth order and board occlusion are
+preserved. Added coloring provides orange/cyan teammates, enemy-family colors,
+highlights, shaded sides and nine level palettes.
 
-Movement curves, hop speeds, enemy spawning/AI, collisions, cube rules, score,
-extra lives and round bonuses come from the NES cartridge. There are nine
-levels with four rounds each, including two-hit and reversible cubes.
+The play window is **192×64 logical pixels over 64 physical scanlines**. Every
+logical row is displayed once. The full-size world
+scrolls in both directions instead of shrinking the artwork to fit the board.
+The old Full/Compact/Short selector has been removed.
 
-The NES game normally alternates players. This version updates both player
-slots every tick with a shared board, score and five initial team lives. A
-fallen teammate revives beside a living player. A team wipe spends one life.
-NES controller calibration and tutorials are replaced by the native menu;
-finishing all 36 rounds displays a team victory.
+Online, the camera follows the assigned player and follows the surviving
+teammate while that player is dead. Locally, the camera follows the team's
+shared center. Numbered edge arrows locate teammates outside the window.
+Scrolling uses eight-pixel tile steps. Two players on the same position receive
+small display offsets so both original-size sprites remain distinguishable;
+collision positions and gameplay are unchanged.
 
-- Up/Down: select **LOCAL PAIR** or **UZENET ONLINE**.
-- B on the menu: choose starting level 1–9.
-- Left/Right on the menu: Full, Compact or Short view. Compact is the default.
+## Controls and gameplay
+
+- Up/Down or Select: choose LOCAL PAIR or UZENET ONLINE.
+- B on the menu: starting level 1–9.
 - A or Start: begin.
-- D-pad during play: the NES four diagonal hops.
-- Local: both controllers play simultaneously.
-- Online: each console controls its assigned orange or blue player.
+- D-pad: the NES diagonal hops.
+- Local: both controllers act simultaneously.
+- Online: each console controls its assigned orange or cyan teammate.
 - Start+Select: return to the menu. B also exits the online lobby.
-- Start: retry after a network error.
+- Start after a network error: retry.
 
-## Native translation and graphics
+Movement, enemy logic, collisions, cube rules, scoring, extra lives and round
+bonuses execute translated routines from the supplied NES cartridge. The team
+shares a board, score and five initial lives. A fallen player revives beside a
+living teammate; a team wipe spends one life. Nine levels have four rounds each.
 
-The supplied ZIP contains a compiled NES ROM, with no source. The build-time
-translator resolves its gameplay instructions, branches and jump tables into
-native AVR code. An instruction interpreter is used only by host equivalence
-tests. The cartridge contains no NES CPU/PPU/APU emulator. See
-[the implementation notes](nes/README.md) for the original routine addresses,
-native hooks and the scope of the comparisons.
+The original NES sound driver is converted at build time. All 69 sound requests,
+priorities, overlays and loops are retained through the stock three-wave plus
+noise mixer. The sound is adapted to Uzebox's sample rate rather than emulating
+the NES APU cycle by cycle. Music advances during ESP reset/startup and network
+buffering. Persistent high scores remain unimplemented.
 
-The game now uses the supplied NES graphics: **89 flash board tiles, 42 font
-tiles and 70 shared sprite segments**. The converter decodes the original CHR
-pixels and 70-entry metasprite table, including directional poses, long Coily
-frames, side walkers, flat discs and death effects. Game art and alphanumeric
-glyphs come from the NES cartridge; punctuation completes the native menu font.
-The active renderer no longer uses PICO-8 artwork.
+## Rendering and memory
 
-Added coloring uses separate orange/cyan teammates, enemy-family palettes,
-silhouette highlights, shaded cube faces and nine level palettes. Player two's
-color is checked after RGB332 quantization against the starting cubes. All
-coloring is precomputed in flash; there is no per-pixel recoloring work at run
-time. Actor poses are up to 8-by-20 pixels, retaining the original frame origins.
-Wider horizontal NES poses are adapted to the eight-pixel native sprite width.
+The stock Mode 74 scanout uses its normal ROM/RAM tile rows. A native compositor
+builds each affected cell once, shares identical finished RAM tiles and uses
+ROM tiles directly when possible. It preserves pixels without position snapping,
+sprite dropping or capacity-induced flicker. The original game's invulnerability
+blink remains a gameplay effect.
 
-NES music and sound effects are converted from the sound driver and data in
-that same supplied cartridge. All 69 sound requests are included. The native
-menu plays the original menu music; starting a game plays its round-intro
-jingle. Original gameplay requests trigger hops, enemies, falls, disc rides,
-bonuses and round-clear sounds; native game-over and victory screens play the
-corresponding NES music. Persistent high scores remain unimplemented.
+There are **67 moving-image tiles in 35- and 32-tile banks**. The primary bank
+uses the usual 1 KiB graphics area plus 96 bytes freed by the shorter tilemap.
+The other temporarily uses 1 KiB of the complete
+1,377-byte game state during display. The first 256 saved bytes also provide
+interrupt-safe composition scratch. Before composition, the renderer saves
+the entire canonical state to SPI RAM at bank 1:C000. Main restores it before
+the next simulation tick. Nothing is omitted from the saved state or checksum.
+Each tile row selects its corresponding bank using stock Mode 74 descriptors.
 
-The converter runs the original `CC56`/`CC8E`/`CE3C` routines at build time,
-resolves sweeps and triangle counters, detects loops and emits six independent
-logical voice streams. The AVR preserves the original request priorities and
-auxiliary pulse/noise overlays. Three wavetable channels and the stock 15-bit
-noise mixer render those streams. This is an adaptation to the Uzebox mixer,
-not cycle-exact NES APU emulation: controls run at the video field rate and
-high-frequency NES noise is limited by the roughly 15.7 kHz output sample rate.
-The AVR stores five 256-byte waveform pages in flash.
+Every 64 ticks, the complete canonical state is frozen separately at SPI bank
+1:D000. Its exact consistency checksum is processed in bounded 32-byte
+slices and sent asynchronously. Fresh fields also service a slice so busy
+rendering cannot starve the checksum. Gameplay does not wait for the result.
 
-Audio sequencing and SPI reads run in main, once per video-field fence. The
-stock music ISR callback is empty; the fixed-cost scanline mixer retains its
-normal video/UART timing. Read-only gameplay data is cached as the complete supplied `0x8000..0xCA84`
-range, so indexed reads do not depend on inferred table bounds. Sound state occupies 97 reserved bytes at `0xD9F`,
-between the row selector and palette, outside the canonical game state. Music
-keeps advancing during network buffering and every field of ESP reset/startup
-without affecting game checksums. Build 2 shares the same presentation clock
-between those startup waits and the main loop, preventing a held menu note
-while the coprocessor resets. SRAM usage and graphics are unchanged.
+The row selector, bank choices and prepared sprite cache share the region
+before the 97-byte audio workspace at 0xD9F. The palette buffer remains
+exclusively owned by video, so a video interrupt cannot corrupt an in-progress
+composition. The main stack retains its 496-byte region. Packaging checks enforce
+the boundaries and prohibit linker relaxation of the cycle-timed SPI library.
 
-Cubes change tile references immediately. Actors retain depth sorting and
-masking behind the board. The stock blitter has 32 RAM tiles; the renderer
-reserves the full tile footprint for remaining actor segments and aligns a sprite to the tile grid
-if an otherwise busy scene would exhaust the pool.
+Common sprite tiles and the background/font dictionary stay in flash. The full
+colored sprite set is cached at SPI bank 1:0000 from the appended cartridge
+payload. A sparse table stores only legal cube-overlap transitions. There is
+no per-pixel recoloring or ESP graphics rendering.
 
-| View | Logical rows | Physical lines |
-| --- | ---: | ---: |
-| Full | 128 | 180 |
-| Compact | 112 | 160 |
-| Short | 96 | 144 |
-
-Shorter views scroll with the team and can expand their logical height to keep
-separated teammates visible. Physical scanout length stays fixed. This changes
-presentation without changing movement, board boundaries or simulation state.
-
-## Timing and Uzenet
-
-Local emulator measurements run NES gameplay at approximately **60 fps and
-60 Hz simulation in all three views**. Native moving-scene drawing takes
-approximately 2.3–2.6 ms with sound enabled in the recorded moving scenes. These are measurements of the recorded scenes, not a
-universal frame-time bound.
-
-Uzenet uses the retained v6 slim input stream over UART v4 at 115200 baud.
-The queues hold 16 samples each, with a negotiated 4–8-frame input lead.
-Playout advances once per video field. Missing teammate input pauses the game
-while the buffer refills. State checkpoints run every 64 ticks using the exact
-AVR FNV-1a implementation. This build uses the `QBERTN74` matchmaking identity
-and a fingerprint of its native simulation, rendering and network sources.
-
-The paired-console test checks independent controls, different viewport choices,
-matching canonical state and an independent Python checksum. It requires
-1,200 consecutive fields per starting level (one and nine), with zero starved or doubled simulation fields and
-approximately 60 fps/60 Hz. The audio-enabled run also holds all four mixer
-channels active with original NES music during level-nine co-op. It reports no
-skipped sound updates, dropped requests or DAC rail samples. The final run
-passes at 60.054 Hz with identical
-1,377-byte state and zero starved/doubled fields. See the report selected by
-`verification/latest-mode74-network.txt` for the final cartridge hash and
-measurements. It advances both instrumented emulator clocks by paired NTSC
-fields; this is a console-cycle benchmark, not host wall-clock throughput.
-Build 2 also passed two independent guest browsers through the live Uzenet
-service: independent controls, seven matching checkpoints, three complete
-checksum-validated states and return to the menu. That headless pair ran at
-about 19.2 simulation ticks per host second with some input-buffer refills; it
-does not establish stable 60 Hz browser throughput. An earlier Build 1
-connection timed out with E7; later attempts connected, so that intermittent
-settings-negotiation failure remains undiagnosed. Physical consoles and
-geographically separated WAN clients remain untested. See
-`verification/publish-build2/` for the release-specific reports.
-
-## Memory and verification
-
-The cartridge occupies a 61,295-byte application span, including the artwork
-at flash `0xD100`, within the padded 60 KiB application area. The final `.uze`
-is 122,444 bytes including header, padding and the 60,492-byte dependency payload.
-
-The NES canonical state is 1,377 bytes on AVR. Ordinary data/BSS uses 1,733 bytes. Fixed video/audio workspaces add 1,840
-bytes, for 3,573 reserved bytes. These regions are checked by the packaging script against the Mode 74 RAM
-boundaries. The main stack has its separate 496-byte safe region.
-
-The gameplay checks cover 27,000 native/interpreter comparison ticks, independent
-Python 6502 routine comparisons, all 36 round transitions, shared score,
-simultaneous hops, revival and team lives. The renderer sanitizer test covers
-81,000 gameplay ticks and 49,203 frames across all rounds and views, including
-full object pools at 64 alignments. It peaks at 32 of 32 RAM
-tiles and exercises the alignment fallback. The harness includes all source
-poses at screen edges, the maximal valid three-segment Coily pool, and the
-stock blitter's full allocation for transparent segment padding. These are safety/capacity tests.
+## Verification
 
 ```sh
-python3 tools/nes/graphics.py
-python3 tools/nes/compile.py
-python3 tools/nes/audio_assets.py
 python3 tools/nes/check.py
 python3 tools/nes/check_audio.py
 python3 tools/mode74/check_game_renderer.py
-python3 tools/mode74/check_game.py --output verification/nes-graphics/local
-python3 tools/mode74/check_game.py --view 0 --output verification/nes-graphics/local-full
-python3 tools/mode74/check_game.py --view 2 --output verification/nes-graphics/local-short
+python3 tools/mode74/check_merge_avr.py
+python3 tools/mode74/check_game.py --output verification/nes-original-size/local-release
 python3 tools/mode74/check_game_stream.py
-python3 tools/mode74/check_game_network.py --moving
-python3 tools/mode74/check_game_network.py --moving --level 9 --music-stress
+python3 tools/mode74/check_game_network.py --level 9 --moving --music-stress
 python3 tools/mode74/check_game_package.py
 ```
 
-The audio-enabled combined record is `verification/nes-audio/results.json`.
-Sound conversions and player comparisons are in `verification/nes-audio/assets.json`
-and `verification/nes-audio/player.json`. Captured music and gameplay WAV files
-are verification artifacts, not additional deployment files. Reports include
-`verification/nes-gameplay.json`, `verification/nes-graphics/local*/results.json`,
-`verification/mode74-stock-renderer.json`, `verification/mode74-stock-stream.json`,
-`verification/mode74-stock-package.json` and the selected network report.
-Network tests use private loopback services and temporary identities.
+The renderer sanitizer test compares complete pixels against a separate blend
+reference, covers all 36 rounds and poses, checks camera modes and edge markers,
+and verifies exact full-state restoration after display. The actual AVR merger
+is compared with its portable C reference in 6,192 ROI/shift/mask cases. Audio
+checks compare 365,178 lane/field samples with the original NES driver.
 
-Historical rendering experiments: [stock probe](PROBE.md) and
+Reports and screenshots for this revision are under `verification/nes-original-size/`.
+The level-nine two-console test held 60.00 Hz display and simulation for 1,200
+paired fields with independent movement and original music, zero starved fields
+and no catch-up bursts. All 1,377 bytes of the immutable game checkpoints match.
+Peak tile use in the renderer coverage is 59 of 67 tiles. Two guest browsers
+on the live service passed 17 matching checkpoints and independent cameras;
+on this shared host they ran about 48.8 Hz wall-clock, with input-buffer
+refills. Stable 60 Hz browser throughput is not established.
+Network timing tests advance paired emulated NTSC clocks; they measure console
+cycles, not host wall-clock throughput. Physical consoles, geographically
+separated WAN conditions and stable 60 Hz browser throughput remain unverified.
+The earlier intermittent E7 settings-negotiation timeout is not claimed fixed.
+
+Historical experiments: [stock probe](PROBE.md),
 [custom kernel/cache investigation](PROGRESS.md).

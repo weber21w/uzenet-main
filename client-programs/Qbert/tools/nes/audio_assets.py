@@ -150,7 +150,12 @@ def main():
             lanes.append(dict(lane=slot,offset=offset,frames=len(events),loop_frame=loop))
         requests.append(dict(id=sound,lanes=lanes))
         print(f'NES audio {sound}/69: {len(payload)} bytes',flush=True)
+    stream_bytes=len(payload)
+    sprites=(ROOT/'mode74/game/sprite-tiles.bin').read_bytes()
+    assert len(payload)<=65536 and len(sprites)%32==0
+    payload+=bytes(65536-len(payload))+sprites
     assert len(payload)<=131072
+    assert len(payload)<=0x1c000, 'Sprite payload must not overlap the game snapshot'
     struct.pack_into('<HH',payload,8,len(payload)//4,directory)
     # Byte sum checked while transferring from SD to SPI RAM at startup.
     checksum=sum(payload[16:])&65535;struct.pack_into('<H',payload,12,checksum)
@@ -162,9 +167,9 @@ def main():
     triangle=list(range(15,-1,-1))+list(range(16))
     waves.extend((triangle[i//8]*8-60)&255 for i in range(256))
     out=ROOT/'mode74/game';(out/'assets.dat').write_bytes(payload);(out/'audio-waves.bin').write_bytes(waves)
-    (out/'audio-assets.h').write_text(f'/* Generated from the supplied NES cartridge. */\n#define NES_AUDIO_BYTES {len(payload)}UL\n#define NES_AUDIO_DIRECTORY {directory}\n#define NES_AUDIO_CHECKSUM {checksum}\n')
+    (out/'audio-assets.h').write_text(f'/* Generated from the supplied NES cartridge. */\n#define NES_AUDIO_BYTES {len(payload)}UL\n#define NES_AUDIO_STREAM_BYTES {stream_bytes}UL\n#define NES_AUDIO_DIRECTORY {directory}\n#define NES_AUDIO_CHECKSUM {checksum}\n')
     report=dict(result='PASS',source_sha256=hashlib.sha256(raw).hexdigest(),requests=requests,
-                unique_clips=clips,dependency_bytes=len(payload),waveform_bytes=len(waves),
+                unique_clips=clips,dependency_bytes=len(payload),waveform_bytes=len(waves),sprite_cache_bytes=len(sprites),original_nes_sprite_pixels=True,
                 control_rate_hz=60,original_driver_entrypoints=['CC56','CC8E','CE3C'],
                 conversion='Original sequencer, resolved APU sweep/triangle counters; Uzebox inline mixer',
                 payload_sha256=hashlib.sha256(payload).hexdigest())

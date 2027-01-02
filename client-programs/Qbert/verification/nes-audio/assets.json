@@ -1340,8 +1340,10 @@
       "loop_frame": null
     }
   ],
-  "dependency_bytes": 60492,
+  "dependency_bytes": 71776,
   "waveform_bytes": 1280,
+  "sprite_cache_bytes": 6240,
+  "original_nes_sprite_pixels": true,
   "control_rate_hz": 60,
   "original_driver_entrypoints": [
     "CC56",
@@ -1349,5 +1351,5 @@
     "CE3C"
   ],
   "conversion": "Original sequencer, resolved APU sweep/triangle counters; Uzebox inline mixer",
-  "payload_sha256": "edee97bc338d6d17bd564c6cba3d829f2f26efd8c56632cfbb5870be60308682"
+  "payload_sha256": "f59f3346f90b9afa9780ecdbadfe673c40cc816c9630b1549ed0a3f7969a6278"
 }

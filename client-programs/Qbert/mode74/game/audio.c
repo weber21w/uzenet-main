@@ -16,7 +16,7 @@ extern const s8 nes_audio_waves[];
 typedef char AudioWorkspaceFits[(sizeof(AudioState)<=97)?1:-1];
 volatile u8 nes_audio_ready,nes_audio_error;
 volatile u16 nes_audio_fields,nes_audio_requests,nes_audio_dropped,nes_audio_missed;
-volatile u16 nes_audio_loaded;
+volatile u32 nes_audio_loaded;
 
 /* The stock callback stays constant-time: the inline mixer already has its
  * reserved scanline cycles. SD/SPI and control decoding never run here. */

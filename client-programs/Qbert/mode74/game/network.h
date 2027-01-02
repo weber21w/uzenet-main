@@ -12,6 +12,9 @@ typedef struct {
  u8 local[QBERT_NET_RING],remote[QBERT_NET_RING];
  u8 produced,accepted,remote_until,delay,dirty;
  u16 sample_field,upload_field;
+ u32 check_hash,check_frame;
+ u16 check_pos;
+ u8 check_pending;
 } QbertNetwork;
 extern QbertNetwork qbert_net;
 extern u8 stock_net_baud;

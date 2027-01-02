@@ -6,7 +6,13 @@
 #include <avr/pgmspace.h>
 #include "Game.h"
 #include "../game/audio.h"
+#ifdef __AVR__
+/* Linker-reserved canonical state; its middle 1 KiB doubles as a Mode 74
+ * tile bank only after a complete SPI snapshot, until the next field. */
+typedef char CanonicalStateSize[(sizeof(QbertGame)==1377)?1:-1];
+#else
 QbertGame qbert;
+#endif
 const u16 qbert_hash_layout[] PROGMEM={sizeof(QbertGame),0,0,0,0,offsetof(QbertGame,objects),16,0,1,offsetof(QbertGame,frame)};
 static u8 ValidPlayer(u8 p){u8 phase=qbert.zp[0x53+p];return phase<5||phase>=12;}
 u8 NesTarget(void){
