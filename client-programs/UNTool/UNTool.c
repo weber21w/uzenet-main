@@ -18,6 +18,9 @@
 #include "esp_coproc_ctl.h"
 #include "esp_sysflash.h"
 #include "esp_wifi_scan.h"
+#ifdef ESP_WIFI_STANDALONE
+#include "wifi_cfg_import.h"
+#endif
 #include "ui_log.h"
 #include "input_text.h"
 #include "uzenet_config.h"
@@ -37,9 +40,9 @@
 #ifdef UNTOOL_NETWORK_OTA_TEST
 #include "network_ota.h"
 #include "network_ota_test_config.h"
-#define TOOL_COUNT (34+UNTOOL_LAN_DEBUG)
+#define TOOL_COUNT (35+UNTOOL_LAN_DEBUG)
 #else
-#define TOOL_COUNT (33+UNTOOL_LAN_DEBUG)
+#define TOOL_COUNT (34+UNTOOL_LAN_DEBUG)
 #endif
 #include "tool_update_check.h"
 #include "bootloader.h"
@@ -134,10 +137,10 @@ static void pki_progress(const char* text,u16 current,u16 total){
 #define CAT_COUNT 6
 static const u8 cat_bounds[CAT_COUNT] PROGMEM={
     1,
-    1+6,
-    1+6+CAT_FW_COUNT,
-    1+6+CAT_FW_COUNT+5,
-    1+6+CAT_FW_COUNT+5+CAT_CON_COUNT,
+    1+7,
+    1+7+CAT_FW_COUNT,
+    1+7+CAT_FW_COUNT+5,
+    1+7+CAT_FW_COUNT+5+CAT_CON_COUNT,
     TOOL_COUNT
 };
 static const char cat_labels[] PROGMEM=
@@ -147,7 +150,7 @@ static const char cat_labels[] PROGMEM=
         "Console / HW\0"
         "Status / Diag\0";
 static const char cat_descriptions[] PROGMEM=
-        "Scan, SSID/pass, apply, ping.\0"
+        "Scan, SD import, SSID, ping.\0"
         "Update, install, backup, BL.\0"
         "Register, server, cert, repair.\0"
         "UART, baud, boot, RAM, TV.\0"
@@ -155,6 +158,7 @@ static const char cat_descriptions[] PROGMEM=
 static const char menu_labels[] PROGMEM=
         "MAIN SCREEN\0"
         "WiFi setup\0"
+        "Import UZENET.CFG\0"
         "Edit SSID\0"
         "Edit password\0"
         "Edit/Clear BSSID\0"
@@ -195,6 +199,7 @@ static const char menu_labels[] PROGMEM=
 static const char menu_descriptions[] PROGMEM=
         "Firmware / saved SSL status.\0"
         "Scan / save WiFi.\0"
+        "Import WiFi from SD.\0"
         "Edit WiFi name.\0"
         "Edit WiFi password.\0"
         "Set / clear access point.\0"
@@ -919,21 +924,62 @@ static void __attribute__((noinline)) wifi_connection_error(void){
     UI_LOG_ADD("Join: 1=time 2=password 3=AP 4=failed");
 }
 
+static u8 wifi_import_only;
+static u8 __attribute__((noinline)) import_wifi_cfg(void){
+    char ssid[33];
+    u8 open=0;
+    WifiCfgImportResult res=WifiCfgImportRead(ssid,0,&open);
+    if(res!=WIFI_CFG_OK){
+        UI_LOG_CLEAR("Import UZENET.CFG from SD");
+        UiLogAdd_P(WifiCfgImportResultText(res));
+        if(res==WIFI_CFG_NOT_FOUND || res==WIFI_CFG_EMPTY)
+            UI_LOG_ADD("Format: line 1 SSID, line 2 password");
+        UiLogWait();
+        return 0;
+    }
+    UiClear(); UI_PRINT(2,1,UNTOOL_TITLE);
+    UI_PRINT(2,3,"Import UZENET.CFG from SD");
+    UI_PRINT(2,5,"SSID: "); UiPrint(8,5,ssid);
+    UI_PRINT(2,7,"Security: ");
+    UiPrint_P(12,7,open?PSTR("Open (no password)"):PSTR("Password set (hidden)"));
+    UI_PRINT(2,9,"Source: /UZENET.CFG (UzeboxPC format)");
+    UI_PRINT(2,11,"Connect and save WiFi settings to this " ESP_TARGET_NAME "?");
+    UI_PRINT(2,13,"Remove UZENET.CFG from SD after setup.");
+    UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Connect  (B)[2] Cancel");
+    if(InputChooseAB()&BTN_B) return 0;
+    res=WifiCfgImportRead(g_cfg.ssid,g_cfg.pass,&g_cfg.open_network);
+    if(res!=WIFI_CFG_OK){
+        UI_LOG_CLEAR("Import UZENET.CFG from SD");
+        UiLogAdd_P(WifiCfgImportResultText(res));
+        UiLogWait();
+        return 0;
+    }
+    g_cfg.bssid[0]=0;
+    return 1;
+}
+
 static void setup_wifi(void){
     EspUartReopen(g_cfg.at_baud);
     u16 choice;
     u8 manual,wifi_state,have_ssid;
     char saved_ssid[33];
-    const u16 actions=BTN_A|BTN_B|BTN_X|BTN_Y;
+    const u16 actions=BTN_A|BTN_B|BTN_X|BTN_Y|BTN_SELECT;
+    const u16 end_actions=BTN_A|BTN_B|BTN_X|BTN_Y;
 choose_network:
     if(!EspAtEnsureCommandMode()){
         UI_LOG_CLEAR("WiFi setup"); UI_LOG_ADD("E11 No AT mode"); UiLogWait(); return;
+    }
+    if(wifi_import_only){
+        wifi_import_only=0;
+        saved_ssid[0]=0;
+        if(!import_wifi_cfg()) return;
+        goto connect_wifi;
     }
     have_ssid=EspAtWifiSsid(saved_ssid,&wifi_state);
     UiClear(); UI_PRINT(2,1,UNTOOL_TITLE);
     UI_PRINT(2,2,"Setup 3/5: Connect to WiFi");
     UI_PRINT(2,5,"Select 2.4 GHz WiFi");
-    UI_PRINT(2,7,"(A)[1] Scan  (X)[3] Manual");
+    UI_PRINT(2,7,"(A)[1] Scan  (X)[3] Manual  (Select)[5] Import UZENET.CFG");
     UI_PRINT(2,9,"Target SSID:");
     if(g_cfg.ssid[0])UiPrint(16,9,g_cfg.ssid);
     else if(have_ssid&&saved_ssid[0])UiPrint(16,9,saved_ssid);
@@ -960,6 +1006,9 @@ choose_network:
             else UI_LOG_ADD("Saved reconnect failed: retry or use Scan / Manual");
             UI_LOG_ADD("Certificate unchanged");UiLogWait();goto choose_network;
         }
+    }else if(choice&BTN_SELECT){
+        if(!import_wifi_cfg()) goto choose_network;
+        goto connect_wifi;
     }else{
         manual=(choice&BTN_X)!=0;
 select_network:
@@ -970,6 +1019,7 @@ select_network:
         g_cfg.pass[0]=0;
         if(!g_cfg.open_network && !InputWifiPassword(g_cfg.pass,sizeof(g_cfg.pass),g_cfg.ssid)) goto select_network;
         if(manual) g_cfg.open_network=!g_cfg.pass[0];
+connect_wifi:
         EspCfgChanged(1);
         g_cfg.wifi_mode=1; g_cfg.dhcp_sta=1; g_cfg.autoconn=1;
         g_cfg.cipmux=1; g_cfg.transparent=0; g_cfg.server_enable=0;
@@ -1012,9 +1062,9 @@ select_network:
         UI_PRINT(4,12,"(X)[3] Toggle Bootloader presence (SHOW/HIDE)");
         if(bl6_msg)UiPrint_P(4,13,bl6_msg==1?PSTR("Saved."):PSTR("Update UzeNet FW for BL6 privacy"));
         UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Check saved SSL  (Y)[4] Cert setup  (X)[3] Privacy  (B)[2] Tools");
-        while(InputPad()&actions)WaitVsync(1);
-        do{WaitVsync(1);choice=InputMenu();}while(!(choice&actions));
-        while(InputPad()&actions)WaitVsync(1);
+        while(InputPad()&end_actions)WaitVsync(1);
+        do{WaitVsync(1);choice=InputMenu();}while(!(choice&end_actions));
+        while(InputPad()&end_actions)WaitVsync(1);
         if(choice&BTN_X){
             u8 next=esp_bl6_presence==0?1:0;
             if(EspAtSetPresence(next)){bl6_ok=1;bl6_msg=1;}
@@ -1444,7 +1494,10 @@ int __attribute__((section(".text"))) main(void){
     if(!UzenetConfigLoadHost(uzenet_host))strcpy_P(uzenet_host,PSTR("uzenet.us"));
     if(action==ESP_TOOL_PING)do_ping();
     else if(action==ESP_TOOL_APPLY)do_apply();
-    else setup_wifi();
+    else{
+        wifi_import_only=(action==ESP_TOOL_WIFI_IMPORT);
+        setup_wifi();
+    }
     for(;;)EspToolLaunch(RadioReturnReason()?ESP_TOOL_HOME:ESP_TOOL_RETURN);
 }
 #else
@@ -1504,7 +1557,7 @@ int __attribute__((section(".text"))) main(void){
             /* Grouped by category (cat_bounds[]); retain existing action IDs. */
             static const u8 actions[] PROGMEM={
                 21,
-                2,3,4,5,7,19,
+                2,38,3,4,5,7,19,
                 22,10,9,20,23,36,33,34,35,
 #ifdef UNTOOL_NETWORK_OTA_TEST
                 25,
@@ -1553,6 +1606,7 @@ int __attribute__((section(".text"))) main(void){
                 case 28: EspToolLaunch(ESP_TOOL_REPAIR); break;
                 case 29: EspToolLaunch(ESP_TOOL_DISPLAY); break;
                 case 37: EspToolLaunch(ESP_TOOL_TIMEZONE); break;
+                case 38: EspToolLaunch(ESP_TOOL_WIFI_IMPORT); break;
                 case 30: EspToolLaunch(ESP_TOOL_SUMMARY); break;
                 case 31: EspToolLaunch(ESP_TOOL_RAM_TEST); break;
                 case 32: EspToolLaunch(ESP_TOOL_SSL_IMPORT); break;
