@@ -89,7 +89,10 @@ stock music ISR callback is empty; the fixed-cost scanline mixer retains its
 normal video/UART timing. Read-only gameplay data is cached as the complete supplied `0x8000..0xCA84`
 range, so indexed reads do not depend on inferred table bounds. Sound state occupies 97 reserved bytes at `0xD9F`,
 between the row selector and palette, outside the canonical game state. Music
-keeps advancing during network buffering without affecting game checksums.
+keeps advancing during network buffering and every field of ESP reset/startup
+without affecting game checksums. Build 2 shares the same presentation clock
+between those startup waits and the main loop, preventing a held menu note
+while the coprocessor resets. SRAM usage and graphics are unchanged.
 
 Cubes change tile references immediately. Actors retain depth sorting and
 masking behind the board. The stock blitter has 32 RAM tiles; the renderer
@@ -131,7 +134,15 @@ passes at 60.054 Hz with identical
 `verification/latest-mode74-network.txt` for the final cartridge hash and
 measurements. It advances both instrumented emulator clocks by paired NTSC
 fields; this is a console-cycle benchmark, not host wall-clock throughput.
-Physical consoles and WAN conditions remain untested.
+Build 2 also passed two independent guest browsers through the live Uzenet
+service: independent controls, seven matching checkpoints, three complete
+checksum-validated states and return to the menu. That headless pair ran at
+about 19.2 simulation ticks per host second with some input-buffer refills; it
+does not establish stable 60 Hz browser throughput. An earlier Build 1
+connection timed out with E7; later attempts connected, so that intermittent
+settings-negotiation failure remains undiagnosed. Physical consoles and
+geographically separated WAN clients remain untested. See
+`verification/publish-build2/` for the release-specific reports.
 
 ## Memory and verification
 

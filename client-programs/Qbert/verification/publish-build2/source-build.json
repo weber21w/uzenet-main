@@ -1,0 +1,11 @@
+{
+  "result": "PASS",
+  "reproducible": true,
+  "sha256": "3fb74140a4a02a082386140fe9599925a6e0632f9602d5bd2beaedb739fcafa4",
+  "artifact": "mode74/QBERT.UZE",
+  "bundled_stock_kernel": true,
+  "packrom_built_from_source": true,
+  "runtime_files": [
+    "QBERT.UZE"
+  ]
+}

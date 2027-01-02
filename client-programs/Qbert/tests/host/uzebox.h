@@ -16,4 +16,5 @@ typedef int32_t s32;
 #define BTN_A 256
 #define BTN_B 1
 u16 ReadJoypad(u8 player);
+void WaitVsync(u8 fields);
 #endif

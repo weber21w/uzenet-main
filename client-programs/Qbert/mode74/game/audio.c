@@ -134,3 +134,11 @@ void NesAudioService(u16 field){
   }
  }
 }
+
+/* One presentation clock is shared by main() and ESP startup. Keeping it in
+ * AudioState lets reset waits advance the original score without moving the
+ * deterministic game or doing any SPI work in the video interrupt. */
+void NesAudioFrame(void){NesAudioService(nes_audio.field+1);}
+void NesAudioWaitVsync(u8 fields){
+ while(fields--){WaitVsync(1);NesAudioFrame();}
+}

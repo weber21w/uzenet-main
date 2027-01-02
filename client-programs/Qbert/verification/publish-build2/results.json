@@ -1,0 +1,454 @@
+{
+  "result": "PASS",
+  "build": 2,
+  "room_rom_id": "QBERTN74",
+  "sha256": "3fb74140a4a02a082386140fe9599925a6e0632f9602d5bd2beaedb739fcafa4",
+  "bytes": 122444,
+  "runtime_files": [
+    "QBERT.UZE"
+  ],
+  "dependency_bytes": 60492,
+  "changes": [
+    "Continue original NES music through all 164 ESP reset/startup fields using one presentation clock.",
+    "Retain the graphics, gameplay, payload and SRAM layout."
+  ],
+  "package": {
+    "result": "PASS",
+    "native_nes_gameplay": true,
+    "interpreter_program_linked": false,
+    "sha256": "3fb74140a4a02a082386140fe9599925a6e0632f9602d5bd2beaedb739fcafa4",
+    "bytes": 122444,
+    "program_span_bytes": 61295,
+    "dependency_bytes": 60492,
+    "ordinary_sram_bytes": 1733,
+    "fixed_workspaces_bytes": 1840,
+    "all_reserved_sram_bytes": 3573,
+    "main_stack_safe_bytes": 496,
+    "runtime_files": [
+      "QBERT.UZE"
+    ],
+    "separate_runtime_data_files": []
+  },
+  "network": {
+    "result": "PASS",
+    "starting_nes_level": 9,
+    "stable_60hz": true,
+    "independent_movement_during_sample": true,
+    "rom_sha256": "3fb74140a4a02a082386140fe9599925a6e0632f9602d5bd2beaedb739fcafa4",
+    "actual_network_gameplay": true,
+    "stock_mode74": true,
+    "esp_graphics_used": false,
+    "uart_baud": 115200,
+    "states": [
+      {
+        "entry": 6,
+        "phase": 5,
+        "mask": 1,
+        "applied": 1,
+        "error": 0,
+        "ticks": 1728,
+        "hash": "a6e248dc",
+        "baud": 5,
+        "delay": 4,
+        "produced": 196,
+        "accepted": 196,
+        "remote_until": 196
+      },
+      {
+        "entry": 6,
+        "phase": 5,
+        "mask": 2,
+        "applied": 1,
+        "error": 0,
+        "ticks": 1728,
+        "hash": "a6e248dc",
+        "baud": 5,
+        "delay": 4,
+        "produced": 196,
+        "accepted": 196,
+        "remote_until": 195
+      }
+    ],
+    "performance": [
+      {
+        "display_fps": 60.10448710958253,
+        "simulation_hz": 60.054441741464636,
+        "pacing": {
+          "fields": 1200,
+          "starved": 0,
+          "catchups": 0
+        },
+        "emulated_cpu_seconds": 19.981869204046884,
+        "host_wall_seconds": 69.18778992700027
+      },
+      {
+        "display_fps": 60.10448710958253,
+        "simulation_hz": 60.054441741464636,
+        "pacing": {
+          "fields": 1200,
+          "starved": 0,
+          "catchups": 0
+        },
+        "emulated_cpu_seconds": 19.981869204046884,
+        "host_wall_seconds": 69.18778992700027
+      }
+    ],
+    "clock_test": "paired NTSC fields",
+    "viewports": [
+      {
+        "preset": 1,
+        "logical_rows": 112,
+        "physical_lines": 160
+      },
+      {
+        "preset": 2,
+        "logical_rows": 96,
+        "physical_lines": 144
+      }
+    ],
+    "canonical_game_state_identical": true,
+    "canonical_bytes_compared": 1377,
+    "checksum_matches_python_fnv1a": true,
+    "timings": [
+      {
+        "rows": 64,
+        "cycles": 1820
+      },
+      {
+        "rows": 64,
+        "cycles": 1820
+      }
+    ],
+    "screenshots": [
+      "player-1.png",
+      "player-2.png"
+    ],
+    "audio": [
+      {
+        "fields": 1200,
+        "missed": 0,
+        "dropped": 0,
+        "requests": 106
+      },
+      {
+        "fields": 1200,
+        "missed": 0,
+        "dropped": 0,
+        "requests": 106
+      }
+    ],
+    "audio_stress_original_music_request": 57,
+    "audio_captures": [
+      {
+        "ok": 1,
+        "kind": "source",
+        "start": 0,
+        "count": 314400,
+        "min": 83,
+        "max": 188,
+        "silent": 0,
+        "mean_x1000": 127885,
+        "rms_centered_x1000": 11388,
+        "changes": 76509,
+        "first_change": 3,
+        "rail_low": 0,
+        "rail_high": 0
+      },
+      {
+        "ok": 1,
+        "kind": "source",
+        "start": 0,
+        "count": 314400,
+        "min": 83,
+        "max": 197,
+        "silent": 0,
+        "mean_x1000": 127787,
+        "rms_centered_x1000": 11442,
+        "changes": 78974,
+        "first_change": 6,
+        "rail_low": 0,
+        "rail_high": 0
+      }
+    ]
+  },
+  "web_online": {
+    "result": "PASS",
+    "published_cartridge": false,
+    "uploaded_single_uze": true,
+    "catalog_id": 143,
+    "sample_seconds": 22.027,
+    "before": [
+      {
+        "screen": 2,
+        "mode": 8,
+        "view": 1,
+        "ticks": 100,
+        "mask": 1,
+        "error": 0,
+        "baud": 5,
+        "delay": 8,
+        "fields": 37,
+        "starved": 0,
+        "catchups": 0,
+        "audioFields": 1065,
+        "audioError": 0,
+        "audioDropped": 0,
+        "audioMissed": 0,
+        "fault": 0,
+        "renderError": 0,
+        "status": "Online - match connected. Keep this tab visible during play.",
+        "visible": "visible",
+        "backend": 4,
+        "agreedDelay": 8,
+        "metrics": {
+          "sent": 1771,
+          "received": 2947,
+          "packetsSent": 572,
+          "packetsReceived": 718,
+          "rtcSent": 172,
+          "rtcReceived": 157
+        },
+        "netExports": [
+          "_web_net_tick",
+          "_web_net_buffer",
+          "_web_net_receive",
+          "_web_net_delay",
+          "_web_net_frame",
+          "_web_net_state",
+          "_web_net_uart_debug",
+          "_web_net_recoverable",
+          "_web_net_jnb_diagnostics"
+        ]
+      },
+      {
+        "screen": 2,
+        "mode": 8,
+        "view": 2,
+        "ticks": 101,
+        "mask": 2,
+        "error": 0,
+        "baud": 5,
+        "delay": 8,
+        "fields": 38,
+        "starved": 0,
+        "catchups": 0,
+        "audioFields": 659,
+        "audioError": 0,
+        "audioDropped": 0,
+        "audioMissed": 0,
+        "fault": 0,
+        "renderError": 0,
+        "status": "Online - match connected. Keep this tab visible during play.",
+        "visible": "visible",
+        "backend": 4,
+        "agreedDelay": 8,
+        "metrics": {
+          "sent": 1763,
+          "received": 2831,
+          "packetsSent": 566,
+          "packetsReceived": 729,
+          "rtcSent": 159,
+          "rtcReceived": 172
+        },
+        "netExports": [
+          "_web_net_tick",
+          "_web_net_buffer",
+          "_web_net_receive",
+          "_web_net_delay",
+          "_web_net_frame",
+          "_web_net_state",
+          "_web_net_uart_debug",
+          "_web_net_recoverable",
+          "_web_net_jnb_diagnostics"
+        ]
+      }
+    ],
+    "after": [
+      {
+        "screen": 2,
+        "mode": 8,
+        "view": 1,
+        "ticks": 524,
+        "mask": 1,
+        "error": 0,
+        "baud": 5,
+        "delay": 8,
+        "fields": 473,
+        "starved": 12,
+        "catchups": 0,
+        "audioFields": 1501,
+        "audioError": 0,
+        "audioDropped": 0,
+        "audioMissed": 0,
+        "fault": 0,
+        "renderError": 0,
+        "status": "Online - match connected. Keep this tab visible during play.",
+        "visible": "visible",
+        "backend": 4,
+        "agreedDelay": 8,
+        "metrics": {
+          "sent": 7345,
+          "received": 14954,
+          "packetsSent": 2205,
+          "packetsReceived": 3070,
+          "rtcSent": 919,
+          "rtcReceived": 889
+        },
+        "netExports": [
+          "_web_net_tick",
+          "_web_net_buffer",
+          "_web_net_receive",
+          "_web_net_delay",
+          "_web_net_frame",
+          "_web_net_state",
+          "_web_net_uart_debug",
+          "_web_net_recoverable",
+          "_web_net_jnb_diagnostics"
+        ]
+      },
+      {
+        "screen": 2,
+        "mode": 8,
+        "view": 2,
+        "ticks": 524,
+        "mask": 2,
+        "error": 0,
+        "baud": 5,
+        "delay": 8,
+        "fields": 480,
+        "starved": 19,
+        "catchups": 0,
+        "audioFields": 1101,
+        "audioError": 0,
+        "audioDropped": 0,
+        "audioMissed": 0,
+        "fault": 0,
+        "renderError": 0,
+        "status": "Online - match connected. Keep this tab visible during play.",
+        "visible": "visible",
+        "backend": 4,
+        "agreedDelay": 8,
+        "metrics": {
+          "sent": 7324,
+          "received": 14896,
+          "packetsSent": 2177,
+          "packetsReceived": 3084,
+          "rtcSent": 891,
+          "rtcReceived": 918
+        },
+        "netExports": [
+          "_web_net_tick",
+          "_web_net_buffer",
+          "_web_net_receive",
+          "_web_net_delay",
+          "_web_net_frame",
+          "_web_net_state",
+          "_web_net_uart_debug",
+          "_web_net_recoverable",
+          "_web_net_jnb_diagnostics"
+        ]
+      }
+    ],
+    "wall_clock_simulation_hz": [
+      19.24910337313297,
+      19.203704544422752
+    ],
+    "canonical_checkpoints_compared": 3,
+    "identical_canonical_snapshots": 3,
+    "nonidentical_samples": 0,
+    "matching_checkpoints": 7,
+    "hash_mismatches": 0,
+    "return_to_menu": true,
+    "page_errors": [],
+    "hashes": [
+      {
+        "128": 3135303920,
+        "192": 2369156894,
+        "256": 170835288,
+        "320": 1758789352,
+        "384": 3510817593,
+        "448": 906717402,
+        "512": 1590206209
+      },
+      {
+        "128": 3135303920,
+        "192": 2369156894,
+        "256": 170835288,
+        "320": 1758789352,
+        "384": 3510817593,
+        "448": 906717402,
+        "512": 1590206209
+      }
+    ]
+  },
+  "audio": {
+    "result": "PASS",
+    "requests": 69,
+    "original_driver_lane_fields_compared": 365178,
+    "loop_iterations_checked": 2,
+    "priorities_and_overlay_resume": true,
+    "field_counter_wrap": true,
+    "address_and_undefined_sanitizers": true,
+    "esp_startup_wait_fields": 164,
+    "shared_presentation_clock": true
+  },
+  "source_build": {
+    "result": "PASS",
+    "reproducible": true,
+    "sha256": "3fb74140a4a02a082386140fe9599925a6e0632f9602d5bd2beaedb739fcafa4",
+    "artifact": "mode74/QBERT.UZE",
+    "bundled_stock_kernel": true,
+    "packrom_built_from_source": true,
+    "runtime_files": [
+      "QBERT.UZE"
+    ]
+  },
+  "limitations": [
+    "The native timing test advances paired NTSC clocks; it is not host wall-clock throughput.",
+    "Two headless browsers on this host reached about 19.2 Hz over the live service, with some input-buffer refills; stable 60 Hz browser play is not established.",
+    "One earlier Build 1 attempt timed out with E7 during settings negotiation. A second Build 1 attempt and the Build 2 test connected. The intermittent timeout has not been diagnosed or claimed fixed.",
+    "Physical consoles and geographically separated WAN clients remain untested."
+  ],
+  "web": {
+    "result": "PASS",
+    "web_audio_peak_rms": 12.886429241405471,
+    "web_audio": [
+      {
+        "state": "running",
+        "rms": 0,
+        "min": 128,
+        "max": 128
+      }
+    ],
+    "url": "https://uzenet.us/try/",
+    "uploaded_single_uze": true,
+    "loaded_from_published_catalog": false,
+    "before": {
+      "stock_frames": 196,
+      "stock_ticks": 59,
+      "nes_audio_fields": 198,
+      "nes_audio_missed": 0,
+      "nes_audio_dropped": 0
+    },
+    "after": {
+      "stock_frames": 319,
+      "stock_ticks": 182,
+      "nes_audio_fields": 321,
+      "nes_audio_missed": 0,
+      "nes_audio_dropped": 0
+    },
+    "state": {
+      "nes_audio_ready": 1,
+      "nes_audio_error": 0,
+      "nes_audio_loaded": 60492,
+      "stock_screen": 1,
+      "nes_fault_pc": 0,
+      "stock_render_error": 0
+    },
+    "page_errors": [],
+    "audio_button": "Disable audio"
+  },
+  "graphics_identical_to_build1": true,
+  "graphics_bytes_compared": 7791,
+  "dependency_identical_to_build1": true
+}

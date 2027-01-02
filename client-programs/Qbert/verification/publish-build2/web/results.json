@@ -1,0 +1,39 @@
+{
+  "result": "PASS",
+  "web_audio_peak_rms": 12.886429241405471,
+  "web_audio": [
+    {
+      "state": "running",
+      "rms": 0,
+      "min": 128,
+      "max": 128
+    }
+  ],
+  "url": "https://uzenet.us/try/",
+  "uploaded_single_uze": true,
+  "loaded_from_published_catalog": false,
+  "before": {
+    "stock_frames": 196,
+    "stock_ticks": 59,
+    "nes_audio_fields": 198,
+    "nes_audio_missed": 0,
+    "nes_audio_dropped": 0
+  },
+  "after": {
+    "stock_frames": 319,
+    "stock_ticks": 182,
+    "nes_audio_fields": 321,
+    "nes_audio_missed": 0,
+    "nes_audio_dropped": 0
+  },
+  "state": {
+    "nes_audio_ready": 1,
+    "nes_audio_error": 0,
+    "nes_audio_loaded": 60492,
+    "stock_screen": 1,
+    "nes_fault_pc": 0,
+    "stock_render_error": 0
+  },
+  "page_errors": [],
+  "audio_button": "Disable audio"
+}

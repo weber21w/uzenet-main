@@ -5,5 +5,7 @@
   "loop_iterations_checked": 2,
   "priorities_and_overlay_resume": true,
   "field_counter_wrap": true,
-  "address_and_undefined_sanitizers": true
+  "address_and_undefined_sanitizers": true,
+  "esp_startup_wait_fields": 164,
+  "shared_presentation_clock": true
 }

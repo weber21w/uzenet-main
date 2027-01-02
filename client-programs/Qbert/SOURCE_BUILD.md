@@ -1,4 +1,4 @@
-# Qbert NES Co-op build 1
+# Qbert NES Co-op build 2
 
 The GitHub source package includes the stock Uzebox kernel files needed by
 Mode 74 and the matching packrom source under `vendor/uzebox/`. Install GNU
@@ -25,5 +25,7 @@ and native gameplay translation can be regenerated with the scripts in
 `tools/nes/`. The AVR runs native code, not an NES CPU/APU emulator.
 
 The original full verification report is `verification/nes-audio/results.json`.
-The publishing checks for the explicit build-1 ROM marker are recorded in
-`verification/publish-build1/`. Hardware and WAN testing remain outstanding.
+Release checks for the build-2 ROM marker and continuous music during ESP startup
+are recorded in `verification/publish-build2/`. Paired-emulator timing is measured
+against NTSC fields; live-browser wall-clock performance is reported separately.
+Physical hardware and geographically separated WAN testing remain outstanding.

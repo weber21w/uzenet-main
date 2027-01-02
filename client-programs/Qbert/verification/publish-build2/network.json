@@ -1,0 +1,142 @@
+{
+  "result": "PASS",
+  "starting_nes_level": 9,
+  "stable_60hz": true,
+  "independent_movement_during_sample": true,
+  "rom_sha256": "3fb74140a4a02a082386140fe9599925a6e0632f9602d5bd2beaedb739fcafa4",
+  "actual_network_gameplay": true,
+  "stock_mode74": true,
+  "esp_graphics_used": false,
+  "uart_baud": 115200,
+  "states": [
+    {
+      "entry": 6,
+      "phase": 5,
+      "mask": 1,
+      "applied": 1,
+      "error": 0,
+      "ticks": 1728,
+      "hash": "a6e248dc",
+      "baud": 5,
+      "delay": 4,
+      "produced": 196,
+      "accepted": 196,
+      "remote_until": 196
+    },
+    {
+      "entry": 6,
+      "phase": 5,
+      "mask": 2,
+      "applied": 1,
+      "error": 0,
+      "ticks": 1728,
+      "hash": "a6e248dc",
+      "baud": 5,
+      "delay": 4,
+      "produced": 196,
+      "accepted": 196,
+      "remote_until": 195
+    }
+  ],
+  "performance": [
+    {
+      "display_fps": 60.10448710958253,
+      "simulation_hz": 60.054441741464636,
+      "pacing": {
+        "fields": 1200,
+        "starved": 0,
+        "catchups": 0
+      },
+      "emulated_cpu_seconds": 19.981869204046884,
+      "host_wall_seconds": 69.18778992700027
+    },
+    {
+      "display_fps": 60.10448710958253,
+      "simulation_hz": 60.054441741464636,
+      "pacing": {
+        "fields": 1200,
+        "starved": 0,
+        "catchups": 0
+      },
+      "emulated_cpu_seconds": 19.981869204046884,
+      "host_wall_seconds": 69.18778992700027
+    }
+  ],
+  "clock_test": "paired NTSC fields",
+  "viewports": [
+    {
+      "preset": 1,
+      "logical_rows": 112,
+      "physical_lines": 160
+    },
+    {
+      "preset": 2,
+      "logical_rows": 96,
+      "physical_lines": 144
+    }
+  ],
+  "canonical_game_state_identical": true,
+  "canonical_bytes_compared": 1377,
+  "checksum_matches_python_fnv1a": true,
+  "timings": [
+    {
+      "rows": 64,
+      "cycles": 1820
+    },
+    {
+      "rows": 64,
+      "cycles": 1820
+    }
+  ],
+  "screenshots": [
+    "player-1.png",
+    "player-2.png"
+  ],
+  "audio": [
+    {
+      "fields": 1200,
+      "missed": 0,
+      "dropped": 0,
+      "requests": 106
+    },
+    {
+      "fields": 1200,
+      "missed": 0,
+      "dropped": 0,
+      "requests": 106
+    }
+  ],
+  "audio_stress_original_music_request": 57,
+  "audio_captures": [
+    {
+      "ok": 1,
+      "kind": "source",
+      "start": 0,
+      "count": 314400,
+      "min": 83,
+      "max": 188,
+      "silent": 0,
+      "mean_x1000": 127885,
+      "rms_centered_x1000": 11388,
+      "changes": 76509,
+      "first_change": 3,
+      "rail_low": 0,
+      "rail_high": 0
+    },
+    {
+      "ok": 1,
+      "kind": "source",
+      "start": 0,
+      "count": 314400,
+      "min": 83,
+      "max": 197,
+      "silent": 0,
+      "mean_x1000": 127787,
+      "rms_centered_x1000": 11442,
+      "changes": 78974,
+      "first_change": 6,
+      "rail_low": 0,
+      "rail_high": 0
+    }
+  ]
+}

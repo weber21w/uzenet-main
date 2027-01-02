@@ -9,7 +9,7 @@ assert b[:6]==b'UZEBOX' and len(b)==end and n<=61440
 assert zlib.crc32(b[512:512+n])==struct.unpack_from('<I',b,334)[0]
 assert b'UZROMID1QBERTN74' in b[512:512+n]
 identity=b.index(b'UZROMID1QBERTN74',512,512+n)
-assert struct.unpack_from('<I',b,identity+16)[0]==1
+assert struct.unpack_from('<I',b,identity+16)[0]==2
 assert b[512+n:61952]==b'\xff'*(61440-n)
 assert b[61952:]==(OUT/'assets.dat').read_bytes()
 assets=(OUT/'tiles.bin').read_bytes();assert b[512+0xD100:512+0xD100+len(assets)]==assets

@@ -5,7 +5,7 @@
 #include "network.h"
 #include "audio.h"
 /* Catalog release marker: magic[8], Room ID[8], little-endian build[4]. */
-const u8 qbert_rom_identity[20] __attribute__((used,section(".progmem.data.uzromid")))="UZROMID1QBERTN74\001\000\000";
+const u8 qbert_rom_identity[20] __attribute__((used,section(".progmem.data.uzromid")))="UZROMID1QBERTN74\002\000\000";
 const u16 stock_layout[] PROGMEM={sizeof(QbertGame),offsetof(QbertGame,frame),offsetof(QbertGame,objects),16,0,1,offsetof(QbertGame,input),offsetof(QbertGame,input2)};
 volatile u16 stock_frames,stock_ticks,stock_field_crossings;
 volatile u16 stock_net_fields,stock_net_starved,stock_net_catchups;
@@ -23,7 +23,7 @@ static void Present(u8 selection){
     stock_frames++;StockPresented();
 }
 int main(void){
-    StockVideoInit();NesAudioInit();QbertInit();u16 old=0,last=GetVsyncCounter(),drawn=last,audiofield=0;
+    StockVideoInit();NesAudioInit();QbertInit();u16 old=0,last=GetVsyncCounter(),drawn=last;
     u8 selection=0,network_steps=0;
     for(;;){
         if(stock_screen!=2)WaitVsync(1);else QbertNetPoll();
@@ -33,7 +33,7 @@ int main(void){
             if(hit&BTN_RIGHT)StockSetView((stock_view+1)%3);
             if(hit&BTN_B)stock_mode=(stock_mode+1)%9;
             if(hit&(BTN_UP|BTN_DOWN|BTN_SELECT))selection^=1;
-            NesAudioService(++audiofield);
+            NesAudioFrame();
             if((u16)(now-drawn)>=1){Present(selection);drawn=now;}
             if(nes_audio_ready&&(hit&(BTN_A|BTN_START))){
                 if(selection){stock_screen=2;Present(selection);QbertNetBegin(stock_mode);}
@@ -42,7 +42,7 @@ int main(void){
         }else if(stock_screen==1){
             u16 elapsed=now-last;last=now;if(elapsed>4)elapsed=4;
             QbertPollControllers();while(elapsed--){QbertTick();stock_ticks++;}
-            NesAudioService(++audiofield);
+            NesAudioFrame();
             if(QbertGetGame()->state==QBERT_GS_TITLES||(pad&(BTN_START|BTN_SELECT))==(BTN_START|BTN_SELECT)){stock_screen=0;NesSoundRequest(0);NesSoundRequest(53);}
             if((u16)(now-drawn)>=1){Present(selection);drawn=now;}
         }else{
@@ -54,7 +54,7 @@ int main(void){
                 ClearVsyncFlag();
                 /* The fresh flag is the field fence. GetVsyncCounter changes
                  * inside blanking and can repeat across adjacent presents. */
-                NesAudioService(++audiofield);
+                NesAudioFrame();
                 if(qbert_net.local_mask&&qbert_net.ticks>=64){
                     stock_net_fields++;
                     if(!network_steps)stock_net_starved++;

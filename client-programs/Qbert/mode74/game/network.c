@@ -1,6 +1,7 @@
 /* Stock Mode 74: retained, full-duplex Uzenet v6 input stream. */
 #include "network.h"
 #include "compat.h"
+#include "audio.h"
 #include <avr/io.h>
 #include <avr/pgmspace.h>
 #include <string.h>
@@ -19,11 +20,11 @@ void QbertNetPause(void){um_flow(&qbert_net.serial,0);}
 void QbertNetQuiesce(void){QbertNetPause();}
 void QbertNetBegin(u8 mode){
  UCSR0B=0;PORTA&=~_BV(PA7);DDRA&=~_BV(PA7);
- PORTD&=~_BV(PD3);DDRD|=_BV(PD3);WaitVsync(2);DDRD&=~_BV(PD3);
- WaitVsync(150);memset(&qbert_net,0,sizeof(qbert_net));qbert_net.mode=mode;stock_net_baud=0;
+ PORTD&=~_BV(PD3);DDRD|=_BV(PD3);NesAudioWaitVsync(2);DDRD&=~_BV(PD3);
+ NesAudioWaitVsync(150);memset(&qbert_net,0,sizeof(qbert_net));qbert_net.mode=mode;stock_net_baud=0;
  InitUartRxBuffer();InitUartTxBuffer();UCSR0A=0;UBRR0H=0;UBRR0L=185;
  UCSR0C=_BV(UCSZ01)|_BV(UCSZ00);UCSR0B=_BV(RXEN0)|_BV(TXEN0);
- WaitVsync(12);InitUartRxBuffer();um_start(&qbert_net.serial,Now(),12,2);qbert_net.pad.phase=UMP_ENTER;
+ NesAudioWaitVsync(12);InitUartRxBuffer();um_start(&qbert_net.serial,Now(),12,2);qbert_net.pad.phase=UMP_ENTER;
 }
 static void Accept(u8 n){
  QbertNetwork *q=&qbert_net;UnMinimal *s=&q->serial;const u8 *v=s->rx.data;
