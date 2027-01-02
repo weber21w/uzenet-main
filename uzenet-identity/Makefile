@@ -14,6 +14,7 @@ $(TARGET): $(SRCS) uzenet-permissions.h
 
 test:
 	python3 tests/test_identity.py
+	python3 tests/test_identity_robustness.py
 
 clean:
 	rm -f $(TARGET)

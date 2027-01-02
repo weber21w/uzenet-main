@@ -42,6 +42,7 @@ from account_store import (
     AuthorizationError,
     ConflictError,
     KNOWN_PERMISSIONS,
+    NotFoundError,
     ValidationError,
 )
 
@@ -2455,6 +2456,8 @@ class UzeNetApplication:
             return self._json(start_response, 404, {"error": "Not found."})
         except ConflictError as exc:
             return self._json(start_response, 409, {"error": str(exc)})
+        except NotFoundError as exc:
+            return self._json(start_response, 404, {"error": str(exc)})
         except ValidationError as exc:
             return self._json(start_response, 400, {"error": str(exc)})
         except AuthorizationError as exc:

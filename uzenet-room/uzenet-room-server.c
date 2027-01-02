@@ -858,6 +858,7 @@ static int rsvp_take_slot_locked(rsvp_t *r, int slot, uint16_t uid,
 				 int client_index, uint8_t out_token[8]);
 static uint8_t rsvp_client_local_mask_locked(const rsvp_t *r, int client_index);
 static void rsvp_detach_client(int client_index);
+static void rsvp_detach_client_locked(int client_index);
 static void rsvp_abort_locked(rsvp_t *r, int send_disc);
 static uint8_t rsvp_connected_human_mask_locked(const rsvp_t *r);
 static uint64_t now_us(void);
@@ -1636,8 +1637,8 @@ static void mm_handle_cmd_locked(int client_index, const uint8_t *data, int len)
 	}
 
 	if(cmd == MM_CMD_LEAVE){
-		/* [04] => detach from any RSVP */
-		rsvp_detach_client(client_index);
+		/* [04] => detach from any RSVP (g_lock is already held here) */
+		rsvp_detach_client_locked(client_index);
 		mm_send_ack_locked(client_index, MM_ST_OK);
 		return;
 	}
@@ -3838,9 +3839,8 @@ static void rsvp_try_start(uint8_t rsvp_id){
 	}
 }
 
-static void rsvp_detach_client(int client_index){
-	pthread_mutex_lock(&g_lock);
-
+/* Caller must hold g_lock. */
+static void rsvp_detach_client_locked(int client_index){
 	for(int id=1; id<256; id++){
 		rsvp_t *r = &rsvps[id];
 		if(!r->active) continue;
@@ -3878,7 +3878,11 @@ static void rsvp_detach_client(int client_index){
 	clients[client_index].rsvp_id = 0;
 	clients[client_index].local_mask = 0;
 	clients[client_index].tcp_ready = 0;
+}
 
+static void rsvp_detach_client(int client_index){
+	pthread_mutex_lock(&g_lock);
+	rsvp_detach_client_locked(client_index);
 	pthread_mutex_unlock(&g_lock);
 }
 

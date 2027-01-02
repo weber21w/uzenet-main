@@ -524,7 +524,7 @@ function renderPermCheckboxGrid(container, permList, selectedSet){
 		cb.value = perm;
 		cb.checked = selectedSet.has(perm);
 		const txt = document.createElement("span");
-		txt.textContent = PERMISSION_LABELS[perm] || perm;
+		txt.textContent = permissionLabels[perm] || perm;
 		label.append(cb, txt);
 		container.appendChild(label);
 	}
@@ -624,7 +624,7 @@ function renderGuestPasses(){
 					byId("gpMsg").textContent = e.message;
 				}finally{ cb.disabled = false; }
 			});
-			const sp = document.createElement("span"); sp.textContent = PERMISSION_LABELS[perm] || perm;
+			const sp = document.createElement("span"); sp.textContent = permissionLabels[perm] || perm;
 			lb.append(cb, sp);
 			grid.appendChild(lb);
 		}

@@ -96,6 +96,10 @@ class ConflictError(AccountError):
     pass
 
 
+class NotFoundError(AccountError):
+    pass
+
+
 class AuthenticationError(AccountError):
     pass
 
