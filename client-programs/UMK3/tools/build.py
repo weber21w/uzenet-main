@@ -19,11 +19,13 @@ bundled=ROOT/'build/toolchains/avr8-gnu-toolchain-linux_x86_64/bin'
 default_bin=bundled if bundled.exists() else Path('/usr/bin' if not EXE else 'C:/Program Files (x86)/Atmel/Studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin')
 BIN=Path(os.environ.get('AVR_BIN',str(default_bin)))
 parser=argparse.ArgumentParser()
+parser.add_argument('--assets-only',action='store_true',help='Export the embedded asset banks without compiling or installing a ROM')
 parser.add_argument('--reuse-assets',action='store_true',help='Recompile runtime using the existing exported asset bank (default rebuilds all assets)')
 parser.add_argument('--network',action='store_true',help='Build the Uzenet ROM UMK3NET.UZE in build/net (reuses the exported assets; no CPU opponent or pause)')
 parser.add_argument('--build-dir',type=Path,default=OUT,help='Use an isolated asset/runtime directory for candidate builds')
 parser.add_argument('--no-install',action='store_true',help='Keep the packaged candidate in its build directory without replacing default/')
 options=parser.parse_args()
+assert not options.assets_only or not (options.reuse_assets or options.network), '--assets-only requires a fresh ordinary asset export'
 OUT=options.build_dir.resolve();OUT.mkdir(parents=True,exist_ok=True)
 if options.network:options.reuse_assets=True
 options.with_intro=False
@@ -55,6 +57,10 @@ else:
 from export_psx_audio import RATE as AUDIO_RATE
 audio_clock=json.loads((OUT/'audio.json').read_text())
 assert audio_clock['sample_rate']==AUDIO_RATE and all(c.get('sample_rate')==AUDIO_RATE for c in audio_clock['clips'] if c['bytes']), 'Audio banks use an old sample rate; rebuild without --reuse-assets'
+if options.assets_only:
+    assert source_fingerprints()==build_sources,'Source changed during asset export'
+    print(json.dumps(dict(assets_only=True,payload_bytes=len(pack),payload_sha256=hashlib.sha256(pack).hexdigest(),packaged=False)))
+    raise SystemExit(0)
 # One pixel pair is 18 cycles: 9 per DAC write, with an SPI byte collected and
 # the next one started at a fixed phase. Three idle cycles after the left pixel
 # are exactly dec+brne, so the line loops without moving any I/O instruction.
@@ -138,7 +144,7 @@ for source in sources:
     else:tool('avr-gcc',*flags,*cflags,'-c',source,'-o',obj)
 elf=DEST/'MK.elf'
 # Stable debugger aliases for scratch shared between simulation and rendering.
-scratch_symbols={'mk_hurt_box':('mk_row_scratch',0),'mk_attack_box':('mk_row_scratch',16),
+scratch_symbols={'music_pos':('mk_music_cursor',0),'music_left':('mk_music_cursor',3),'mk_ice_keys':('walk_cache',114),'mk_hurt_box':('mk_row_scratch',0),'mk_attack_box':('mk_row_scratch',16),
     'mk_collision_frame':('mk_row_scratch',32),'mk_collision_root':('mk_row_scratch',36),
     'mk_attack_root':('mk_row_scratch',44),'native_velocity':('mk_row_scratch',52),
     'native_applied':('mk_row_scratch',52),'mk_normal_rule':('mk_row_scratch',60),'react_rule':('walk_cache',228),

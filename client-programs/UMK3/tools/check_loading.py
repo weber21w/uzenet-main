@@ -105,14 +105,19 @@ def main():
             actual=api.memory('SPIRAM',address,len(expected))
             assert actual==expected,(name,'resident bank mismatch')
             report['bank_comparisons'].append(dict(name=name,address=address,bytes=len(expected),sha256=hashlib.sha256(actual).hexdigest()))
+        metadata=json.loads((art/'audio.json').read_text())
         def match_banks(prefix):
             stage=value('mk_stage');track=stage%3
             bank(prefix+'_resident_audio',audio_base,audio[:resident])
+            for n,region in enumerate(metadata.get('far_voice_regions',[])):
+                bank(prefix+'_voice_tail_'+str(n),region['address'],audio[region['disk_offset']:region['disk_offset']+region['bytes']])
             bank(prefix+'_music',music_slot,audio[resident+track*music_size:resident+(track+1)*music_size])
             bank(prefix+'_world',world_slot,world[offsets[stage]:offsets[stage+1]])
         measure('cold_menu')
         bank('cold_front',0,(art/'FRONT.DAT').read_bytes())
         bank('cold_resident_audio',audio_base,audio[:resident])
+        for n,region in enumerate(metadata.get('far_voice_regions',[])):
+            bank('cold_voice_tail_'+str(n),region['address'],audio[region['disk_offset']:region['disk_offset']+region['bytes']])
         menu_ready()
         confirm();measure('cold_match');api.command('CLEAR_INPUT 0')
         assert api.memory('SPIRAM',0,graphics_size)==blob[61952:61952+graphics_size],'cold fighter bank mismatch'

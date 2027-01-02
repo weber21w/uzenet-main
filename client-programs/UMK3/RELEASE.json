@@ -1,23 +1,23 @@
 {
-  "build": 6,
-  "version": "Development build 6 (WIP)",
+  "build": 8,
+  "version": "Development build 8 (WIP)",
   "work_in_progress": true,
   "full_gameplay_parity": false,
   "download_url": "https://uzenet.us/api/roms/44/download",
   "file_name": "UMK3.UZE",
-  "file_bytes": 4911323,
-  "sha256": "a3362581088acbbdedbfc45b4a9ca1b5905620d3e34bebcf6b24a1d0c252d0be",
-  "flash_bytes": 60746,
-  "static_sram_bytes": 3706,
+  "file_bytes": 4983400,
+  "sha256": "6116b4fed027f6cca2124b228e5d8a2e00e0ac360813e8ba7f981e713d51c5ef",
+  "flash_bytes": 61404,
+  "static_sram_bytes": 3808,
   "packaging": "Single padded UZE with concatenated embedded dependency payload; no separate SD data files.",
   "validation": {
     "passed": true,
-    "emulator_scenarios": 55,
-    "source_tests": 396,
-    "core_instruction_model_groups": 22,
-    "audio_model_groups": 7,
+    "emulator_scenarios": 64,
+    "source_tests": 429,
+    "linked_model_reports": 31,
     "independent_full_export_identical": true,
-    "matching_generated_headers": 55,
+    "matching_generated_headers": 56,
+    "matching_generated_files": 64,
     "complete_cpu_matches_without_forced_damage": 8,
     "normal_and_slow_retry_loading_passed": true
   },
@@ -41,41 +41,68 @@
     "measured_fighters": [
       {
         "fighter": 1,
-        "displayed_fps": 29.982959944023996
+        "displayed_fps": 30.02609879959852
       },
       {
         "fighter": 2,
-        "displayed_fps": 29.921484258043122
+        "displayed_fps": 30.02609879959852
       },
       {
         "fighter": 3,
-        "displayed_fps": 30.051636827799058
+        "displayed_fps": 30.02609879959852
       },
       {
         "fighter": 5,
-        "displayed_fps": 29.301063164019197
+        "displayed_fps": 30.02609879959852
       },
       {
         "fighter": 6,
-        "displayed_fps": 29.930865962077732
+        "displayed_fps": 30.02609879959852
       },
       {
         "fighter": 4,
-        "displayed_fps": 30.031088854487486
+        "displayed_fps": 30.02609879959852
       },
       {
         "fighter": 7,
-        "displayed_fps": 30.064412845676756
+        "displayed_fps": 30.02609879959852
       },
       {
         "fighter": 8,
-        "displayed_fps": 30.074458712364418
+        "displayed_fps": 30.02609879959852
       }
     ],
-    "captured_to_visible_fields": [
-      3,
-      4
-    ]
+    "native_clone_sequence": [
+      {
+        "phase": "creation burst",
+        "display_hz": 20.070558428793234,
+        "video_fields": 36,
+        "logic_fields": 36,
+        "seconds": 0.5978906886210398
+      },
+      {
+        "phase": "held clone",
+        "display_hz": 25.925437198603895,
+        "video_fields": 51,
+        "logic_fields": 51,
+        "seconds": 0.8485874252174508
+      },
+      {
+        "phase": "death burst",
+        "display_hz": 25.97600474503327,
+        "video_fields": 37,
+        "logic_fields": 37,
+        "seconds": 0.6159530750416603
+      },
+      {
+        "phase": "whole sequence",
+        "display_hz": 24.42374175039558,
+        "video_fields": 128,
+        "logic_fields": 128,
+        "seconds": 2.1290759021048764
+      }
+    ],
+    "scope": "Emulator measurements; busy effect scenes fall below the display target."
   },
   "physical_hardware_tested": false,
   "remaining": [
@@ -83,8 +110,14 @@
     "CPU policy is adapted; original decision trees are not replicated",
     "Remaining native move voices, effects and uncommon cross-controller interactions are not all verified",
     "Display target30Hz is not consistently reached; input/logic must remain60Hz",
-    "Full retail UMK3 and real-hardware validation remain unavailable",
-    "Clone freeze-blast artwork and some arena animation effects remain incomplete"
+    "Full retail UMK3 and real-hardware validation remain unavailable"
   ],
-  "published_at_utc": "2027-01-01T21:55:01.625864+00:00"
+  "published": true,
+  "changes": [
+    "Cache frozen sprite pixels in unused SPI frame space to reduce repeated shading reads",
+    "Add source-present victim voices on ground releases and Kano first air-throw bounce",
+    "Store voice data beyond framebuffer planes and validate it through pause, arena and menu changes",
+    "Correct source function lookup when comments resemble definitions"
+  ],
+  "published_at_utc": "2027-01-02T07:11:17.943345+00:00"
 }

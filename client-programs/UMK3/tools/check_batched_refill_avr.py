@@ -4,7 +4,7 @@ Compare decoded samples at every HSync, not producer buffer occupancy. Reads
 use synthetic encoded bytes and selected modeled line delays. This is
 not a full physical-SPI/IRQ proof; actual-ROM audio/cadence gates are separate.
 """
-import argparse,ctypes,hashlib,itertools,json,re
+import argparse,copy,ctypes,hashlib,itertools,json,re
 from pathlib import Path
 from check_refill_avr import Producer
 from avr_spi_address import read_address
@@ -21,7 +21,8 @@ class Stream(Producer):
         segment=self.meta['segments'][seed];length=segment['quads']*4;left=min(left,length)
         self.put('music_pos',segment['address']+length-left,4);self.put('music_left',left,4)
         for i,n in enumerate(sfx):
-            c.mem[s['sfx_pos']+4*i:s['sfx_pos']+4*i+4]=(0x212345+i*0x11111).to_bytes(4,'little')
+            stride=self.variables['sfx_pos'][1]//2
+            c.mem[s['sfx_pos']+stride*i:s['sfx_pos']+stride*(i+1)]=(0x212345+i*0x11111).to_bytes(stride,'little')
             c.mem[s['sfx_left']+2*i:s['sfx_left']+2*i+2]=n.to_bytes(2,'little')
             c.mem[s['audio_sfx_head']+i]=c.mem[s['audio_sfx_tail']+i]=(95 if seed&1 else 0)
             c.mem[s['audio_sfx_eof']+i]=int(not n);c.mem[s['spiram_adpcm_sfx_pending_volume']+i]=192
@@ -60,13 +61,18 @@ class Stream(Producer):
             c.run(pc,-1)
             if c.pc!=s['Read']:break
             address=read_address(c,s);dst=c.word(20);n=c.word(18)
-            assert n and any(a<=dst and dst+n<=a+cap for a,cap in ((s['audio_music_ring'],192),(s['audio_sfx_ring'],192)))
+            descriptor=self.segment_table and self.segment_table['address']<=address<self.segment_table['address']+self.segment_table['bytes']
+            assert n and (descriptor or any(a<=dst and dst+n<=a+cap for a,cap in ((s['audio_music_ring'],192),(s['audio_sfx_ring'],192))))
             # Model guard/transfer time while the new bytes remain unpublished.
             if delay:
                 transfer_cycles+=n*18+100
                 while transfer_cycles>=1820 and self.samples<limit:
                     transfer_cycles-=1820;self.line()
-            c.mem[dst:dst+n]=bytes((((address+j)*73)^((address+j)>>8))&255 for j in range(n))
+            if descriptor:
+                assert n==6 and (address-self.segment_table['address'])%6==0
+                offset=self.segment_table['disk_offset']+address-self.segment_table['address']
+                c.mem[dst:dst+n]=self.audio_blob[offset:offset+n]
+            else:c.mem[dst:dst+n]=bytes((((address+j)*73)^((address+j)>>8))&255 for j in range(n))
             self.reads+=1;c.pop();c.pop();pc=c.calls.pop()
         else:raise AssertionError('Refill failed to return')
         assert c.sp()==4351 and c.r[1]==0 and all(c.r[r]==saved[r] for r in (*range(2,18),28,29))
@@ -88,7 +94,21 @@ class Stream(Producer):
 def main():
     p=argparse.ArgumentParser();p.add_argument('--baseline',type=Path,required=True);p.add_argument('--artifacts',type=Path,required=True);p.add_argument('--report',type=Path,required=True);a=p.parse_args()
     old=Stream(a.baseline.resolve());new=Stream(a.artifacts.resolve())
-    assert old.meta==new.meta
+    # The inserted48-byte descriptor block shifts only file offsets after
+    # the old resident bank. Playback addresses and all encoded bytes retain
+    # their previous meaning; validate this exact storage-only difference.
+    comparable=copy.deepcopy(new.meta)
+    if 'segment_table' not in old.meta and 'segment_table' in comparable:
+        table=comparable.pop('segment_table')
+        assert table['bytes']==48 and table['records']==8
+        assert table['format']=='u24-position/u24-remaining'
+        assert table['disk_offset']==old.meta['resident_bytes']
+        comparable['resident_bytes']-=48;comparable['bytes']-=48
+        for clip in comparable['clips']:
+            if clip.get('disk_offset',0)>=new.meta['resident_bytes']:
+                clip['disk_offset']-=48
+        for region in comparable.get('far_voice_regions',[]):region['disk_offset']-=48
+    assert old.meta==comparable,'Unexpected playback metadata change'
     for name,size in (('music',512),('aux',1024)):
         x=old.s['audio_'+name+'_delta'];y=new.s['audio_'+name+'_delta'];assert old.rom[x:x+size]==new.rom[y:y+size]
     cases=0;reads=[0,0];cycles=[0,0];samples=0

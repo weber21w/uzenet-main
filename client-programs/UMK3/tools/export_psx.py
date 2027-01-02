@@ -202,6 +202,7 @@ def main():
     punch_tables=[]
     cast_tables=[]
     allocations=[]
+    ice_pages=set()
     def allocate(payload):
         nonlocal cursor
         for first,last in PROTECTED:
@@ -320,6 +321,7 @@ def main():
                         raise ValueError(f'Pose exceeds renderer rows: {name}/{animation}')
                     a = indices[top:bottom, left:right]
                     height, width = a.shape
+                    assert width//2*height<=4096, 'Frozen picture exceeds its reserved SPI cache slot'
                     # One orientation: the renderer mirrors a flipped fighter while drawing.
                     pixels = pack(a)
                     bounds = bytearray()
@@ -329,7 +331,13 @@ def main():
                         used = np.flatnonzero(row)
                         bounds.extend((int(used[0]) & ~1, (int(used[-1])+2) & ~1) if len(used) else (0, 0))
                     payload = pixels+bytes(bounds)
+                    # A two-byte page identity avoids another native image
+                    # lookup in the frozen-pixel cache. Pad only collisions,
+                    # including any future smaller actor pictures.
+                    if cursor>>8 in ice_pages:cursor=(cursor+255)&~255
                     address=allocate(payload)
+                    assert address>>8 and address>>8 not in ice_pages
+                    ice_pages.add(address>>8)
                     # The renderer's exact clipped-rectangle stamp does not
                     # need a separate source-row cursor when a bitmap cannot
                     # be clipped at both the top and bottom simultaneously.
@@ -605,7 +613,7 @@ def main():
     th=['/* MKSLAM paired animations and native victim motion in SPI RAM. */','#pragma once',
         'typedef struct __attribute__((packed)){u32 offset,velocity;u8 owner_end,land,getup,victim_end,owner_flags,damage,release;} PsxThrow;',
         f'#define PSX_THROW_TABLE {throw_rules}UL',
-        '#define PSX_CYRAX_BODY 4']
+        '#define PSX_CYRAX_BODY 4','#define PSX_WASTED_RELEASE 16']
     from source_cyrax_body import verify as verify_cyrax_body
     (OUT/'cyrax-body.json').write_text(json.dumps(verify_cyrax_body(exe),indent=2)+'\n')
     (OUT/'psx_throw_assets.h').write_text('\n'.join(th)+'\n')

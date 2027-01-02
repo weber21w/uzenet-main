@@ -3,6 +3,7 @@
 The attacker and the victim use their own character heaps. Do not substitute
 MK1 throw pictures, fixed damage, or a generic fall for the paired animation.
 """
+from source_wasted_audio import RELEASE_FLAG as WASTED_RELEASE
 from source_combat import part_start,check_executable,script
 
 KEEP=0x7fff
@@ -161,7 +162,7 @@ def arm_throw(attacker,victim):
     native_motion[release:release+len(motion)]=motion
     return dict(animation=VICTIM_ANIM[4],release=release,owner_end=owner_end,land=land,getup=getup,
         victim_end=victim_end,length=total,damage=32,stream=rows,motion=native_motion,
-        flight=flight_parameters,no_repell=64)
+        flight=flight_parameters,no_repell=64,owner_flags=WASTED_RELEASE)
 
 
 def common_slam(victim,release,x,vf,damage_first=True):
@@ -211,7 +212,7 @@ def swat_slam(attacker,victim,slot=6,grab_sleep=2,rate=4,part2=True):
     native_motion[release:release+len(motion)]=motion
     return dict(animation=VICTIM_ANIM[slot],release=release,owner_end=owner_end,land=land,getup=getup,
         victim_end=victim_end,length=total,damage=32,stream=rows,motion=native_motion,
-        flight=flight_parameters,no_repell=64)
+        flight=flight_parameters,no_repell=64,owner_flags=WASTED_RELEASE)
 
 
 def robo2_slam(attacker,victim):
@@ -257,7 +258,7 @@ def robo2_slam(attacker,victim):
     native_motion[release:release+len(motion)]=motion
     return dict(animation=VICTIM_ANIM[5],release=release,owner_end=owner_end,land=land,getup=getup,
         victim_end=victim_end,length=total,damage=26,stream=rows,motion=native_motion,
-        flight=flight_parameters,no_repell=64,owner_flags=4,owner_program=program)
+        flight=flight_parameters,no_repell=64,owner_flags=4|WASTED_RELEASE,owner_program=program)
 
 
 

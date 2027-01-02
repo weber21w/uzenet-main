@@ -37,6 +37,24 @@ def main():
   for name,options in lane:
    d=checked(name+'-checks.json');scenario=d['release_scenario'];assert scenario['name']==name and scenario['options']==options
    assert d['stack_guard_ok'] and d['stack_reserve_ok'] and d['stack_guard_bytes']==16,('Stack reserve failed',name)
+   for group in ('native_shards','robot_air_shards'):
+    if group not in d:continue
+    parts=[]
+    for shard in d[group]:
+     part=checked(shard['report']);parts.append(part)
+     part_scenario=part['release_scenario'];assert part_scenario['name']+'-checks.json'==shard['report'] and part_scenario['options']==shard['options']
+     assert part['stack_guard_planted'] and part['stack_guard_ok'] and part['stack_reserve_ok'] and part['stack_guard_bytes']==16
+     for path,expected in part_scenario['checker_sources'].items():
+      if case_checker(path,shard['options']):assert digest(ROOT/path)==expected,('Part checker changed',path)
+    if group=='native_shards':
+     assert [s['fighter'] for s in d[group]]==[1,2,3,5,6,4,7,8]
+     rows=[r for s,part in zip(d[group],parts) for r in part['native']['cases'] if r.get('fighter')==s['fighter']]
+     rows.append(dict(test='offscreen launch clips and restores actor pixels'))
+     assert d['native']['cases']==rows and len(rows)==481
+    else:
+     assert [s['component'] for s in d[group]]==['cyrax','smoke','recovery']
+     assert d['feature']['cases']==[r for part in parts for r in part['feature']['cases']]
+   if name=='native':assert len(d['native']['cases'])==481,'All8 native multipart/reaction matrices and clipping required'
    if name=='throws' and 'throw_shards' in d:
     body=checked(d['cyrax_body_trace_report']);assert body['stack_guard_ok'] and body['stack_reserve_ok']
     assert [s['fighter'] for s in d['throw_shards']]==[1,2,3,5,6,4,7,8]
@@ -70,6 +88,25 @@ def main():
     assert [(r['fighter'],r['mirror'],r['starter']) for r in d['feature']['cases']]==[(f,m,k) for f in (1,2,3,5,6,4,7,8) for m in (False,True) for k in ('elbow','knee')],'All8 CPU combo starters/directions required'
     assert all(r['native_difficulty']==4 and r['wait_and_accept']==[[1,2],[1,3],[1,4],[2,1]] and r['hits']>=2 and r['damage']>0 for r in d['feature']['cases'])
    if name=='hsync-audio':assert len(d['feature']['cases'])==9 and all(r['pwm_samples']==r['mixer_calls']==262 for r in d['feature']['cases'])
+   if name=='music-loops':assert len(d['feature']['cases'])==9,'All three segments for all three fight themes required'
+   if name=='audio-service':
+    assert len(d['feature']['cases'])==9 and d['feature']['physical_release_latched'] and d['feature']['physical_resume_verified']
+   if name=='wasted-release':
+    records=d['feature']['cases']
+    assert [(r['fighter'],r['player']) for r in records]==[(f,p) for f in (1,2,3,5,6,4,7,8) for p in (0,1)]
+    assert all(r['requests']==(2 if r['fighter']==4 else 1 if r['fighter'] in (6,7,8) else 0) for r in records)
+   if name=='wasted-air':
+    records=d['feature']['cases']
+    assert [(r['victim_fighter'],r['player'],r['face']) for r in records]==[(f,p,m) for f in (1,2,3,5,6,4,7,8) for p in (0,1) for m in (False,True)]
+    assert all(r['native_voice_requests']==1 and r['voice_at_first_impact_only'] for r in records)
+   if name=='voice-storage':
+    voice=d['feature'];assert voice['voices_implemented'] and voice['warm_frozen_cache_checked']
+    assert voice['stages']==11 and voice['pause_choices']==33 and voice['preserved_bytes']==58924 and len(voice['cases'])==26
+   if name=='actor-clipping':assert len(d['feature']['cases'])==352 and d['feature']['frozen_cache_bytes_checked']
+   if name=='natural-matches':
+    matches=d['feature'];assert matches['complete_matches']==8 and matches['forced_damage'] is False
+    assert [r['fighter'] for r in matches['cases']]==[1,2,3,5,6,4,7,8]
+    assert all(r['forced_damage'] is False and r['wins'][1]>=2 for r in matches['cases'])
    if name=='cpu-plan':assert len(d['feature']['cases'])==4
    if name=='air-quick-audio':assert len(d['feature']['cases'])==196
    if name=='air-quick-dual':assert len(d['feature']['cases'])==16
@@ -79,6 +116,7 @@ def main():
    if name=='swipe':assert d['stack_probe']['enabled'],'The reproduced deepest collision path requires an instruction-level stack probe'
    for path,expected in scenario['checker_sources'].items():
     if case_checker(path,options):assert digest(ROOT/path)==expected,('Checker changed since validation',path)
+ cache=checked('bank63-write-avr-checks.json');assert cache['cases']==3048 and cache['checker_sha256']==digest(ROOT/'tools/check_bank63_write_avr.py')
  height=checked('draw-height-avr-checks.json');assert height['cases']==65536 and height['checker_sha256']==digest(ROOT/'tools/check_draw_height_avr.py')
  for name in ['row-blit-avr','hud-rows-avr','shot-phases-avr','loading','audio-priority-avr','damage-avr','protection-reactions-avr','coordinate-avr','height-selection-avr','ground-cache-avr','ground-all-avr','jump-poses-avr','flying-distance-avr','button-clock-avr','cooldowns-avr','bomb-paths-avr','copied-y-avr']:
   checked(name+'-checks.json')
@@ -105,7 +143,7 @@ def main():
  assert hsync['checker_sha256']==digest(ROOT/'tools/check_hsync_mixer.py')
  assert hsync['c_reference_sha256']==digest(ROOT/'tools/reference/audio_mixer.c')
  assert hsync['c_binding_sha256']==digest(ROOT/'tools/umk3_audio_reference.py')
- resampling=checked('audio-resampling-checks.json');assert resampling['sample_rate']==15734 and len(resampling['clips'])==99 and resampling['checker_sha256']==digest(ROOT/'tools/check_audio_resampling.py')
+ resampling=checked('audio-resampling-checks.json');assert resampling['sample_rate']==15734 and len(resampling['clips'])==111 and resampling['checker_sha256']==digest(ROOT/'tools/check_audio_resampling.py')
  stream=checked('all-sync-stream-checks.json');assert stream['all_sync_slots'] is True
  guard=checked('fixed-asm-checks.json');assert guard['assembly_bytes']==2478
  for name in ('audio-stream-checks.json','audio-run-stream-checks.json','flip-samples-avr-checks.json'):
@@ -118,6 +156,14 @@ def main():
  for item in samples['reports']:
   part=json.loads((out/item['report']).read_text());assert part['passed'] and part['rom_sha256']==sha and part['sfx_clips']==item['sfx_clips']
   checks[item['report']]=dict(passed=True,uze_sha256=sha)
+ voice=checked('wasted-voice-avr-checks.json');assert voice['cases']==192 and voice['checker_sha256']==digest(ROOT/'tools/check_wasted_voice_avr.py')
+ samples=checked('wasted-samples-avr-checks.json');assert samples['sample_ids']==[109,110,111,112,115,116,117,118,119,120,121,122]
+ assert samples['all_sync_slots'] and samples['checker_sha256']==digest(ROOT/'tools/check_wasted_samples_avr.py') and samples['consumer_checker_sha256']==digest(ROOT/'tools/check_psx_audio.py')
+ for item in samples['reports']:
+  part=checked(item['report']);assert part['rom_sha256']==sha and part['sfx_clips']==item['sfx_clips'] and part['all_sync_slots']
+  clips=json.loads((out/'audio.json').read_text())['clips'];assert part['decoded_samples'][1:]==[clips[i]['bytes']*4 for i in item['sfx_clips']]
+ slow=checked('loading-slow-checks.json');assert slow['sd_preset']['timing_selection_name']=='SLOW' and len(slow['retry_faults'])==4
+ assert all(r['rule']['fired']>0 for r in slow['retry_faults'])
  samples=checked('jump-samples-avr-checks.json');assert samples['sample_ids']==[86,87,89,90,92]
  for item in samples['reports']:
   part=json.loads((out/item['report']).read_text());assert part['passed'] and part['rom_sha256']==sha and part['sfx_clips']==item['sfx_clips']

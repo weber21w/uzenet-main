@@ -7,6 +7,7 @@ come from his body throw, while the victim uses ANIM_AFB_ROBO2.
 import hashlib,struct
 from source_combat import check_executable,script
 from source_throws import frames,common_slam,KEEP,MATCH,WRITE
+from source_wasted_audio import RELEASE_FLAG as WASTED_RELEASE
 from source_object_flags import function,SOURCE
 
 GRAVITY=0x6ccc
@@ -87,7 +88,7 @@ def program(attacker,victim,smoke=False):
     stream=[(r['owner'],r['owner_flip'],r['victim'],r['victim_flip'],r['x']*8,r['y'],r['flags']) for r in rows]
     stream.extend((owner,flip,*r) for r in flight)
     # The controlled owner has an independently detected floor and landing.
-    return dict(animation=57,release=release,owner_end=255,owner_flags=COMMON_VICTIM|(0 if smoke else EXPLICIT_COMBO),fall_start=release+10,
+    return dict(animation=57,release=release,owner_end=255,owner_flags=COMMON_VICTIM|WASTED_RELEASE|(0 if smoke else EXPLICIT_COMBO),fall_start=release+10,
         land=land,getup=getup,victim_end=release+len(flight),length=len(stream),
         damage=32 if smoke else 25,stream=stream,
         motion=[(r['x']*65536,0) for r in rows]+motion+[(x*8192,0)]*(len(flight)-len(motion)),

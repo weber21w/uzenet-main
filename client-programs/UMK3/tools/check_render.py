@@ -8,7 +8,8 @@ from pathlib import Path
 from native_picture import asset_dir
 import numpy as np
 from native_fixture import Scene
-from check_sprite_cache import shot_cache
+from check_sprite_cache import shot_sources
+from check_actor_cache import actors
 
 
 def exercise(api,symbols,reset,only_logic=False,roster=(1,2,3,5),presentations=36,profile_fighter=1):
@@ -35,7 +36,7 @@ def exercise(api,symbols,reset,only_logic=False,roster=(1,2,3,5),presentations=3
             if l>=r or t>=b:return
             src=image[t-y:b-y,l-x:r-x];dst=expected[t:b,l:r];dst[src!=0]=src[src!=0]
         slots=symbols.get('mk_shot_slots',5)
-        shots,sx,sy=shot_cache(scene);flags=raw('shot_draw_flip',slots)
+        shots,sx,sy=shot_sources(scene,data);flags=raw('shot_draw_flip',slots)
         def shot(p):
             address,w,h=struct.unpack_from('<IBB',shots,p*6)
             if not h:return
@@ -47,11 +48,12 @@ def exercise(api,symbols,reset,only_logic=False,roster=(1,2,3,5),presentations=3
         # objects follow them, matching the existing compositor's order.
         for p in range(slots):
             if flags[p]&2:shot(p)
+        captured=actors(scene,data)
         for p in scene.draw_order():
-            image=unpack(addresses[p],ws[p],hs[p])
-            if val('flip',p):image=image[:,::-1]
-            if ((val('draw_frozen')>>p)&1 if 'draw_frozen' in symbols else val('mk_action',p)==14):image=ice[image]
-            overlay(image,xs[p],ys[p])
+            actor=captured[p];image=actor['image']
+            if actor['face']:image=image[:,::-1]
+            if actor['frozen']:image=ice[image]
+            overlay(image,actor['x'],actor['y'])
         for p in range(slots):
             if not flags[p]&2:shot(p)
         packed=np.frombuffer(api.memory('SPIRAM',val('walk_front')*65536,10240),np.uint8).reshape(128,80)

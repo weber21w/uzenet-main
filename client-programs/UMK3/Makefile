@@ -136,9 +136,12 @@ check-native-models:
 	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_jump_samples_avr.py
 	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_psx_audio.py --sfx 93 94 --sfx-bytes 65536 --report $(BUILD_DIR)/flip-samples-avr-checks.json
 	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_quick_samples_avr.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_wasted_samples_avr.py
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_wasted_voice_avr.py
 	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_jump_poses_avr.py --candidate $(BUILD_DIR)
 	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_shot_phases_avr.py --candidate $(BUILD_DIR)
 	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_row_blit_avr.py --candidate $(BUILD_DIR)
+	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_bank63_write_avr.py --candidate $(BUILD_DIR)
 	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_draw_height_avr.py --candidate $(BUILD_DIR)
 	UMK3_CHECK_ASSETS=$(BUILD_DIR) $(PYTHON) tools/check_hud_rows_avr.py --candidate $(BUILD_DIR)
 	$(PYTHON) tools/check_loading_irq_avr.py --artifacts $(BUILD_DIR) --report $(BUILD_DIR)/loading-irq-avr-checks.json
@@ -169,6 +172,7 @@ check-storage-compatibility:
 check-release-gameplay:
 	$(PYTHON) -u tools/check_release_matrix.py --candidate $(BUILD_DIR)
 	$(PYTHON) -u tools/check_loading.py --artifacts $(BUILD_DIR) --run-dir build/release-loading --report $(BUILD_DIR)/loading-checks.json
+	$(PYTHON) -u tools/check_loading.py --artifacts $(BUILD_DIR) --sd-preset SLOW --retry-fault --run-dir build/release-loading-slow --report $(BUILD_DIR)/loading-slow-checks.json
 
 check-release-checkpoint:
 	$(PYTHON) tools/check_release_checkpoint.py --candidate $(BUILD_DIR) --clean $(CLEAN_DIR)

@@ -48,6 +48,9 @@ def main():
     from source_quick_audio import audio as quick_audio,VOICE_BASE
     quick=quick_audio()
     effects.update({VOICE_BASE+n:quick['voices'][n] for n in quick['reachable']})
+    from source_wasted_audio import audio as wasted_audio,VOICE_BASE as WASTED_BASE
+    wasted=wasted_audio()
+    effects.update({WASTED_BASE+n:wasted['voices'][n] for n in wasted['reachable']})
     cds=cd_segments(disc.get('MK3.EXE'))
     cue=next((ROOT/'assets/ps1-data').glob('*.cue'));tracks={};current=None
     for line in cue.read_text().splitlines():
@@ -71,14 +74,19 @@ def main():
     records.extend(dict(name=n) for n in ('flip-whoosh-player1','flip-whoosh-player2'))
     assert len(records)==VOICE_BASE
     records.extend(dict(name='attack-'+label.lower() if label else 'attack-silent-robot-'+str(n)) for n,label in enumerate(quick['voices']))
+    assert len(records)==WASTED_BASE
+    records.extend(dict(name='wasted-'+label.lower()) for label in wasted['voices'])
     encoded=[];segments=[];track_rules=[[255]*3 for _ in records]
     cache=OUT/'audio-cache';cache.mkdir(exist_ok=True)
     reference=OUT/'audio-reference';reference.mkdir(exist_ok=True)
     changed=[]
     for index,r in enumerate(records):
         a=None;source={}
-        if index>=VOICE_BASE and index-VOICE_BASE not in quick['reachable']:
+        if VOICE_BASE<=index<WASTED_BASE and index-VOICE_BASE not in quick['reachable']:
             name=r['name'];r.clear();r.update(name=name,kind='omitted',bytes=0,samples=0,source_rule='Unreachable voice group2 or source gs_attack robot silence')
+            encoded.append(b'');continue
+        if index>=WASTED_BASE and index-WASTED_BASE not in wasted['reachable']:
+            name=r['name'];r.clear();r.update(name=name,kind='omitted',bytes=0,samples=0,source_rule='Fixed roster does not use voice group2')
             encoded.append(b'');continue
         if index in (11,29,44,RUN_VOICE_BASE+2,JUMP_VOICE_BASE+2,JUMP_VOICE_BASE+jump['silent_group']):
             # No Cage slot or fatality controller exists in this roster.
@@ -121,19 +129,27 @@ def main():
                  bytes=len(packed),samples=len(pcm),seconds=len(pcm)/RATE,origin='supplied PS1 MK3')
         encoded.append(packed);changed.append(index)
     blob=bytearray();base=((len((OUT/'MK.DAT').read_bytes())+511)//512)*512;shared={};shared_bytes=0
-    for i in list(range(3,len(records)))+list(range(3)):
-        r=records[i];r['disk_offset']=len(blob)
-        key=encoded[i]
+    # Keep the established resident SFX ordering and music slot. New victim
+    # voices live in framebuffer tails, with their disk bytes after the tracks.
+    for i in range(3,WASTED_BASE):
+        r=records[i];r['disk_offset']=len(blob);key=encoded[i]
         if r['kind']=='sfx' and key in shared:
             previous=shared[key];r['disk_offset']=records[previous]['disk_offset'];r['shared_with']=previous;shared_bytes+=len(key)
         else:
             blob.extend(key)
             if r['kind']=='sfx':shared[key]=i
-        if i>=3:r['offset']=base+r['disk_offset']
-        if i==len(records)-1:
-            effect_table=base+len(blob)
-            effects=b''.join(struct.pack('<IH',r['offset'],r['bytes']//2) if r['kind']=='sfx' else bytes(6) for r in records)
-            blob.extend(effects);resident=len(blob)
+        r['offset']=base+r['disk_offset']
+    effect_table=base+len(blob)
+    music_table=effect_table+6*len(records)
+    resident=len(blob)+6*len(records)+48 # Eight validated six-byte music segments.
+    from frame_tail_audio import place
+    far_blob,far_regions=place(records,encoded,range(WASTED_BASE,len(records)),resident+sum(map(len,encoded[:3])))
+    effects=b''.join(struct.pack('<IH',r['offset'],r['bytes']//2) if r['kind']=='sfx' else bytes(6) for r in records)
+    blob.extend(effects);blob.extend(bytes(48));assert len(blob)==resident
+    for i in range(3):
+        records[i]['disk_offset']=len(blob);blob.extend(encoded[i])
+    assert len(blob)==resident+sum(map(len,encoded[:3]))
+    blob.extend(far_blob)
     slot=((base+resident+1023)//1024)*1024
     for i in range(3):records[i]['offset']=slot
     for i,r in enumerate(records):
@@ -146,6 +162,9 @@ def main():
         first=next((k for k in range(len(segments)-len(mine)+1) if segments[k:k+len(mine)]==mine),len(segments))
         if first==len(segments):segments.extend(mine)
         track_rules[i]=[first,first+len(mine),first]
+    music_metadata=b''.join(r['address'].to_bytes(3,'little')+(r['quads']*4).to_bytes(3,'little') for r in segments)
+    assert len(music_metadata)==48
+    blob[music_table-base:music_table-base+48]=music_metadata
     end=slot+max(r['bytes'] for r in records[:3]);assert end<61*65536
     world_slot=int(re.search(r'#define MK_WORLD_SLOT (\d+)UL',(OUT/'world_assets.h').read_text())[1]);assert end<=world_slot
     assert len({r['bytes'] for r in records[:3]})==1,'Unequal stage themes need per-track loading sizes'
@@ -163,7 +182,7 @@ def main():
         'mk_audio_offsets':'static const u32 mk_audio_offsets[] PROGMEM={'+','.join(str(r['offset'])+'UL' for r in records)+'};',
         'mk_audio_lengths':'static const u32 mk_audio_lengths[] PROGMEM={'+','.join(str(r['bytes'])+'UL' for r in records[:3])+'};',
         'mk_audio_disk_offsets':'static const u32 mk_audio_disk_offsets[] PROGMEM={'+','.join(str(r['disk_offset'])+'UL' for r in records[:3])+'};',
-        'mk_music_segments':'static const struct {u32 address;u16 quads;} mk_music_segments[] PROGMEM={'+','.join('{%dUL,%d}'%(r['address'],r['quads']) for r in segments)+'};',
+        'mk_music_segments':'#define MK_MUSIC_SEGMENT_TABLE %dUL'%music_table,
         'mk_music_tracks':'static const u8 mk_music_tracks[][3] PROGMEM={'+','.join('{'+','.join(map(str,r))+'}' for r in track_rules[:11])+'};',
         'mk_effects':'#define MK_EFFECT_TABLE %dUL'%effect_table}
     lines=header.splitlines()
@@ -176,11 +195,19 @@ def main():
     lines.extend(['#define MK_FIGHT_SFX 65','#define MK_GRENADE_BLAST_SFX 68','#define MK_KANO_SWIPE_SFX 67','#define MK_SONYA_BIKE_SFX 35','#define MK_SONYA_BIKE_VOICE_SFX 66','#define MK_SONYA_LEG_SFX 45','#define MK_ZOOM_SFX 73','#define MK_ZOOM_THROW_SFX 74','#define MK_LIU_BIKE_SFX 50\n#define MK_SKY_DOWN_SFX 51\n#define MK_SKY_HIT_SFX 52\n#define MK_CLONE_BURST_SFX 54\n#define MK_CLONE_FREEZE_SFX 55','#define MK_ROCKET_CAST_SFX 56','#define MK_ROCKET_FIRE_SFX 57','#define MK_ROCKET_BOOM_SFX 59','#define MK_ARM_SFX 60','#define MK_BOMB_CLANG_SFX 63','#define MK_SMOKE_SFX 69'])
     (OUT/'audio_assets.h').write_text('\n'.join(lines)+'\n')
     with (OUT/'audio_assets.h').open('a') as h:h.write(f'#define MK_RUN_VOICE_BASE {RUN_VOICE_BASE}\n#define MK_FOOTSTEP_BASE {FOOTSTEP_BASE}\n#define MK_JUMP_VOICE_BASE {JUMP_VOICE_BASE}\n#define MK_JUMP_SILENT_GROUP {jump["silent_group"]}\n#define MK_NATIVE_MUSIC_LAYOUT 1\n#define MK_FLIP_WHOOSH_BASE {flip_base}\n#define MK_QUICK_VOICE_BASE {VOICE_BASE}\n')
+    assert len(far_regions)==2
+    with (OUT/'audio_assets.h').open('a') as h:
+        h.write(f'#define MK_WASTED_VOICE_BASE {WASTED_BASE}\n')
+        for n,r in enumerate(far_regions):
+            for field in ('disk_offset','address','bytes'):
+                h.write(f'#define MK_VOICE_REGION{n}_{field.upper()} {r[field]}UL\n')
     report=dict(sample_rate=RATE,base=base,bytes=len(blob),resident_bytes=resident,music_slot=slot,end=end,shared_sample_bytes_saved=shared_bytes,
+        far_voice_regions=far_regions,far_voice_bytes=len(far_blob),wasted_audio=wasted,contiguous_end=end,
         free_before_framebuffers=61*65536-end,clips=records,segments=segments,tracks=track_rules,ps1_clip_indices=changed,
+        segment_table=dict(format="u24-position/u24-remaining",address=music_table,disk_offset=music_table-base,bytes=48,records=8,sha256=hashlib.sha256(music_metadata).hexdigest()),
         effect_table=dict(address=effect_table,disk_offset=effect_table-base,bytes=len(effects),record_bytes=6,sha256=hashlib.sha256(effects).hexdigest()),
         wmd_sha256=hashlib.sha256(bank.wmd).hexdigest(),dat_sha256=hashlib.sha256(bank.data).hexdigest(),lcd_validation=lcds,
-        limitations='Mono/resampled/recompressed. Music uses looping excerpts. PS1 ADSR/reverb/sequencer are not emulated. Disabled Cage/fatality slots are empty; identical compressed effects share storage.')
+        limitations='Mono/resampled/recompressed. Music uses looping excerpts. PS1 ADSR/reverb/sequencer are not emulated. Disabled Cage/fatality slots are empty; identical compressed effects share storage. Victim voices occupy only unused framebuffer tails and are appended inside the single UZE payload.')
     (OUT/'audio.json').write_text(json.dumps(report,indent=2)+'\n');disc.file.close()
     print(json.dumps(dict(ps1_audio_clips=len(changed),audio_bytes=len(blob),resident_bytes=resident)))
 

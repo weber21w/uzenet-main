@@ -26,6 +26,10 @@ MATRIX[2].append(('world',['--world-only']))
 MATRIX[2].append(('freeze-blast',['--feature','freeze_blast']))
 MATRIX[0].append(('freeze-pause',['--feature','freeze_pause']))
 MATRIX[0].append(('freeze-cadence',['--feature','freeze_cadence']))
+MATRIX[0].extend([('music-loops',['--feature','music_loops']),('audio-service',['--feature','audio_service'])])
+MATRIX[1].extend([('wasted-release',['--feature','wasted_release']),('wasted-air',['--feature','wasted_air'])])
+MATRIX[2].append(('voice-storage',['--feature','voice_storage']))
+MATRIX[0].append(('natural-matches',['--feature','natural_matches']))
 def runtime_checker(path):
  # Instruction models and source tests run separately. Editing an unrelated
  # model fixture does not invalidate an actual full-emulator gameplay run.
@@ -37,6 +41,8 @@ def case_checker(path,options):
  name=Path(path).name
  if not runtime_checker(path):return False
  if name=='check_natural_matches.py':return options==['--feature','natural_matches']
+ if name in ('check_wasted_release.py','check_wasted_air.py','check_voice_storage.py','check_music_loops.py','check_audio_service.py'):return options==['--feature',name[6:-3]]
+ if name=='check_frame_tail_storage.py':return options in (['--feature','voice_storage'],['--feature','frame_tail_storage'])
  if name=='check_palette.py':return '--palette-only' in options
  if name=='check_bomb_view.py':return options==['--feature','bomb_view']
  if name=='check_pause_pixels.py':return options==['--feature','pause_pixels']
@@ -82,6 +88,55 @@ def main():
   assert r.returncode==0,('release case failed',name,str(logs/(name+'.log')))
   d=json.loads(report.read_text());assert d.get('passed') is True and d.get('uze_sha256')==sha,name
   return d
+ def saved_part(name,options):
+  report=out/(name+'-checks.json');scenario=scenario_for(name,options)
+  d=reusable(report,scenario)
+  if d is None:
+   d=run_case(name,options);d['release_scenario']=scenario
+   report.write_text(json.dumps(d,indent=2)+'\n')
+   print('Passed validation part:',name,flush=True)
+  else:print('Reused current validated part:',name,flush=True)
+  return d
+ def combine_safety(parts):
+  d=parts[0].copy()
+  for key in ('stack_guard_planted','stack_guard_ok','stack_reserve_ok'):
+   d[key]=all(part[key] for part in parts);assert d[key],key
+  assert all(part['stack_guard_bytes']==16 for part in parts)
+  for key in ('audio_underflows','missed_video_deadlines','input_queue_overruns'):
+   if all(key in p for p in parts):d[key]=max(p[key] for p in parts)
+  if all('minimum_sp' in p.get('stack_probe',{}) for p in parts):
+   d['stack_probe']=min((p['stack_probe'] for p in parts),key=lambda p:p['minimum_sp'])
+  return d
+ def native_parts():
+  fighters=(1,2,3,5,6,4,7,8)
+  def shard(f):
+   name='native-fighter-'+str(f);options=['--native-only','--native-fighter',str(f)]
+   return name,options,saved_part(name,options)
+  with concurrent.futures.ThreadPoolExecutor(a.throws_jobs) as pool:parts=list(pool.map(shard,fighters))
+  d=combine_safety([p for _,_,p in parts]);cases=[];shared=None
+  for fighter,(name,options,part) in zip(fighters,parts):
+   rows=part['native']['cases'];own=[r for r in rows if r.get('fighter')==fighter];extra=[r for r in rows if 'fighter' not in r]
+   assert len(own)==60 and extra==[dict(test='offscreen launch clips and restores actor pixels')],('Incomplete native shard',fighter)
+   if shared is None:shared=extra
+   else:assert shared==extra
+   cases.extend(own)
+  d['native']=dict(passed=True,cases=cases+shared)
+  d['native_shards']=[dict(fighter=f,report=name+'-checks.json',options=options) for f,(name,options,_) in zip(fighters,parts)]
+  return d
+ def robot_parts():
+  definitions=[('cyrax','cyrax_air'),('smoke','smoke_air'),('recovery','robot_recovery')]
+  def shard(item):
+   name,feature=item;label='robot-air-'+name;options=['--feature',feature]
+   return name,label,options,saved_part(label,options)
+  with concurrent.futures.ThreadPoolExecutor(a.throws_jobs) as pool:parts=list(pool.map(shard,definitions))
+  d=combine_safety([p for _,_,_,p in parts]);features={name:p['feature'] for name,_,_,p in parts}
+  for name in ('cyrax','smoke'):
+   rows=features[name]['cases'];assert len(rows)==64
+   assert [(r['victim'],r['player'],r['mirror'],r['first']) for r in rows]==[(f,p,m,first) for f in (1,2,3,5,6,4,7,8) for p in (0,1) for m in (False,True) for first in (p,1-p)]
+  assert features['recovery']['passed'] and features['recovery']['cases']
+  d['feature']=dict(passed=True,cases=[r for feature in features.values() for r in feature['cases']],**features)
+  d['robot_air_shards']=[dict(component=name,report=label+'-checks.json',options=options) for name,label,options,_ in parts]
+  return d
  def throws():
   # Each phase fixture resets the fighters before a pairing. Shard that
   # Cartesian product by attacker; execute the shared pad/pixel/KO checks
@@ -123,7 +178,10 @@ def main():
    if reusable(report,scenario) is not None:
     results.append(name);print('Reused current validated case:',name,flush=True);continue
    print('Running',name,flush=True)
-   d=throws() if name=='throws' and a.throws_jobs>1 else run_case(name,options)
+   if name=='native' and a.throws_jobs>1:d=native_parts()
+   elif name=='robot-air' and a.throws_jobs>1:d=robot_parts()
+   elif name=='throws' and a.throws_jobs>1:d=throws()
+   else:d=run_case(name,options)
    d['release_scenario']=scenario;report.write_text(json.dumps(d,indent=2)+'\n');results.append(name);print('Passed',name,flush=True)
   return results
  lanes=[a.lane] if a.lane is not None else list(range(3))

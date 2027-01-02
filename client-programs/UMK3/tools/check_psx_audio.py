@@ -12,6 +12,8 @@ from audio_codec import decode_precedent,decode_adpcm4_fast16
 R=Path(__file__).resolve().parents[1];O=asset_dir()
 parser=argparse.ArgumentParser();parser.add_argument('--all-sync',action='store_true');parser.add_argument('--sfx',type=int,nargs=2,default=[7,37]);parser.add_argument('--report',type=Path);parser.add_argument('--sfx-bytes',type=int,default=400);options=parser.parse_args()
 avr.artifact=lambda profile,suffix:O/('MK'+suffix)
+from check_artifact_binding import identify_program
+binding=identify_program(O)
 sym={p[-1]:int(p[0],16)&65535 for l in (O/'MK.sym').read_text().splitlines() if len(p:=l.split()) in (3,4)}
 rng=random.Random(45)
 def reference(data,bits):
@@ -59,5 +61,6 @@ for i,(lane,slot,_,_) in enumerate(lanes):
  assert actual[i]==expected[i],(lane,slot,len(actual[i]),len(expected[i]),next(((j,a,b) for j,(a,b) in enumerate(zip(actual[i],expected[i])) if a!=b),None))
  assert cpu.mem[sym['spiram_adpcm_'+lane+'_active']+slot]==0
  assert cpu.mem[sym['audio_'+lane+'_underruns']+slot]==0
-report=dict(passed=True,uze_sha256=hashlib.sha256((O/'UMK3.UZE').read_bytes()).hexdigest(),rom_sha256=hashlib.sha256((O/'UMK3.UZE').read_bytes()).hexdigest(),decoded_samples=list(map(len,actual)),sfx_clips=options.sfx,music_segment_reset=True,ring_wrap=True,independent_start=True,exact_eof=True,spi_accesses=0,all_sync_slots=options.all_sync)
+report=dict(passed=True,**binding,decoded_samples=list(map(len,actual)),sfx_clips=options.sfx,music_segment_reset=True,ring_wrap=True,independent_start=True,exact_eof=True,spi_accesses=0,all_sync_slots=options.all_sync)
+if 'uze_sha256' in binding:report['rom_sha256']=binding['uze_sha256']
 (options.report or O/'audio-stream-checks.json').write_text(json.dumps(report,indent=2));print(report)

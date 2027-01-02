@@ -25,8 +25,8 @@ class QuickVoices(unittest.TestCase):
  def test_reachable_samples_are_ps1_and_unreachable_are_empty(self):
   self.assertIn('#define MK_QUICK_VOICE_BASE 95',(asset_dir()/'audio_assets.h').read_text())
   clips=json.loads((asset_dir()/'audio.json').read_text())['clips']
-  self.assertEqual(len(clips),109)
-  for n,c in enumerate(clips[VOICE_BASE:]):
+  self.assertEqual(len(clips),123)
+  for n,c in enumerate(clips[VOICE_BASE:VOICE_BASE+14]):
    if n in audio()['reachable']:
     self.assertEqual(c['kind'],'sfx');self.assertGreater(c['bytes'],0)
     self.assertEqual(c['event'],audio()['voices'][n])

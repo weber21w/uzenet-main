@@ -16,7 +16,16 @@ def exercise(api,symbols,reset):
      s.capture(setup)
      top=38+dy+int(y*2/3);clipped=min(max(15-top,0),height);expected_y=min(max(top,15),126);expected_height=min(height-clipped,126-expected_y)
      got=(s.raw('draw_y',2)[player],s.raw('draw_height',2)[player],struct.unpack('<II',s.raw('draw_address',8))[player])
-     wanted=(expected_y,expected_height,address+clipped*(width//2))
+     # These cases intentionally capture frozen actors. The cached renderer
+     # keeps the original pitch/row projection but reads the independently
+     # shaded picture in its actor-specific bank63 slot.
+     base=0x3f8000+(player<<12) if 'mk_ice_keys' in symbols else address
+     wanted=(expected_y,expected_height,base+clipped*(width//2))
      assert got==wanted,(fighter,player,facing,y,'source bitmap clipping/projection',got,wanted,top,height)
+     if 'mk_ice_keys' in symbols:
+      ice=[0,1,*([3]*13),15]
+      source=pic.bank[address:address+width//2*height]
+      shaded=bytes((ice[b>>4]<<4)|ice[b&15] for b in source)
+      assert api.memory('SPIRAM',base,len(shaded))==shaded,('Frozen clipped picture differs from native source',fighter,player,facing,y)
      cases.append(dict(fighter=fighter,player=player,facing=facing,native_y=y,expected_height=expected_height))
- return dict(passed=True,cases=cases,scope='Actual Prepare snapshots of native body descriptors, signed prop roots and exact source row/address clipping. Injected high roots isolate renderer behavior; original move trajectories are tested separately.')
+ return dict(passed=True,cases=cases,frozen_cache_bytes_checked='mk_ice_keys' in symbols,scope='Actual Prepare snapshots of native body descriptors, signed prop roots and exact row/address clipping. Frozen-cache source pixels independently checked against every original native bitmap. Injected high roots isolate renderer behavior; original move trajectories are tested separately.')

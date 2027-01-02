@@ -32,6 +32,17 @@ def exercise(api,symbols,reset):
         api.command('CLEAR_INPUT 0');api.command('CLEAR_INPUT 1')
     reset(5);api.command('SET_INPUT 0 8 120');run('mk_pause_ready')
     api.command('CLEAR_INPUT 0');sample(5,'paused',12)
+    # Paused AudioService returns can be less than a line apart. Twelve
+    # visits do not ensure even one SNES latch; let the physical release
+    # reach Pause's edge detector before sending the next Start close.
+    tick=s.raw('mk_game_ticks',2)
+    start_still_latched=bool(val('joypad1_status_lo',2)&8)
+    api.frames(3);run('mk_pause_ready')
+    assert not (val('joypad1_status_lo',2)&8),'Physical Start release was not latched'
+    assert val('mk_paused')==1 and s.raw('mk_game_ticks',2)==tick,'Pause advanced gameplay during release'
+    print('Pause release latched before next Start; was held:',start_still_latched,flush=True)
     api.command('SET_INPUT 0 8 120');run('mk_world_clock_ready');api.command('CLEAR_INPUT 0')
+    assert val('mk_paused')==0,'Physical Start did not resume gameplay'
     return dict(passed=True,cases=cases,hsync_cycles=1820,refill_budget_lines=312,
+                pause_start_held_after12_refills=start_still_latched,physical_release_latched=True,physical_resume_verified=True,
                 scope='1536 sampled refill gaps in eight injected fighter scenes with held physical pads, plus12 paused gaps. Actual linked raster/foreground paths and no ring underruns. Includes bus waits; does not establish all matches, loading or all IRQ interleavings.')

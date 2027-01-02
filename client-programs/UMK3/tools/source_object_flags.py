@@ -8,11 +8,19 @@ SOURCE=Path(__file__).resolve().parents[1]/'build/reference/umk3/src'
 
 def function(file,name):
     text=(SOURCE/file).read_text()
-    m=re.search(r'\b(?:void|WORD|LONG)\s+'+name+r'\([^;]*?\)\s*\{',text)
+    # Some source documentation names a different function from the one
+    # below it (notably generic_airborn_hit/r_airborn_duck_kick). Mask
+    # comments and literals without changing offsets, then find a complete
+    # declaration at the start of a code line. Keep the original body text
+    # so existing provenance/call-order assertions still see its comments.
+    tokens=r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|/\*[\s\S]*?\*/|//[^\n]*'
+    code=re.sub(tokens,lambda m:re.sub(r'[^\n]',' ',m[0]),text)
+    m=re.search(r'^\s*(?:(?:static|inline|extern)\s+)*(?:void|WORD|LONG)\s+'+re.escape(name)+r'\([^;{}]*?\)\s*\{',code,re.M)
     assert m,(file,name)
     depth=1;end=m.end()
     while depth:
-        depth+=(text[end]=='{')-(text[end]=='}');end+=1
+        assert end<len(code),(file,name,'Unclosed function body')
+        depth+=(code[end]=='{')-(code[end]=='}');end+=1
     return text[m.end():end-1]
 
 

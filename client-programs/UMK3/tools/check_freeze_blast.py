@@ -2,7 +2,8 @@
 import json,struct
 import numpy as np
 from native_fixture import Scene
-from check_sprite_cache import shot_cache
+from check_sprite_cache import shot_sources
+from check_actor_cache import actors
 from native_picture import asset_dir
 
 def exercise(api,symbols,reset):
@@ -24,7 +25,7 @@ def exercise(api,symbols,reset):
             if r<=l or b<=t:return
             src=image[t-y:b-y,l-x:r-x];dst=expected[t:b,l:r];mask=src!=0
             dst[mask]=src[mask];painted+=int(mask.sum())
-        slots=symbols['mk_shot_slots'];shots,sx,sy=shot_cache(s);flags=raw('shot_draw_flip',slots)
+        slots=symbols['mk_shot_slots'];shots,sx,sy=shot_sources(s,bank);flags=raw('shot_draw_flip',slots)
         def shot(n):
             a,w,h=struct.unpack_from('<IBB',shots,n*6)
             if not h:return
@@ -33,11 +34,11 @@ def exercise(api,symbols,reset):
             overlay(ice[image] if flags[n]&2 else image,sx[n],sy[n])
         for n in (2^val('draw_clone_first'),3^val('draw_clone_first')):
             if flags[n]&2:shot(n)
-        xs=struct.unpack('<hh',raw('draw_x',4));ys=raw('draw_y',2);ws=raw('draw_width',2);hs=raw('draw_height',2);addresses=struct.unpack('<II',raw('draw_address',8))
+        captured=actors(s,bank)
         for p in s.draw_order():
-            image=unpack(addresses[p],ws[p],hs[p])
-            if raw('flip',2)[p]:image=image[:,::-1]
-            overlay(ice[image] if val('draw_frozen')&(1<<p) else image,xs[p],ys[p])
+            actor=captured[p];image=actor['image']
+            if actor['face']:image=image[:,::-1]
+            overlay(ice[image] if actor['frozen'] else image,actor['x'],actor['y'])
         for n in range(slots):
             if not flags[n]&2:shot(n)
         assert val('freeze_draw_count')==len(objects)

@@ -61,7 +61,7 @@ static u8 CommercialPlay(void){
     memset(&commercial,0,sizeof commercial);SetRenderingParameters(FIRST_RENDER_LINE,0);
     if(pf_mount((FATFS *)walk_cache))return 1;
     if(SpiRamInitGetSize()<64)return 2;
-    if(pf_open("MORTALK1.UZE"))return 3;
+    if(pf_open("UMK3.UZE"))return 3;
     if(((FATFS *)walk_cache)->fsize!=61952UL+MK_ASSET_BYTES+MK_FRONT_BYTES+MK_AUDIO_BYTES+MK_WORLD_BYTES+MK_FATALITY_BYTES+MK_BOSS_BYTES+MK_COMMERCIAL_BYTES)return 4;
     if(pf_lseek(61952UL+MK_COMMERCIAL_DISK))return 6;
     while(commercial.loaded<8){u8 error=CommercialSector();if(error)return error;}

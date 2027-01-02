@@ -103,7 +103,7 @@ static u8 back=62,line,stage,flip[2];
 static s16 x[2];
 u8 row[80] __asm__("mk_row_scratch") __attribute__((externally_visible));
 /* A draw may span two video fields while the queued process clock advances. */
-static u8 draw_front,draw_frozen,draw_timer,draw_stamina[2],draw_shown[9];
+static u8 draw_front,draw_timer,draw_stamina[2],draw_shown[9];
 /* Scanout field of the last publication, modulo256. */
 static u8 render_tick;
 /* AVR is little endian: the display gate needs only the paused IRQ clock
@@ -115,12 +115,19 @@ static u8 draw_width[2],draw_y[2];
 static u8 draw_height[2];
 static u8 valid[2],buffer_stage[2]={255,255},full,effects_dirty;
 /* Exact sprite identity per framebuffer. The unused cache tail ends at the
- * input FIFO; frozen remapping/loader scratch occupy only its low prefix. */
+ * input FIFO; banner ink and loader scratch share the lower area. */
 typedef struct __attribute__((packed)){u16 picture;s16 x;u8 y,height,width;u32 bounds;} DrawStamp;
 _Static_assert(sizeof(DrawStamp)==11,"Framebuffer shape identity cache layout");
 DrawStamp draw_stamps[4] __asm__("mk_draw_stamps");
 __asm__(".global mk_draw_stamp_bytes\n.set mk_draw_stamp_bytes,11");
 #define buffer_stamina ((u8 (*)[2])(walk_cache+24))
+/* Captured frozen pictures use four disjoint4KiB slots above the pause
+   framebuffer in bank63. Native IDs occupy unused scratch after banner ink.
+   BSS starts them at zero (no native image has page0); loading and banners
+   never touch these bytes, so immutable pictures survive UI transitions. */
+#define ice_keys ((u16 *)(walk_cache+114))
+_Static_assert(sizeof(FATFS)+64<=114,"Banner ink overlaps frozen picture identities");
+_Static_assert(114+8<=122,"Frozen identities overlap native command ages");
 static __attribute__((noinline)) u8 StampUpdate(void *previous,const void *current){
     u8 changed=memcmp(previous,current,6)!=0;
     memcpy(previous,current,6);return changed;
@@ -248,30 +255,46 @@ SIZE_TUNED("tree-loop-im") static __attribute__((noinline)) u8 CopyDiskBank(u32 
     }
     return 0;
 }
-typedef struct {u32 source,address,bytes;} LoadPlan;
+/* All payload offsets/counts and SPI addresses fit the existing24-bit
+   carrier. Keep disk I/O itself32-bit, including its padded UZE header. */
+_Static_assert(MK_ASSET_BYTES+MK_FRONT_BYTES+MK_AUDIO_BYTES+MK_WORLD_BYTES+MK_FATALITY_BYTES+MK_BOSS_BYTES+MK_COMMERCIAL_BYTES<0x1000000UL,"Load region exceeds24-bit asset carrier");
+typedef struct {SpiAddress source,address,bytes;} LoadPlan;
+/* Full clips in the framebuffer tails load before the resident-audio flag
+   is committed. They survive every menu, pause and arena transition. */
+static const LoadPlan load_regions[] PROGMEM={
+    {0,0,MK_ASSET_BYTES},
+    {MK_ASSET_BYTES+MK_FRONT_BYTES+MK_VOICE_REGION0_DISK_OFFSET,MK_VOICE_REGION0_ADDRESS,MK_VOICE_REGION0_BYTES},
+    {MK_ASSET_BYTES+MK_FRONT_BYTES+MK_VOICE_REGION1_DISK_OFFSET,MK_VOICE_REGION1_ADDRESS,MK_VOICE_REGION1_BYTES},
+    {MK_ASSET_BYTES+MK_FRONT_BYTES,MK_AUDIO_BASE,MK_AUDIO_RESIDENT_BYTES},
+    {MK_ASSET_BYTES+MK_FRONT_BYTES+MK_AUDIO_RESIDENT_BYTES,MK_MUSIC_SLOT,MK_FIGHT_MUSIC_BYTES},
+    {MK_ASSET_BYTES+MK_FRONT_BYTES+MK_AUDIO_BYTES,MK_WORLD_SLOT,0}
+};
 SIZE_TUNED("no-split-wide-types") static __attribute__((noinline)) void LoadPlanGet(u8 frontend,u8 bank,LoadPlan *p){
-    u32 skip=0;
-    p->source=MK_ASSET_BYTES+MK_FRONT_BYTES;
+    memcpy_P(p,&load_regions[bank],sizeof *p);
     if(!bank){
-        p->source=frontend==1?MK_ASSET_BYTES:0;p->address=0;
-        p->bytes=frontend==2?0:frontend==1?MK_FRONT_BYTES:graphics_loaded?MK_FRONT_BYTES:MK_ASSET_BYTES;
-        if(frontend==1)skip=boot_loaded<p->bytes?boot_loaded:p->bytes;
-    }else if(bank==1){
-        p->address=MK_AUDIO_BASE;p->bytes=mk_audio_loaded?0:MK_AUDIO_RESIDENT_BYTES;
-        if(!mk_audio_loaded&&frontend==1&&boot_loaded>MK_FRONT_BYTES)skip=boot_loaded-MK_FRONT_BYTES;
-    }else if(bank==2){
+        if(frontend==1){p->source=MK_ASSET_BYTES;p->bytes=MK_FRONT_BYTES;}
+        else if(frontend==2)p->bytes=0;
+        else if(graphics_loaded)p->bytes=MK_FRONT_BYTES;
+    }else if(bank<4){
+        if(mk_audio_loaded)p->bytes=0;
+    }else if(bank==4){
         u8 music=mk_stage%3;
-        p->address=MK_MUSIC_SLOT;
-        p->source+=MK_AUDIO_RESIDENT_BYTES+(u32)music*MK_FIGHT_MUSIC_BYTES;
-        p->bytes=frontend==1||mk_loaded_music==music?0:MK_FIGHT_MUSIC_BYTES;
+        p->source+=(u32)music*MK_FIGHT_MUSIC_BYTES;
+        if(frontend==1||mk_loaded_music==music)p->bytes=0;
     }else{
         u8 arena=mk_stage;
-        p->address=MK_WORLD_SLOT;
         u32 start=pgm_read_dword(&mk_world_offsets[arena]);
-        p->source+=MK_AUDIO_BYTES+start;
+        p->source+=start;
         p->bytes=frontend==1||mk_world_loaded==arena?0:pgm_read_dword(&mk_world_offsets[arena+1])-start;
     }
+#if !MK_SKIP_INTRO
+    u32 skip=0;
+    if(frontend==1){
+        if(!bank)skip=boot_loaded<p->bytes?boot_loaded:p->bytes;
+        else if(bank==3&&!mk_audio_loaded&&boot_loaded>MK_FRONT_BYTES)skip=boot_loaded-MK_FRONT_BYTES;
+    }
     p->source+=skip;p->address+=skip;p->bytes-=skip;
+#endif
 }
 static u8 Load(u8 frontend){
     if(!mk_audio_loaded)graphics_loaded=0;
@@ -282,18 +305,18 @@ static u8 Load(u8 frontend){
 #endif
     if(pf_open("UMK3.UZE")!=FR_OK)return 3;
     if(fs->fsize!=61952UL+MK_ASSET_BYTES+MK_FRONT_BYTES+MK_AUDIO_BYTES+MK_WORLD_BYTES+MK_FATALITY_BYTES+MK_BOSS_BYTES+(MK_SKIP_INTRO?0:MK_COMMERCIAL_BYTES))return 4;
-    /* Walk the same four regions for sizing and copying. Keep their cache
+    /* Walk the same six regions for sizing and copying. Keep their cache
        and boot-prefetch rules together instead of duplicating32-bit math. */
     LoadPlan p;u32 total=0;
-    for(u8 bank=0;bank<4;bank++){LoadPlanGet(frontend,bank,&p);total+=p.bytes;}
+    for(u8 bank=0;bank<6;bank++){LoadPlanGet(frontend,bank,&p);total+=p.bytes;}
     u16 step=total/160+1;
-    for(u8 bank=0;bank<4;bank++){
+    for(u8 bank=0;bank<6;bank++){
         LoadPlanGet(frontend,bank,&p);
         if(p.bytes){u8 result=CopyDiskBank(p.source,p.address,p.bytes,step);if(result)return result;}
         if(!bank){if(!frontend)graphics_loaded=1;}
-        else if(bank==1)mk_audio_loaded=1;
-        else if(frontend!=1){if(bank==2)mk_loaded_music=mk_stage%3;else mk_world_loaded=mk_stage;}
+        else if(frontend!=1&&bank>=4){if(bank==4)mk_loaded_music=mk_stage%3;else mk_world_loaded=mk_stage;}
     }
+    mk_audio_loaded=1; /* Commit only after every requested region succeeded. */
     if(frontend!=1){mk_camera=(s32)StageInitial()*65536L;mk_world_tick=0;}
     /* Fights, and a stage change between rounds (2), use the stage's
      * palette; the front end uses the shared one. */
@@ -493,8 +516,8 @@ static void ActorDirty(u8 i,const DrawStamp *old,const DrawStamp *current){
         }
     }
 }
-SIZE_TUNED("no-tree-vrp,no-tree-ter") static void Prepare(void){
-    draw_camera=mk_camera>>17;draw_front=mk_front_player;draw_frozen=0;
+SIZE_TUNED("no-tree-vrp") static void Prepare(void){
+    draw_camera=mk_camera>>17;draw_front=mk_front_player;
     draw_timer=mk_timer;memcpy(draw_stamina,(const void *)mk_stamina,2);
     WorldPrepare();AudioMusic(stage%3);
     /* Only Read owns the SPI bus here. Bounds/pose preparation may outlast
@@ -507,9 +530,9 @@ SIZE_TUNED("no-tree-vrp,no-tree-ter") static void Prepare(void){
         draw_width[i]=p.width;draw_x[i]+=(flip[i]?48-p.width-p.x:p.x);
         draw_y[i]=38+p.y;
         /* One stored orientation; Span mirrors a flipped fighter. */
-        draw_address[i]=p.offset;
         SpiAddress bound_address=p.offset+(u16)(p.width/2)*p.height;
-        mk_draw_air[i]=0;
+        if(mk_action[i]==ACT_FROZEN){picture|=16384;IcePicture(i,&p);}
+        draw_address[i]=p.offset;
         s16 h=PsxUsesPropY(i)?-ProjectY(mk_prop_y[i]):mk_native_jump[i]?-ProjectY(mk_native_y[i]):mk_launch_height[i]?mk_launch_height[i]:mk_jump_height[i];
         /* Positive native Y (including the final collapse body adjustment)
            must reach scanout too. Zero elevation needs no span translation. */
@@ -522,7 +545,6 @@ SIZE_TUNED("no-tree-vrp,no-tree-ter") static void Prepare(void){
         }
         /* Invisible Smoke shows only while he reacts to a hit. */
         if((mk_invisible[i]&1)&&!mk_reaction[i])draw_height[i]=0;
-        if(mk_action[i]==ACT_FROZEN){picture|=16384;draw_frozen|=1<<i;}
         if(i!=mk_front_player)picture|=8192;
         if(draw_height[i])Read(bound_address,bounds+i*ACTOR_SPAN_BYTES,(u16)draw_height[i]*2);
         DrawStamp current={picture,draw_x[i],draw_y[i],draw_height[i],draw_width[i],bound_address};
@@ -565,8 +587,7 @@ static void Span(u8 lo,u8 hi){
         if(right<=left)continue;
         u8 bytes=(right-left)/2,*dst=row+(left-lo)/2,mirror=flip[i];
         SpiAddress a=draw_address[i]+(u16)(line-draw_y[i])*(draw_width[i]/2)+(mirror?draw_x[i]+draw_width[i]-right:left-draw_x[i])/2;
-        if(draw_frozen&(1<<i))FrozenBlit(a,dst,bytes|(mirror<<7));
-        else (mirror?WalkSpiBlitMirror:WalkSpiBlit)(a>>16,(u16)a,dst,bytes);
+        (mirror?WalkSpiBlitMirror:WalkSpiBlit)(a>>16,(u16)a,dst,bytes);
     }
     ProjectileBlit(0);
     FreezeBlit();
@@ -658,8 +679,7 @@ NORMAL_ROM(SIZE_TUNED("no-tree-sink")) int main(void){
 #else
     walk_error=CommercialPlay();
     if(walk_error){SetRenderingParameters(FIRST_RENDER_LINE,1);for(;;)WaitVsync(1);}
-    if(boot_loaded==MK_BOOT_BYTES){mk_audio_loaded=1;Read(0,walk_palette,16);}
-    else Loading(1);
+    Loading(1); /* Prefetched data does not include the two voice-tail regions. */
     boot_loaded=0;
 #endif
 frontend:

@@ -22,7 +22,7 @@ def main():
         binary=(OUT/'MK.bin').read_bytes()
         assert (RUN/'UMK3.UZE').read_bytes()[512:512+len(binary)]==binary,'ROM and linked symbols differ; rebuild the candidate before running checks'
     if options.diagnostic_program:
-        assert options.feature in ('audio_service','pause_pixels','ground_controls','render_profile','hsync_audio','round_endings','music_loops','extended','casts','paired_projectile','cyrax','legs','bike','bike_edges','liu_bike','air_slam','palette','idle','cpu_zap','cpu_move_turn','cpu_wait','cpu_hangout','cpu_turn','cpu_charge','cpu_backup','cpu_entry','cpu_rapid_boxes','human_punch_regression','cpu_rapid','cpu_native_binding','corner_juggle','reaction_phases','protection','native_height','render_roster','projectile_clipping','clone_view','bomb_view','world'),'Split diagnostic is restricted to explicit native regression fixtures'
+        assert options.feature in ('wasted_release','audio_service','pause_pixels','ground_controls','render_profile','hsync_audio','round_endings','music_loops','extended','casts','paired_projectile','cyrax','legs','bike','bike_edges','liu_bike','air_slam','palette','idle','cpu_zap','cpu_move_turn','cpu_wait','cpu_hangout','cpu_turn','cpu_charge','cpu_backup','cpu_entry','cpu_rapid_boxes','human_punch_regression','cpu_rapid','cpu_native_binding','corner_juggle','reaction_phases','protection','native_height','render_roster','projectile_clipping','clone_view','bomb_view','world','freeze_cadence'),'Split diagnostic is restricted to explicit native regression fixtures'
         shutil.copy2(options.diagnostic_program,RUN/'native-ai.hex')
     config=RUN/'config.cfg'
     config.write_text('SpiRamPagesMode=8\nRenderPath=3\nFrameMerge=0\nFrameRateLimiter=0\nAudioMasterVolume=0\n')
@@ -53,6 +53,9 @@ def main():
         # loading. Its SRAM writes are ignored until then. Reach main after
         # CRT initialization, then verify the reserve was actually planted.
         api.command(f'RUN_TO {symbols["main"]//2}');api.wait()
+        if options.feature=='frame_tail_storage':
+            from check_frame_tail_storage import seed
+            seed(api);report['frame_tails_seeded_before_initialization']=True
         if options.diagnostic_program or options.stack_probe:api.command('STACK_PROBE ON')
         stack_guard=symbols['__bss_end']&65535
         api.command(f'WRITE_MEM SRAM {stack_guard&4095} '+' '.join(['165']*16))

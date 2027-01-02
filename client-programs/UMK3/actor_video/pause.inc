@@ -7,9 +7,10 @@ static void PauseRows(u8 bank){
 }
 /* Guard the actual transaction after row construction and audio service.
  * The entry-time blanking check cannot protect a later write. */
-static void PauseWrite(u16 address,u8 bytes){
-    AudioService();AudioBusWait(bytes);
-    SpiRamWriteFrom(63,address,row,bytes);
+/* Also used by frozen-picture preparation in the disjoint bank63 tail. */
+static __attribute__((noinline)) void PauseWrite(u16 address){
+    AudioService();AudioBusWait(64);
+    SpiRamWriteFrom(63,address,row,64);
 }
 static void PauseDraw(void){
     /* Every fight palette reserves0=red,1=white,15=black. */
@@ -26,7 +27,7 @@ static void PauseDraw(void){
             }
             row[x/2]=packed;
         }
-        PauseWrite((u16)(y+32)*80+8,64);
+        PauseWrite((u16)(y+32)*80+8);
     }
 }
 #if !MK_NETWORK
@@ -34,11 +35,7 @@ static void PauseDraw(void){
 static u8 Pause(void){
     mk_capture_input=0;
     mk_paused=1;mk_pause_choice=0;AudioEffect(6);
-    for(u8 y=0;y<128;y++){
-        while(!TimeForRow())AudioService();
-        Read(((SpiAddress)walk_front<<16)+(u16)y*80,row,80);
-        PauseWrite((u16)y*80,80);
-    }
+    Bank63Copy((SpiAddress)walk_front<<16,0,160);
     PauseDraw();while(sync_phase!=0)AudioService();PauseRows(63);
     u16 last=ReadJoypad(0)|ReadJoypad(1);u8 result=0;
     for(;;){

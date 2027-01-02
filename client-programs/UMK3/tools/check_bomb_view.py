@@ -3,7 +3,8 @@ import json,re,struct
 import numpy as np
 from native_picture import asset_dir
 from native_fixture import Scene
-from check_sprite_cache import shot_cache
+from check_sprite_cache import shot_sources
+from check_actor_cache import actors
 from source_projectiles import phase
 
 
@@ -38,7 +39,7 @@ def exercise(api,symbols,reset):
             s.store('mk_projectile_x',struct.pack('<hh',camera+95,camera+220));s.store('mk_projectile_y',struct.pack('<hh',-95,-65))
             s.store('mk_bomb',b''.join(struct.pack('<hhHHBBB',camera+x,y,63001,100,age+1,face,0) for x,y,face in ((120,-70,0),(210,-25,1))))
             s.store('mk_clone',bytes(12)+struct.pack('<iiHBB',(camera+160)<<16,0,5|32768,12 if clone else 0,0));s.store('clone_first',[0])
-        drawn=s.capture(hold);camera=drawn.camera()>>16;cached,xs,ys=shot_cache(s);flags=raw('shot_draw_flip',5)
+        drawn=s.capture(hold);camera=drawn.camera()>>16;cached,xs,ys=shot_sources(s,bank);flags=raw('shot_draw_flip',5)
         if 'freeze_draw_count' in symbols:assert raw('freeze_draw_count',1)==b'\0','Unisolated native foreground effect'
         expected=s.background().copy()
         if clone:
@@ -46,12 +47,12 @@ def exercise(api,symbols,reset):
             px=((160-48)>>1)&~1;px+=48-w-dx;py=38+dy
             assert struct.unpack_from('<IBB',cached,18)==(address,w,h)
             ice=np.asarray([0,1,*([3]*13),15],np.uint8);overlay(expected,ice[unpack(address,w,h)[:,::-1]],px,py)
+        captured=actors(s,bank)
         for p in s.draw_order():
-            address=struct.unpack_from('<II',raw('draw_address',8))[p];w=raw('draw_width',2)[p];h=raw('draw_height',2)[p]
-            image=unpack(address,w,h)
-            if raw('flip',2)[p]:image=image[:,::-1]
-            if raw('draw_frozen',1)[0]&(1<<p):image=np.asarray([0,1,*([3]*13),15],np.uint8)[image]
-            overlay(expected,image,struct.unpack('<hh',raw('draw_x',4))[p],raw('draw_y',2)[p])
+            actor=captured[p];image=actor['image']
+            if actor['face']:image=image[:,::-1]
+            if actor['frozen']:image=np.asarray([0,1,*([3]*13),15],np.uint8)[image]
+            overlay(expected,image,actor['x'],actor['y'])
         spec=[(0,14,phase(4,8,5),95,-95,0),(1,14,phase(4,13,5),220,-65,1)]
         if age<=116:kind=15;picture=0 if age<2 else 1+(age-2)//3%10;drop=0
         else:kind=10;picture=(age-117)//4;drop=8

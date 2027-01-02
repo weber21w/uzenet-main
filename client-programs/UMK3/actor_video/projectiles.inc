@@ -46,6 +46,7 @@ static void ProjectilePrepare(void){
         if(clone){
             MkClone *c=&mk_clone[p];u16 image=c->picture;MkCombatPose pose;
             Read(PsxOwnAddress(1,psx_directories)+(image&0x7fff)*sizeof pose,&pose,sizeof pose);
+            IcePicture(i,&pose);
             shot_draw[i].draw.offset=pose.offset;shot_draw[i].draw.width=pose.width;shot_draw[i].draw.height=pose.height;
             left=(((s16)(c->x>>16)-(s16)(mk_camera>>16)-48)>>1)&~1;
             left+=face?48-pose.width-pose.x:pose.x;
@@ -91,7 +92,6 @@ static void ProjectileBounds(u8 *lo,u8 *hi){
         if(*lo>b[0])*lo=b[0];if(*hi<b[1])*hi=b[1];
     }
 }
-static void FrozenBlit(SpiAddress a,u8 *dst,u8 n);
 static void ProjectileBlit(u8 clones){
     /* An ordinary live shot always dirties its slot. Clean frozen copies
        still redraw over changing actors, so their pass cannot use this gate. */
@@ -102,20 +102,6 @@ static void ProjectileBlit(u8 clones){
         if(!ShotHeight(i))continue;
         u8 flags=shot_draw_flip[i],clone=(flags>>1)&1;
         if(clone!=clones)continue;
-        SpriteBlit(shot_draw+i,clone|((flags&1)<<1),i<2?shot_skip[i]:0);
-    }
-}
-static void FrozenBlit(SpiAddress a,u8 *dst,u8 n){
-    /* Loader scratch is free while the arena is resident. No extra SRAM buffer. */
-    const u8 *ice=runtime_rules+MK_RULE_ICE;
-    /* n&128 mirrors a fighter picture, like WalkSpiBlitMirror. */
-    u8 mirror=n&128;n&=127;
-    u8 *scratch=walk_cache+sizeof(FATFS);Read(a,scratch,n);
-    for(u8 j=0;j<n;j++){
-        u8 b=scratch[j];if(mirror)b=(b<<4)|(b>>4);
-        u8 h=b>>4,l=b&15,*q=dst+(mirror?n-1-j:j),d=*q;
-        if(h)d=(d&15)|(ice[h]<<4);
-        if(l)d=(d&240)|ice[l];
-        *q=d;
+        SpriteBlit(shot_draw+i,(flags&1)<<1,i<2?shot_skip[i]:0);
     }
 }

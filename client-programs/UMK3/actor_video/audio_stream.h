@@ -20,15 +20,20 @@ volatile u16 audio_boundaries,audio_effects;
 volatile u8 audio_sfx_last=255,audio_sfx_lane,audio_sfx_current[2],audio_sfx_request=255,audio_music_muted;
 static u8 audio_commercial;
 static u8 music_first,music_end,music_loop,producer_segment;
-static u32 music_pos,music_left,sfx_pos[2];
-static u16 sfx_left[2];
-typedef struct {u32 address;u16 quads;} Segment;
-typedef struct {u32 address;u16 pairs;} Effect;
-static Segment ReadSegment(u8 n){Segment s;
-#if !MK_SKIP_INTRO
-if(audio_commercial)memcpy_P(&s,&mk_commercial_segments[n],sizeof s);else
+/* SPI addresses already use24bits; segment lengths are at most65535
+ * quads. Retain their complete range without unused fourth bytes. */
+typedef struct {SpiAddress position,remaining;} MusicCursor;
+MusicCursor music_cursor __asm__("mk_music_cursor") __attribute__((externally_visible));
+_Static_assert(sizeof(MusicCursor)==2*sizeof(SpiAddress),"Music cursor wire layout");
+#define music_pos (music_cursor.position)
+#define music_left (music_cursor.remaining)
+static SpiAddress sfx_pos[2];
+#ifdef __AVR__
+__asm__(".global mk_audio_address_bytes\n.set mk_audio_address_bytes,3");
 #endif
-memcpy_P(&s,&mk_music_segments[n],sizeof s);return s;}
+static u16 sfx_left[2];
+typedef struct __attribute__((packed)){u32 address;u16 quads;} Segment;
+typedef struct {u32 address;u16 pairs;} Effect;
 void AudioSelectTrack(u8 fighter){
  audio_commercial=0;
  if(fighter>=11){music_first=255;return;}
@@ -44,13 +49,17 @@ void AudioSelectTrack(u8 fighter){
 #endif
 }
 static u8 NextSegment(u8 n){return n+1<music_end?n+1:music_loop;}
+/* Descriptors share the already-loaded audio bank with effect metadata. */
 static void MusicSegment(void){
- const u8 *s=(const u8 *)&mk_music_segments[producer_segment];
 #if !MK_SKIP_INTRO
- if(audio_commercial)s=(const u8 *)&mk_commercial_segments[producer_segment];
+ if(audio_commercial){
+  Segment s;memcpy_P(&s,&mk_commercial_segments[producer_segment],sizeof s);
+  music_pos=s.address;music_left=(u32)s.quads*4;return;
+ }
 #endif
- music_pos=pgm_read_dword(s);
- music_left=(u32)pgm_read_word(s+4)*4;
+ /* Both cursor words are24bits on AVR, just like the exported descriptor.
+    Only the foreground owns them; publish ring bytes after this read ends. */
+ AudioRead(MK_MUSIC_SEGMENT_TABLE+(u16)producer_segment*6,&music_cursor,sizeof music_cursor);
 }
 /* A single byte head store publishes only completed SPI bursts. */
 static u8 RingSpace(u8 head,u8 tail,u8 size){return tail>head?tail-head-1:size+tail-head-1;}

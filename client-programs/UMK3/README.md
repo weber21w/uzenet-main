@@ -16,6 +16,10 @@ be newer. See `RELEASE.json` when present for a verified publication receipt.
 
 ## Current changes
 
+* Frozen actors and clones cache their shaded pixels in unused SPI frame space.
+* Source-present victim voices now play on the supported ground releases and
+  Kano air throw's first bounce. Other reaction voices remain incomplete.
+
 * Sub-Zero's clone creation, destruction and victim bursts use the supplied
   twelve-picture freeze animation with three-field holds and native multipart
   centers. Captured sprites and dirty-region drawing share the projectile path.
@@ -37,8 +41,8 @@ be newer. See `RELEASE.json` when present for a verified publication receipt.
 
 Input and simulation run at 60 Hz with a 30 FPS display target. Busy scenes can
 fall below that display target. Emulator measurements show about 30 FPS at idle;
-a native clone sequence averages about 23 FPS, with its camera-moving creation
-phase around 17 FPS. Artificial simultaneous large effects are slower. These
+a native clone sequence averages about 24.4 FPS, with its camera-moving creation
+phase around 20.1 FPS. Artificial simultaneous large effects are slower. These
 figures are scoped measurements, and physical hardware remains untested.
 The three-lane audio mixer retains its 240-cycle budget. Its AVR implementation is cross-checked against
 [`tools/reference/audio_mixer.c`](tools/reference/audio_mixer.c), a portable C99
@@ -89,6 +93,11 @@ python3 tools/setup_avr_toolchain.py
 python3 tools/build.py --build-dir build/candidate --no-install
 ```
 
+To reproduce published Build8 exactly, prefix both build commands with
+`MK_LINK_SEEDS=7,17,29,30`. Its independent clean build uses those same four
+deterministic placements. Other placements may yield equivalent code with a
+different byte layout and require their own validation.
+
 The normal build defaults to the validated single LTO partition and searches
 32 deterministic linker placements; the smallest linked image is packaged.
 The output is the single padded `build/candidate/UMK3.UZE`. `make` builds and
@@ -106,7 +115,7 @@ python3 tools/build.py --build-dir build/clean-release --no-install
 make check-release-checkpoint BUILD_DIR=build/candidate CLEAN_DIR=build/clean-release
 ```
 
-The release gate verifies all 58 explicit emulator scenarios, source tests,
+The release gate verifies all 64 explicit emulator scenarios, source tests,
 linked AVR models, loading, fixed assembly timing, current source/report hashes,
 byte-identical independent export, and embedded single-file packaging. Historical
 storage checks remain optional and require their old reference builds.

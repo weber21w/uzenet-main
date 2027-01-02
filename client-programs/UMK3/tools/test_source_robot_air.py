@@ -49,7 +49,7 @@ class RobotAirSource(unittest.TestCase):
             r=recipes(self.f[5],victim,5)
             for age in range(13,r['release']):
                 self.assertEqual(r['motion'][age][1],0)
-            self.assertEqual(r['owner_flags'],4)
+            self.assertEqual(r['owner_flags'],4|16) # Native body flag plus separate voice annotation.
 
 
 if __name__=='__main__':unittest.main()

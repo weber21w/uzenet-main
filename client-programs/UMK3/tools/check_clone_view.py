@@ -9,6 +9,7 @@ from native_picture import asset_dir
 import numpy as np
 from native_fixture import Scene
 from check_sprite_cache import shot_cache
+from check_actor_cache import actors
 
 
 def exercise(api,symbols,reset):
@@ -31,7 +32,7 @@ def exercise(api,symbols,reset):
         if left>=right or top>=bottom:return
         source=image[top-y:bottom-y,left-x:right-x];target=dst[top:bottom,left:right];target[source!=0]=source[source!=0]
     def compare(objects,camera):
-        expected=s.background().copy();xs=struct.unpack('<hh',raw('draw_x',4));ys=raw('draw_y',2);ws=raw('draw_width',2);hs=raw('draw_height',2);addresses=struct.unpack('<II',raw('draw_address',8));frozen=raw('draw_frozen',1)[0]
+        expected=s.background().copy()
         slots=symbols.get('mk_shot_slots',4)
         cached,shots_x,shots_y=shot_cache(s);faces=raw('shot_draw_flip',slots)
         modern=slots==5
@@ -49,13 +50,22 @@ def exercise(api,symbols,reset):
             # viewport clipping. Clone roots and pose never use live actors.
             px=(((x>>16)-camera-48)>>1)&~1;px+=48-w-dx if face else dx
             py=38+dy+int((y>>16)*2/3)
-            assert struct.unpack_from('<IBB',cached,slot*6)==(address,w,h)
+            if 'mk_ice_keys' in symbols:
+                target=0x3f8000+(slot<<12)
+                assert struct.unpack_from('<IBB',cached,slot*6)==(target,w,h)
+                source=unpack(address,w,h);shaded=ice[source]
+                cache_bytes=((shaded[:,::2]<<4)|shaded[:,1::2]).tobytes()
+                assert api.memory('SPIRAM',target,len(cache_bytes))==cache_bytes,'Cached clone palette bytes differ from native source'
+                keys=struct.unpack('<4H',raw('mk_ice_keys',8))
+                assert keys[slot]==address>>8,'Wrong clone cache identity'
+            else:assert struct.unpack_from('<IBB',cached,slot*6)==(address,w,h)
             assert (shots_x[slot],shots_y[slot],faces[slot]&1)==(px,py,face)
             image=unpack(address,w,h);overlay(expected,ice[image[:,::-1] if face else image],px,py)
+        captured=actors(s,bank)
         for p in s.draw_order():
-            image=unpack(addresses[p],ws[p],hs[p])
-            if raw('flip',2)[p]:image=image[:,::-1]
-            overlay(expected,ice[image] if frozen&(1<<p) else image,xs[p],ys[p])
+            actor=captured[p];image=actor['image']
+            if actor['face']:image=image[:,::-1]
+            overlay(expected,ice[image] if actor['frozen'] else image,actor['x'],actor['y'])
         for p in range(2):
             address,w,h=struct.unpack_from('<IBB',cached,p*6)
             if h:

@@ -83,7 +83,7 @@ static u8 BackHeld(u8 i,u16 keys){return !!(keys&(NativeOtherRight(i)?BTN_LEFT:B
 #include "psx_combo_assets.h"
 static u8 PsxOwnSlot(u8 i);
 /* FATFS is inactive during simulation and is remounted before every load.
- * Frozen shading starts after FATFS and runs only after pose preparation. */
+ * Banner ink starts after FATFS; frozen picture IDs occupy bytes114..121. */
 _Static_assert(sizeof(PsxComboNode)==23,"Native combo rule ABI");
 static __attribute__((noinline)) const PsxComboNode *PsxComboAt(u8 i,u8 node){
     Read(PSX_COMBO_TABLE+((u16)psx_combo_starts[PsxOwnSlot(i)]+node)*23,walk_cache,23);
@@ -171,6 +171,11 @@ static void PsxGetupExit(u8 i,u16 keys,u8 entry){
 static __attribute__((noinline)) void AirQuickVoice(u8 i){
     u8 group=FighterByte(i,FIGHTER(run_sfx))-MK_RUN_VOICE_BASE;
     if(group!=MK_JUMP_SILENT_GROUP)audio_sfx_request=MK_QUICK_VOICE_BASE+group*2+(mk_game_ticks&1);
+}
+/* The native Run field already identifies this fighter's voice group. */
+static __attribute__((noinline)) void WastedVoice(u8 i,u8 lane){
+    u8 group=FighterByte(i,FIGHTER(run_sfx))-MK_RUN_VOICE_BASE;
+    AudioHit(MK_WASTED_VOICE_BASE+group*2+(mk_game_ticks&1),lane);
 }
 static void StartAction(u8 i,u8 action){
     if((action==ACT_SHOT&&mk_strike_kind[i]==16)||(action==ACT_RUSH&&(mk_strike_kind[i]>=16||FighterHas(i,FT_TELEPORT_PUNCH))))PsxFlightOrigin(i);

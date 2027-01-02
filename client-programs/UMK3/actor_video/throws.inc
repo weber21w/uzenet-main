@@ -57,7 +57,7 @@ static void CyraxSlamJump(u8 i,u8 age){
         prop_frame[t].velocity=prop_frame[i].velocity;react_edge[t]|=32;
         NativeMove(t,object_velocity[t]=object_velocity[i]);
         NativeMove(i,(mk_skill_step[i]&2)?0x19999L:-0x19999L);
-    }else if(age==throw_rule.release){NativeStop(i);mk_no_repell=64;GroundImpact(i);}
+    }else if(age==throw_rule.release){NativeStop(i);mk_no_repell=64;GroundImpact(i);WastedVoice(t,t);}
     if(age==throw_rule.release+14){FaceOther(i);PsxReactionHere(i);}
 }
 static void ThrowStart(u8 i){
@@ -216,6 +216,7 @@ static void ThrowVisit(u8 player){
             }
             if(throw_edge&4){
                 throw_edge=(throw_edge&~4)|8;throw_fraction=mk_jump_fraction[t];
+                if(throw_rule.owner_flags&PSX_WASTED_RELEASE)WastedVoice(t,1-t);
                 if(throw_rule.owner_flags&6){
                     mk_combo_hits[t]++;mk_combo_damage[t]+=throw_rule.damage;
                 }
@@ -338,9 +339,10 @@ SIZE_TUNED("no-cse-follow-jumps") static void PairedContact(u8 i,u8 blocked){
     mk_action_tick[i]=0;PsxPropLoad(i,kind);PsxPropRead(i);PsxPropVelocity(i);
 }
 static void AirSlamLand(u8 i){
-    u16 pose=prop_frame[i].pose&0xfff;
+    u16 pose=prop_frame[i].pose&0xfff;u8 first=mk_strike_kind[i]==18;
+    if(first)WastedVoice(i,1-i);
     NativeStop(i);PsxReactionHere(i);GroundImpact(i);
-    if(mk_strike_kind[i]==18){
+    if(first){
         u8 wake=mk_action_tick[i];
         if(mk_damage[0]<100&&mk_damage[1]<100){mk_damage[i]+=PsxPointDamage(i,16);mk_hits[1-i]++;}
         prop_saved[i]=pose==0xfff?prop_saved[i]:pose;

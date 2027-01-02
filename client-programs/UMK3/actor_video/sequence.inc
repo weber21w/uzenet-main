@@ -1,8 +1,8 @@
 /* GPL-3.0-or-later. SFA2 alternating scanline banner entrance/exit. */
 #include "sequence_assets.h"
 #include "psx_combo_message.h"
-static void FrozenBlit(SpiAddress a,u8 *dst,u8 n);
 static u8 span_left,span_right;
+static void PauseWrite(u16 address);
 /* Clip one packed source row (even x and width) to the span being composed. */
 /* frozen&2: a fighter picture (one stored orientation) drawn mirrored. */
 static __attribute__((noinline)) void RowBlit(SpiAddress a,s16 x,u8 width,u8 frozen){
@@ -10,10 +10,43 @@ static __attribute__((noinline)) void RowBlit(SpiAddress a,s16 x,u8 width,u8 fro
     s16 l=x>lo?x:lo,r=x+width<hi?x+width:hi;
     if(r<=l)return;
     a+=(frozen&2?x+width-r:l-x)/2;u8 *dst=row+(l-lo)/2,n=(r-l)/2;
-    if(frozen&1)FrozenBlit(a,dst,n|(frozen&2)<<6);
-    else{
-        void (*blit)(u8,u16,u8 *,u8)=frozen&2?WalkSpiBlitMirror:WalkSpiBlit;
-        blit(a>>16,(u16)a,dst,n);
+    void (*blit)(u8,u16,u8 *,u8)=frozen&2?WalkSpiBlitMirror:WalkSpiBlit;
+    blit(a>>16,(u16)a,dst,n);
+}
+/* Bank63 holds the raw pause plane below10240 and frozen pictures above
+   32768. Both copies use the same bounded, raster-guarded transactions. */
+/* Fixed64-byte chunks fit the shared raster guard and avoid variable-count
+   copy overhead. Rounded picture tails remain inside the resident asset bank;
+   they are never drawn. Each cache slot reserves a complete4096 bytes. */
+SIZE_TUNED("tree-loop-optimize,tree-loop-im") static __attribute__((noinline)) void Bank63Copy(SpiAddress source,u16 dst,u8 blocks){
+    while(blocks--){
+        AudioService();Read(source,row,64);
+        if(dst&32768){
+            /* Native freeze keeps transparent0, white1 and black15;
+               every other exported palette index becomes ice blue3. */
+            for(u8 j=0;j<64;j++){
+                u8 b=row[j],hi=b>>4,lo=b&15;
+                if(hi>1&&hi<15)hi=3;
+                if(lo>1&&lo<15)lo=3;
+                row[j]=(hi<<4)|lo;
+            }
+        }
+        PauseWrite(dst);source+=64;dst+=64;
+    }
+}
+/* Convert each captured frozen picture once; compose it with SPI blitters. */
+static __attribute__((noinline)) void IcePicture(u8 slot,MkCombatPose *restrict picture){
+    /* The exporter gives every native picture a unique nonzero start page.
+       This identity is independent of facing and survives roster changes. */
+    SpiAddress source=picture->offset;
+    u16 key=source>>8;
+    u16 base=0x8000+((u16)slot<<12);
+    picture->offset=((SpiAddress)63<<16)|base;
+    if(ice_keys[slot]!=key){
+        /* Only the foreground captures pictures. Publish the identity before
+           this synchronous copy so no registers need survive a final call. */
+        ice_keys[slot]=key;
+        Bank63Copy(source,base,((u16)(picture->width/2)*picture->height+63)/64);
     }
 }
 /* Native projectiles and foreground effects share the same9-byte image

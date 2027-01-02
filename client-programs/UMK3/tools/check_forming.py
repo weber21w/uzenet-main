@@ -3,7 +3,8 @@ import json,os,re,struct
 import numpy as np
 from native_picture import asset_dir
 from native_fixture import Scene
-from check_sprite_cache import shot_cache
+from check_sprite_cache import shot_sources
+from check_actor_cache import actors
 from source_projectiles import phase as flight_phase
 
 def exercise(api,symbols,reset):
@@ -23,7 +24,7 @@ def exercise(api,symbols,reset):
   src=image[t-y:b-y,l-x:r-x];target=dst[t:b,l:r];target[src!=0]=src[src!=0]
  def compare(drawn,r,p,age,face,extra):
   if 'freeze_draw_count' in symbols:assert raw('freeze_draw_count',1)==b'\0','Unisolated native foreground effect'
-  expected=s.background().copy();cached,xs,ys=shot_cache(s);flags=raw('shot_draw_flip',5)
+  expected=s.background().copy();cached,xs,ys=shot_sources(s,bank);flags=raw('shot_draw_flip',5)
   pose=r['program']['poses'][age] if age<len(r['program']['poses']) else None;slot=p+2
   if pose is None:assert cached[slot*6+5]==0,(r['program']['kind'],p,age,'forming object survived native delete')
   else:
@@ -37,13 +38,12 @@ def exercise(api,symbols,reset):
    a,w,h=struct.unpack_from('<IBB',cached,n*6)
    if h and flags[n]&2:
     im=unpack(a,w,h);overlay(expected,ice[im[:,::-1] if flags[n]&1 else im],xs[n],ys[n])
+  captured=actors(s,bank)
   for n in s.draw_order():
-   w,h=raw('draw_width')[n],raw('draw_height')[n];a=struct.unpack('<II',raw('draw_address',8))[n]
-   if not h:continue
-   im=unpack(a,w,h)
-   if raw('flip')[n]:im=im[:,::-1]
-   if raw('draw_frozen',1)[0]&(1<<n):im=ice[im]
-   overlay(expected,im,struct.unpack('<hh',raw('draw_x',4))[n],raw('draw_y')[n])
+   actor=captured[n];im=actor['image']
+   if actor['face']:im=im[:,::-1]
+   if actor['frozen']:im=ice[im]
+   overlay(expected,im,actor['x'],actor['y'])
   for n in range(5):
    a,w,h=struct.unpack_from('<IBB',cached,n*6)
    if not h or flags[n]&2:continue

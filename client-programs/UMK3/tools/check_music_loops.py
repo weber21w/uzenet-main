@@ -34,8 +34,8 @@ def exercise(api,symbols,reset):
             run('AudioRefill');write('spiram_adpcm_music_active',[0]);write('spiram_adpcm_music_volume',[0])
             current=info['segments'][segment];following=segment+1 if segment+1<end else loop
             nxt=info['segments'][following]
-            write('producer_segment',[segment]);write('music_pos',struct.pack('<I',current['address']+current['quads']*4-4))
-            write('music_left',struct.pack('<I',4));write('audio_music_head',[0]);write('audio_music_tail',[0])
+            write('producer_segment',[segment]);write('music_pos',struct.pack('<I',current['address']+current['quads']*4-4)[:symbols.get('mk_audio_address_bytes',4)])
+            write('music_left',struct.pack('<I',4)[:symbols.get('mk_audio_address_bytes',4)]);write('audio_music_head',[0]);write('audio_music_tail',[0])
             write('audio_music_reset_pending',[0]);run('mk_audio_refilled')
             a=current['address']-info['music_slot']+current['quads']*4-4;b=nxt['address']-info['music_slot']
             expected=packed[a:a+4]+packed[b:b+187]
