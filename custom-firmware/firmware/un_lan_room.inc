@@ -200,8 +200,8 @@ static void ulr_close_host_sockets(void) {
     ulr_started = 0u;
 }
 
-static void ulr_stop(void) {
-    ulr_close_client_sockets();
+/* Stop hosting and free the room; the saved home Wi-Fi mode stays recorded. */
+static void ulr_end_host(void) {
     ulr_close_host_sockets();
     if (ulr_host) {
         UrRoomCorePlatform pl = ulr_plat();
@@ -211,6 +211,12 @@ static void ulr_stop(void) {
         ulr_host = NULL;
         ulr_room = NULL;
     }
+    ulr_softap_active = 0u;
+}
+
+static void ulr_stop(void) {
+    ulr_close_client_sockets();
+    ulr_end_host();
     if (ulr_wifi_saved) {
         (void)esp_wifi_set_storage(WIFI_STORAGE_FLASH);
         (void)esp_wifi_set_mode(ulr_saved_wifi_mode);
@@ -218,7 +224,6 @@ static void ulr_stop(void) {
             (void)esp_wifi_connect();
         ulr_wifi_saved = 0u;
     }
-    ulr_softap_active = 0u;
     ulr_cfg_valid = 0u;
     ulr_ticket_ready = 0u;
     ulr_ticket_failed = 0u;
@@ -498,10 +503,13 @@ static int un_lan_room_begin(const uint8_t cfg[UR_CONFIG],
         return ulr_local_open_now(req, tkt_out) == 0 ? 0 : -1;
     }
 
+    bool same_game = ulr_cfg_valid && memcmp(ulr_cfg, cfg, UR_CONFIG) == 0;
     memcpy(ulr_cfg, cfg, UR_CONFIG);
     ulr_cfg_valid = 1u;
 
-    /* If already hosting from a prior AUTO promotion for the same game, reuse host! */
+    /* If already hosting from a prior AUTO promotion for the same game, reuse host!
+     * Another game has another SoftAP name and may already have a host: search again. */
+    if (ulr_mode == UNROOM_MODE_AUTO && ulr_host && !same_game) ulr_end_host();
     if (ulr_mode == UNROOM_MODE_AUTO && ulr_started && ulr_host) {
         if (ulr_host->room.used && (ulr_host->room.ended || !ulr_host->room.claimed))
             ur_core_reset(&ulr_host->room);

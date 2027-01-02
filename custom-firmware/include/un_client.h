@@ -118,6 +118,8 @@ void uc_rtt(UrLink *link,uint32_t elapsed);
 void uc_uart_metrics(UrClient *c,uint32_t now,unsigned rx,unsigned tx,unsigned queued,int paused);
 /* Transport-independent peer path: endpoints are IPv4[4], little-endian port16.
  * No key, endpoint, or Internet packet crosses the AVR interface. */
+/* Next seat to request a direct-link offer for, after `last`; 4 if there is none. */
+uint8_t ud_query_peer(const UrClient *c,uint8_t last);
 int ud_offer(UrClient *c,const uint8_t ticket[68],uint32_t now);
 void ud_reset_peer(UrClient *c,unsigned peer);
 int ud_receive(UrClient *c,const uint8_t *packet,size_t length,const uint8_t source[6],uint32_t now);

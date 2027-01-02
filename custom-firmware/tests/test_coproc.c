@@ -471,6 +471,75 @@ int main(void) {
         assert(env.last_op == COPROC_RSP_ERROR && env.last_data[0] == COPROC_ERR_UNSUPPORTED);
     }
 
+    /* 5b. Lines far longer than the screen end, and draw the part that is on it */
+    {
+        static const int16_t ends[][2] = { { 12073, 1 }, { 20000, 7 }, { 32767, 32767 }, { -20000, 9000 }, { -32768, -32768 } };
+        coproc_cmd_fb_config_t cfg; memset(&cfg, 0, sizeof(cfg));
+        cfg.width = 16; cfg.height = 16; cfg.out_fmt = COPROC_FMT_8BPP;
+        coproc_cmd_fb_read_lines_t rl = { 0, 16, COPROC_FB_PACK_RAW, 0 };
+        for (unsigned i = 0u; i < sizeof(ends) / sizeof(ends[0]); i++) {
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 14, 0, &cfg, sizeof(cfg));
+            coproc_fb_op_line_t l = { COPROC_FB_OP_LINE, 0x09, 8, 8, ends[i][0], ends[i][1] };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 15, 0, &l, sizeof(l));
+            assert(env.last_op == COPROC_RSP_ACK);
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 16, 0, &rl, sizeof(rl));
+            assert(env.last_op == COPROC_RSP_FB_LINES && env.last_len >= 256u);
+            const uint8_t *px = env.last_data + env.last_len - 256u;
+            unsigned lit = 0u;
+            for (unsigned k = 0u; k < 256u; k++) lit += px[k] == 0x09u;
+            assert(px[8 * 16 + 8] == 0x09u && lit == (ends[i][0] > 0 ? 8u : 9u));
+        }
+    }
+
+    /* 5c. A flood fill ends and stays inside the clip window, in every blend mode and packing */
+    {
+        static const uint8_t packs[] = { 0u, COPROC_FB_FLAG_PACKED_4BPP, COPROC_FB_FLAG_PACKED_2BPP };
+        for (unsigned v = 0u; v < 3u * 2u * 11u; v++) {
+            unsigned blend = v % 11u, mode = v / 11u % 2u, pack = v / 22u;
+            coproc_cmd_fb_config_t cfg; memset(&cfg, 0, sizeof(cfg));
+            cfg.width = 16; cfg.height = 16; cfg.out_fmt = COPROC_FMT_8BPP; cfg.flags = packs[pack];
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 14, 0, &cfg, sizeof(cfg));
+            struct {
+                coproc_fb_op_clear_t clear; coproc_fb_op_clip_t clip;
+                coproc_fb_op_blend_state_t blend; coproc_fb_op_flood_fill_t fill, outside;
+            } COPROC_PACKED d;
+            memset(&d, 0, sizeof(d));
+            d.clear.op = COPROC_FB_OP_CLEAR; d.clear.color = 1u;
+            d.clip.op = COPROC_FB_OP_CLIP; d.clip.x = 4; d.clip.y = 4; d.clip.w = 8u; d.clip.h = 8u;
+            d.blend.op = COPROC_FB_OP_BLEND_STATE; d.blend.mode = (uint8_t)blend;
+            d.fill.op = COPROC_FB_OP_FLOOD_FILL; d.fill.fill_color = 2u; d.fill.border_color = 3u;
+            d.fill.mode = (uint8_t)mode; d.fill.seed_x = 8; d.fill.seed_y = 8;
+            d.outside = d.fill; d.outside.seed_x = 1; d.outside.seed_y = 1;
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 15, 0, &d, sizeof(d));
+            assert(env.last_op == COPROC_RSP_ACK);
+            if (pack) continue;
+            coproc_cmd_fb_read_lines_t rl = { 0, 16, COPROC_FB_PACK_RAW, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 16, 0, &rl, sizeof(rl));
+            assert(env.last_op == COPROC_RSP_FB_LINES && env.last_len >= 256u);
+            const uint8_t *px = env.last_data + env.last_len - 256u;
+            for (unsigned k = 0u; k < 256u; k++) {
+                int in = (k & 15u) >= 4u && (k & 15u) < 12u && k / 16u >= 4u && k / 16u < 12u;
+                assert(in ? px[k] != 1u && (blend || px[k] == 2u) : px[k] == 1u);
+            }
+        }
+        coproc_fb_op_blend_state_t bs; memset(&bs, 0, sizeof(bs)); bs.op = COPROC_FB_OP_BLEND_STATE;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 15, 0, &bs, sizeof(bs));
+    }
+
+    /* 5d. BTC4 delta enlarges a previous frame that KEEP_PREV sized for a packed output format */
+    {
+        coproc_cmd_fb_config_t cfg; memset(&cfg, 0, sizeof(cfg));
+        cfg.width = 16; cfg.height = 16; cfg.out_fmt = COPROC_FMT_4BPP; cfg.flags = COPROC_FB_FLAG_KEEP_PREV;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 14, 0, &cfg, sizeof(cfg));
+        coproc_fb_op_clear_t cl; memset(&cl, 0, sizeof(cl)); cl.op = COPROC_FB_OP_CLEAR; cl.color = 9u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 15, 0, &cl, sizeof(cl));
+        coproc_cmd_fb_read_lines_t rl = { 0, 16, COPROC_FB_PACK_BTC4, COPROC_FB_READ_DELTA };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 16, 0, &rl, sizeof(rl));
+        assert(env.last_op == COPROC_RSP_FB_LINES && env.last_len == sizeof(coproc_rsp_fb_lines_t) + 2u + 16u * 4u);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 17, 0, &rl, sizeof(rl));
+        assert(env.last_op == COPROC_RSP_FB_LINES && env.last_len == sizeof(coproc_rsp_fb_lines_t) + 2u);
+    }
+
     /* 6. Internal FB + HAM4 + RLE + DIRTY_RLE (deprecated XOR_RLE rejected) */
     {
         coproc_cmd_fb_config_t cfg;
@@ -4604,6 +4673,30 @@ int main(void) {
         assert(ho[8] == 0x3Cu && ho[9] == 0x99u);
     }
 
+    /* Suite 53b: synth rates are limited to COPROC_APU_MAX_SYNTH_RATIO times the output rate */
+    {
+        static const uint32_t rates[][3] = {
+            { 15734u, 0xFFFFFFFFu, 15734u * COPROC_APU_MAX_SYNTH_RATIO },
+            { 1u, 66000u, COPROC_APU_MAX_SYNTH_RATIO },
+            { 0xFFFFFFFFu, 0xFFFFFFFFu, 0x7FFFFFFFu } };
+        for (unsigned i = 0u; i < sizeof(rates) / sizeof(rates[0]); i++) {
+            uint8_t want[40];
+            for (unsigned pass = 0u; pass < 2u; pass++) {
+                coproc_cmd_apu_config_t ac; memset(&ac, 0, sizeof(ac));
+                ac.num_voices = 1; ac.out_rate = rates[i][0]; ac.synth_rate = rates[i][pass ? 1 : 2]; ac.tick_hz = 60;
+                ac.out_fmt = COPROC_APU_OUT_MONO_U8; ac.master_vol = 255;
+                dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 36, 0, &ac, sizeof(ac));
+                assert(env.last_op == COPROC_RSP_ACK);
+                coproc_cmd_apu_render_t rc; memset(&rc, 0, sizeof(rc));
+                rc.sample_count = 32; rc.out_fmt = COPROC_APU_OUT_MONO_U8;
+                dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 37, 0, &rc, sizeof(rc));
+                assert(env.last_op == COPROC_RSP_APU_PCM && env.last_len == 36u);
+                if (pass) assert(!memcmp(want, env.last_data, 36u));
+                else memcpy(want, env.last_data, 36u);
+            }
+        }
+    }
+
     /* Suite 54: APU Compact Delta-Timestamped Pin Batch (COPROC_APU_W_PIN_BATCH = 0x13) */
     {
         coproc_cmd_apu_config_t ac; memset(&ac, 0, sizeof(ac));
@@ -5130,6 +5223,32 @@ int main(void) {
                           req_buf, (uint16_t)(sizeof(nf) + ulen));
         memcpy(&nr, env.last_data, sizeof(nr));
         assert(nr.state == COPROC_NFETCH_ST_ERR && nr.err_code == 5u);
+    }
+
+    /* With both packing flags set the screen is 2bpp everywhere, not 4bpp in a 2bpp buffer */
+    {
+        uint8_t want[COPROC_MAX_PAYLOAD]; uint16_t want_n = 0u;
+        uint8_t map[4] = { 1u, 1u, 1u, 1u }, sheet[64];
+        memset(sheet, 0, 32u); memset(sheet + 32, 0x12, 32u);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 29, 0, NULL, 0);
+        load_slot(&ctx, &env, 0, COPROC_BUF_TILEMAP, map, sizeof(map));
+        load_slot(&ctx, &env, 1, COPROC_BUF_SPRITE_SHEET, sheet, sizeof(sheet));
+        for (unsigned both = 0u; both < 2u; both++) {
+            coproc_cmd_fb_config_t cfg; memset(&cfg, 0, sizeof(cfg));
+            cfg.width = 16; cfg.height = 16; cfg.out_fmt = COPROC_FMT_2BPP;
+            cfg.flags = (uint8_t)(COPROC_FB_FLAG_PACKED_2BPP | (both ? COPROC_FB_FLAG_PACKED_4BPP : 0u));
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 14, 0, &cfg, sizeof(cfg));
+            coproc_fb_op_tilemap_4bpp_t tm; memset(&tm, 0, sizeof(tm));
+            tm.op = COPROC_FB_OP_TILEMAP_4BPP; tm.map_slot = 0u; tm.sheet_slot = 1u; tm.map_w = 2u; tm.map_h = 2u;
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 15, 0, &tm, sizeof(tm));
+            assert(env.last_op == COPROC_RSP_ACK);
+            coproc_cmd_fb_read_lines_t rl = { 0, 16, COPROC_FB_PACK_RAW, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 16, 0, &rl, sizeof(rl));
+            assert(env.last_op == COPROC_RSP_FB_LINES && env.last_len == sizeof(coproc_rsp_fb_lines_t) + 64u);
+            if (both) assert(env.last_len == want_n && !memcmp(want, env.last_data, want_n));
+            else { want_n = env.last_len; memcpy(want, env.last_data, want_n); assert(want[want_n - 1u] == 0x66u); }
+        }
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 29, 0, NULL, 0);
     }
 
     /* 51. TILEMAP_4BPP (0x21) + 4bpp/FLIP_Y sprite + collision-free 0x1E..0x22 coexistence */
