@@ -367,6 +367,26 @@ uint8_t game_is_playing(void) {
     return (g_screen == SCR_PLAY) ? 1u : 0u;
 }
 
+void game_restore_after_reconnect(void) {
+    if (g_online_coop) {
+        /* Browser Connect/Disconnect tore down the previous Room session -> reset cleanly */
+        unet_init();
+        g_online_coop = 0u;
+        g_screen = SCR_TITLE;
+        g_cur_pal = 0u;
+    }
+    if (g_screen == SCR_PLAY) {
+        cp_load_stage1_assets();
+        cp_set_palette_idx(g_cur_pal);
+        cp_music_select(g_boss_loaded ? SONG_BOSS : SONG_STAGE1, 1u);
+    } else {
+        cp_set_palette_idx(0u);
+        cp_music_select(SONG_TITLE, 1u);
+    }
+    g_hud_dirty = 1u;
+    g_prev_hud_sig = 0xFFFFu;
+}
+
 uint32_t game_state_hash(void) {
     uint32_t h = 0x811C9DC5UL;
     h = (h ^ (uint32_t)(uint16_t)g_cam_x) * 16777619UL;
@@ -1172,7 +1192,7 @@ void game_step(uint16_t p1_held, uint16_t p1_press,
             return;
         }
         uint16_t sp1 = 0u, sp2 = 0u;
-        if (!unet_exchange_step(p1_held, &sp1, &sp2)) {
+        if (!unet_exchange_step((uint16_t)(p1_held | p1_press), &sp1, &sp2)) {
             /* Waiting for partner's lockstep frame: skip sim tick cleanly! */
             return;
         }

@@ -75,6 +75,7 @@ void     game_step(uint16_t p1_held, uint16_t p1_press,
                    uint16_t p2_held, uint16_t p2_press);
 uint16_t game_build_draw_list(uint8_t *buf, uint16_t cap);
 void     game_sync_hud_text(void);
+void     game_restore_after_reconnect(void);
 uint8_t  game_is_playing(void);
 uint32_t game_state_hash(void);
 

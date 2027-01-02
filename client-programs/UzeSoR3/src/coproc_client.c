@@ -948,12 +948,11 @@ uint8_t cp_init_and_load_pack(void) {
     return cp_configure_session();
 }
 
-uint8_t cp_upgrade_to_pa7_online(void) {
-    if (g_pa7_online) return 1u;
+uint8_t cp_reconnect_transport(uint8_t force_reopen) {
+    if (!force_reopen && g_pa7_online) return 1u;
 
-    /* Pause video/audio/RX ISR cleanly while upgrading offline standalone coproc -> PA7 online mux.
-     * Lets web-emulator users load STOFRAGE.UZE first, then click "Connect online" / "Play as guest",
-     * then choose 2P UZENET without reloading the ROM! */
+    /* Pause video/audio/RX ISR cleanly while re-entering PA7 online mux or offline standalone.
+     * Handles uzenet.us web emulator Connect online / Play as guest / Disconnect resets cleanly! */
     cli();
     g_video_enable = 0u;
     g_audio_enable = 0u;
@@ -961,13 +960,14 @@ uint8_t cp_upgrade_to_pa7_online(void) {
     g_uart_rx_head = 0u;
     g_uart_rx_tail = 0u;
     g_wr_row_ready = 0u;
+    g_pa7_online = 0u;
 
-    /* Exit standalone coprocessor cleanly before PA7 trigger pulse */
+    /* Exit standalone coprocessor cleanly before PA7 trigger pulse (no-op if already reset) */
     cp_send_pkt(0xFFu, UCP_FLAG_NO_ACK, NULL, 0u);
     _delay_ms(6);
 
     if (!cp_try_pa7_enter()) {
-        /* Still offline -> restore standalone coprocessor session seamlessly */
+        /* Offline -> restore standalone coprocessor session seamlessly */
         (void)ucp_boot_open_exact(UCP_BAUD_1790K, 12288u, 0u, NULL);
     }
 
@@ -978,6 +978,10 @@ uint8_t cp_upgrade_to_pa7_online(void) {
     g_video_enable = 1u;
     sei();
     return g_pa7_online;
+}
+
+uint8_t cp_upgrade_to_pa7_online(void) {
+    return cp_reconnect_transport(0u);
 }
 
 static uint8_t cp_configure_session(void) {

@@ -131,7 +131,7 @@ def verify_rom_header_and_id():
     build_no = struct.unpack_from("<I", blob, idx + 16)[0]
     print(f"[ROM_HDR] size={len(blob)}B icon=256B OK room_rom_id={rom_id} build={build_no}")
     assert rom_id == "UZSOR301", f"Unexpected room_rom_id: {rom_id}"
-    assert build_no == 3, f"Expected build=3, got {build_no}"
+    assert build_no == 4, f"Expected build=4, got {build_no}"
 
 
 def main():

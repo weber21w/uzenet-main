@@ -98,6 +98,7 @@ uint8_t cp_in_safe_vblank(void);
 /* Unified PA7 0x7E UzeNet Room framing over the same 1.79 Mbaud UART */
 uint8_t cp_is_pa7_online(void);
 uint8_t cp_upgrade_to_pa7_online(void);
+uint8_t cp_reconnect_transport(uint8_t force_reopen);
 void    cp_net_send_7e(uint8_t type, const uint8_t *payload, uint8_t len);
 void    cp_net_poll_rx(void);
 void    cp_net_wait_reply(const volatile uint8_t *pending_flag, uint8_t max_ms);

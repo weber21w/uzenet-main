@@ -15,11 +15,11 @@
 #include "uzenet_coop.h"
 #include "game.h"
 
-/* Embedded 20-byte UzeNet ROM identity (UZROMID1 | UZSOR301 | build=3) */
+/* Embedded 20-byte UzeNet ROM identity (UZROMID1 | UZSOR301 | build=4) */
 static const uint8_t k_uzesor3_rom_id[20] PROGMEM __attribute__((used)) = {
     'U','Z','R','O','M','I','D','1',
     'U','Z','S','O','R','3','0','1',
-    0x03u, 0x00u, 0x00u, 0x00u
+    0x04u, 0x00u, 0x00u, 0x00u
 };
 
 #define SYNC_PORT        PORTB
@@ -149,10 +149,10 @@ static void pad_poll_both(void) {
     }
     if (b1 == 0x0FFFu) b1 = 0u;
     if (b2 == 0x0FFFu) b2 = 0u;
-    g_p1_press = (uint16_t)(b1 & ~g_p1_prev);
+    g_p1_press |= (uint16_t)(b1 & ~g_p1_prev);
     g_p1_prev  = b1;
     g_p1_held  = b1;
-    g_p2_press = (uint16_t)(b2 & ~g_p2_prev);
+    g_p2_press |= (uint16_t)(b2 & ~g_p2_prev);
     g_p2_prev  = b2;
     g_p2_held  = b2;
 }
@@ -201,7 +201,15 @@ int main(void) {
     g_video_enable = 0u;
     g_audio_enable = 0u;
 
-    if (!cp_init_and_load_pack()) {
+    uint8_t boot_ok = 0u;
+    for (uint8_t tries = 0u; tries < 4u; tries++) {
+        g_boot_err = 0u;
+        if (cp_init_and_load_pack()) {
+            boot_ok = 1u;
+            break;
+        }
+    }
+    if (!boot_ok) {
         /* Solid red error diagnostic tint if ESP8266 Coprocessor or SD asset pack missing */
         for (uint16_t i = 0; i < 256u; i++) g_pal_hi[i] = 0x07u;
         g_video_enable = 1u;
@@ -212,6 +220,8 @@ int main(void) {
     /* 4. Re-ensure SPI RAM is in clean sequential mode after any SD transfer, then enable video! */
     spiram_hw_init();
     pad_poll_both(); /* Prime controller baseline before enabling interrupts */
+    g_p1_press = 0u;
+    g_p2_press = 0u;
     unet_init();
     game_init();
     g_video_enable = 1u;
@@ -225,19 +235,38 @@ int main(void) {
     }
     next_vb = (uint8_t)(g_vb_start_cnt + 2u);
 
-    /* 6. Locked 30.00 FPS main loop (1 game frame = 2 NTSC fields = 33.37 ms) */
+    /* 6. Main loop with 60 Hz latched edge sampling + auto-recovery on browser Connect/Disconnect */
+    uint8_t cp_fail_streak = 0u;
+    uint8_t last_pad_vb = g_vb_start_cnt;
     for (;;) {
         cp_net_poll_rx();
         pad_poll_both();
-        game_step(g_p1_held, g_p1_press, g_p2_held, g_p2_press);
+        uint16_t p1p = g_p1_press, p2p = g_p2_press;
+        g_p1_press = 0u;
+        g_p2_press = 0u;
+        game_step(g_p1_held, p1p, g_p2_held, p2p);
         game_sync_hud_text();
 
         uint16_t dlen = game_build_draw_list(g_draw_buf, sizeof(g_draw_buf));
-        cp_draw_and_stream_frame(g_draw_buf, dlen, game_is_playing());
+        if (!cp_draw_and_stream_frame(g_draw_buf, dlen, game_is_playing())) {
+            if (++cp_fail_streak >= 2u) {
+                cp_fail_streak = 0u;
+                (void)cp_reconnect_transport(1u);
+                game_restore_after_reconnect();
+                next_vb = (uint8_t)(g_vb_start_cnt + 2u);
+                continue;
+            }
+        } else {
+            cp_fail_streak = 0u;
+        }
 
-        /* Pace cleanly to 30.00 FPS and flip FB_front <-> FB_back ONLY inside VBlank! */
+        /* Pace cleanly and sample pad edges once per VBlank so brief web key taps never drop! */
         while ((int8_t)(g_vb_start_cnt - next_vb) < 0 || !cp_in_safe_vblank()) {
             cp_net_poll_rx();
+            if (g_vb_start_cnt != last_pad_vb) {
+                last_pad_vb = g_vb_start_cnt;
+                pad_poll_both();
+            }
             if (cp_in_safe_vblank()) cp_service_audio();
         }
         g_fb_front_idx ^= 1u;
