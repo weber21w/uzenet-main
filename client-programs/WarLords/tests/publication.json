@@ -1,0 +1,18 @@
+{
+  "published": true,
+  "catalog_id": 138,
+  "room_rom_id": "WARLORD2",
+  "build": 2,
+  "version": "1.1",
+  "sha256": "c9cff68c0a8cbe51aea6d7fa8ea1ca83048a839f0bb2ebf83960eb8051773c0b",
+  "file_size": 90456,
+  "play_url": "https://uzenet.us/try/?rom=WARLORD2",
+  "download_url": "https://uzenet.us/api/roms/138/download",
+  "public_download_sha256_verified": true,
+  "browser_local_gameplay_verified": true,
+  "browser_arenas_verified": [
+    "classic",
+    "neo"
+  ],
+  "browser_public_multiplayer_verified": false
+}

@@ -1,0 +1,187 @@
+/* Created with Uzebox Patch Studio 0.0.2 */
+const char patch00[] PROGMEM = {//sheild 1
+  0, PC_ENV_SPEED, -4,
+  0, PC_LOOP_START, 3,
+  0, PC_PITCH, 60+12,
+  1, PC_PITCH, 50+12,
+  1, PC_PITCH, 40+12,
+  1, PC_PITCH, 30+12,
+  0, PC_ENV_SPEED, -17,
+  0, PC_WAVE, 5,
+  1, PC_LOOP_END, 0,
+  0, PC_ENV_SPEED, -19,
+  0, PC_WAVE, 9,
+  4, PC_NOTE_CUT, 0,
+  0, PATCH_END,
+};
+const char patch01[] PROGMEM = {//block 1
+  0, PC_ENV_SPEED, -4,
+  0, PC_LOOP_START, 3,
+  0, PC_PITCH, 60,
+  1, PC_PITCH, 50,
+  1, PC_PITCH, 40,
+  1, PC_PITCH, 30,
+  0, PC_ENV_SPEED, -17,
+  0, PC_WAVE, 5,
+  1, PC_LOOP_END, 0,
+  0, PC_ENV_SPEED, -19,
+  0, PC_WAVE, 9,
+  4, PC_NOTE_CUT, 0,
+  0, PATCH_END,
+};
+const char patch02[] PROGMEM = {//shield/block 2
+  0, PC_ENV_SPEED, -4,
+  0, PC_LOOP_START, 3,
+  0, PC_PITCH, 60-12,
+  1, PC_PITCH, 50-12,
+  1, PC_PITCH, 40-12,
+  2, PC_PITCH, 30-12,
+  0, PC_ENV_SPEED, -6,
+  0, PC_WAVE, 5,
+  1, PC_LOOP_END, 0,
+  0, PC_ENV_SPEED, -19,
+  0, PC_WAVE, 9,
+  8, PC_NOTE_CUT, 0,
+  0, PATCH_END,
+};
+const char patch03[] PROGMEM = {//sheild 3
+  0, PC_ENV_SPEED, -32,
+  0, PC_NOISE_PARAMS, 123,
+  1, PC_NOISE_PARAMS, 44,
+  2, PC_NOISE_PARAMS, 63,
+  3, PC_NOISE_PARAMS, 1,
+  0, PC_ENV_SPEED, -22,
+  1, PC_NOISE_PARAMS, 5,
+  1, PC_NOISE_PARAMS, 3,
+  1, PC_NOISE_PARAMS, 1,
+  2, PC_NOTE_CUT, 0,
+  0, PATCH_END,
+};
+const char patch04[] PROGMEM = {//block 3
+  0, PC_NOISE_PARAMS, 222,
+  1, PC_NOISE_PARAMS, 234,
+  2, PC_NOISE_PARAMS, 63,
+  3, PC_NOISE_PARAMS, 1,
+  0, PC_ENV_SPEED, -12,
+  1, PC_NOISE_PARAMS, 5,
+  1, PC_NOISE_PARAMS, 3,
+  1, PC_NOISE_PARAMS, 1,
+  2, PC_NOTE_CUT, 0,
+  0, PATCH_END,
+};
+
+//vaus explodes 1/2
+const char patch05[] PROGMEM ={	
+0,PC_WAVE,5, 
+0,PC_ENV_SPEED,-1, 
+
+
+0,PC_PITCH,67,
+0,PC_LOOP_START,10,
+1,PC_NOTE_DOWN,4,
+0,PC_LOOP_END,0,
+
+2,PC_ENV_VOL,100,
+0,PC_PITCH,60,
+0,PC_LOOP_START,10,
+1,PC_NOTE_DOWN,4,
+0,PC_LOOP_END,0,
+
+2,PC_ENV_VOL,70,
+0,PC_PITCH,60,
+0,PC_LOOP_START,10,
+1,PC_NOTE_DOWN,4,
+0,PC_LOOP_END,0,
+
+2,PC_ENV_VOL,40,
+0,PC_PITCH,60,
+0,PC_LOOP_START,10,
+1,PC_NOTE_DOWN,4,
+0,PC_LOOP_END,0,
+
+2,PC_ENV_VOL,20,
+0,PC_PITCH,60,
+0,PC_LOOP_START,10,
+1,PC_NOTE_DOWN,4,
+1,PC_LOOP_END,0,
+ 
+1,PC_NOTE_CUT,0,
+0,PATCH_END 
+};
+
+//vaus explodes 2/2
+const char patch06[] PROGMEM ={	
+
+0,PC_WAVE,3,
+0,PC_ENV_SPEED,-1, 
+
+0,PC_PITCH,65,
+0,PC_LOOP_START,9,
+1,PC_NOTE_DOWN,4,
+0,PC_LOOP_END,0,
+
+0,PC_PITCH,60,
+3,PC_ENV_VOL,100,
+0,PC_LOOP_START,9,
+1,PC_NOTE_DOWN,4,
+0,PC_LOOP_END,0,
+
+0,PC_PITCH,55,
+3,PC_ENV_VOL,80,
+0,PC_LOOP_START,9,
+1,PC_NOTE_DOWN,4,
+0,PC_LOOP_END,0,
+
+0,PC_PITCH,50,
+3,PC_ENV_VOL,50,
+0,PC_LOOP_START,9,
+1,PC_NOTE_DOWN,4,
+1,PC_LOOP_END,0,
+
+0,PC_PITCH,45,
+3,PC_ENV_VOL,40,
+0,PC_LOOP_START,9,
+1,PC_NOTE_DOWN,4,
+1,PC_LOOP_END,0,
+
+0,PC_PITCH,40,
+3,PC_ENV_VOL,20,
+0,PC_LOOP_START,9,
+1,PC_NOTE_DOWN,4,
+2,PC_LOOP_END,0,
+
+1,PC_NOTE_CUT,0,
+0,PATCH_END 
+};
+
+//Victory
+const char patch42[] PROGMEM ={	
+0,PC_ENV_VOL,0,
+4,PC_WAVE,1,
+0,PC_ENV_VOL,0xff,
+0,PC_TREMOLO_LEVEL,0x90,     
+0,PC_TREMOLO_RATE,60, 
+0,PC_ENV_SPEED,-5,
+1,PC_PITCH,80,
+5,PC_NOTE_UP,5, 
+6,PC_NOTE_UP,5, 
+7,PC_NOTE_UP,5, 
+8,PC_NOTE_UP,5, 
+9,PC_NOTE_UP,5, 
+10,PC_NOTE_UP,5, 
+11,PC_NOTE_CUT,0,
+0,PATCH_END 
+
+
+};
+const struct PatchStruct patches[] PROGMEM = {
+  {0, NULL, patch00, 0, 0},
+  {0, NULL, patch01, 0, 0},
+  {0, NULL, patch02, 0, 0},
+  {1, NULL, patch03, 0, 0},
+  {1, NULL, patch04, 0, 0},
+  {0, NULL, patch05, 0, 0},
+  {0, NULL, patch06, 0, 0},
+};
+#define PATCH00 0
+#define PATCH01 1

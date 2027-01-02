@@ -1,5 +1,10 @@
 # Local client development
 
+`WarLords/` offers Classic corner castles and Neo side forts, local bots, and
+four-player UzeNet with one or two local players per console, joypads or SNES
+mice, per-ball defender authority and synchronized fort damage. Download only
+the single padded `.uze`; see [WarLords/README.md](WarLords/README.md).
+
 `UMK3/` contains the eight-fighter Uzebox port with source-derived movement,
 collision, reactions and combos, local CPU/versus play, and audio on every
 HSync. Copy only the single padded `UMK3.UZE` from the Uzenet catalog to SD;

@@ -1,0 +1,9 @@
+/default/*
+!/default/Makefile
+!/default/WarLords.uze
+/data/payload.bin
+__pycache__/
+*.pyc
+core
+
+/data/network_compat.h

@@ -1,0 +1,18 @@
+{
+  "source": "User-provided Warlords (1981) (Atari).zip",
+  "cartridge_bytes": 4096,
+  "cartridge_sha256": "9baaaa1fda31bfb5a307ed8b8e14ed7972f6f2a01e188edccae65fbf80c0433a",
+  "reference_scope": [
+    "four corner castles",
+    "shield movement around the two exposed castle faces",
+    "protect the lord behind destructible courses"
+  ],
+  "port_features": [
+    "shared improved ricochet aiming and contacts",
+    "beveled shield turn",
+    "joypad and proportional mouse input",
+    "four-player defensive ball authority",
+    "two local seats per network console"
+  ],
+  "reference_cartridge_embedded": false
+}
