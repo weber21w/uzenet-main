@@ -5,6 +5,7 @@ from pathlib import Path
 R=Path(__file__).resolve().parents[1];F=R.parent/'custom-firmware';G=R.parent/'client-programs/DoomNew'
 sys.path.insert(0,str(F/'tests'))
 from test_relay_e2e import cert,read_record,run
+from uv3_wire import PACKET_MAX,address,wire
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--map',default='E1M1',choices=('E1M1','MAP01','MAP07','MAP32','GDM03','DW501'))
@@ -52,27 +53,26 @@ def main():
             c=clients[i];c['tag']=(c['tag']+1)&255;reply=buf(26);data=bytes([c['tag'],opcode])+payload
             n=lib.probe_command(i,48,data,len(data),now,reply);assert n>=3
             v=reply.raw[:n];assert not(v[2]&0x30),(i,opcode,list(v));return v
-        def packet_size(p):
-            stride=16 if p[4] in (3,8,0x84,0x42) and (p[23]&63)>2 else 8
-            return 40+stride*(1+(p[23]>>6))
-        def destination(p):return (socket.inet_ntoa(p[:4]),int.from_bytes(p[4:6],'little'))
         def pump(i):
             c=clients[i];udp=c['udp']
             for _ in range(64):
-                try:p,source=udp.recvfrom(100)
+                try:p,source=udp.recvfrom(PACKET_MAX)
                 except BlockingIOError:break
                 if source[1]==port:lib.probe_receive(i,p,len(p),now)
                 else:lib.probe_direct_receive(i,p,len(p),socket.inet_aton(source[0])+struct.pack('<H',source[1]),now)
-            lib.probe_tick(i,now);p=buf(72);target=buf(6)
-            if lib.probe_next(i,now,p):
-                raw=p.raw[:packet_size(p.raw)];udp.sendto(raw,('127.0.0.1',port))
+            lib.probe_tick(i,now);p=buf(PACKET_MAX);target=buf(6)
+            n=lib.probe_next(i,now,p)
+            if n:
+                raw=wire(p,n);udp.sendto(raw,('127.0.0.1',port))
                 for peer in range(4):
-                    direct=buf(72)
-                    if lib.probe_direct_input(i,peer,raw,now,direct,target):udp.sendto(direct.raw[:packet_size(direct.raw)],destination(target.raw))
-            if lib.probe_pacing_next(i,now,p,target):udp.sendto(p.raw[:packet_size(p.raw)],destination(target.raw))
-            if lib.probe_oob_next(i,now,p,target):udp.sendto(p.raw[:packet_size(p.raw)],destination(target.raw))
+                    direct=buf(PACKET_MAX);n=lib.probe_direct_input(i,peer,raw,now,direct,target)
+                    if n:udp.sendto(wire(direct,n),address(target.raw))
+            for following in (lib.probe_pacing_next,lib.probe_oob_next):
+                n=following(i,now,p,target)
+                if n:udp.sendto(wire(p,n),address(target.raw))
             for peer in range(4):
-                if lib.probe_direct_next(i,peer,now,p,target):udp.sendto(p.raw[:packet_size(p.raw)],destination(target.raw))
+                n=lib.probe_direct_next(i,peer,now,p,target)
+                if n:udp.sendto(wire(p,n),address(target.raw))
             if now-c['lookup_at']>=200:
                 c['lookup_at']=now;peer=c['lookup']%4;c['lookup']+=1
                 if peer!=c['ticket'][22]:
