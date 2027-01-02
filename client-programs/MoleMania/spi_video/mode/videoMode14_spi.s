@@ -59,7 +59,7 @@ live_render:
     sbci r17,255
     sts live_frames,r16
     sts live_frames+1,r17
-    WAIT r16,1447
+    WAIT r16,1446
     clr r2
     ldi r16,1
     mov r3,r16
@@ -69,7 +69,7 @@ live_render:
     ldi r17,hi8(attributes)
     movw r4,r16
     ldi r16,0
-    ldi r17,0x20
+    lds r17,live_framebuffer /* high byte: which of the two pictures */
     movw r6,r16
     ldi r16,SCREEN_TILES_V*8
     mov r8,r16

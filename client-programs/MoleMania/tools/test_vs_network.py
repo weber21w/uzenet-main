@@ -6,7 +6,7 @@ No external network is used. The companion AVR test covers physical UART timing.
 import ctypes as C,json,subprocess
 from pathlib import Path
 R=Path(__file__).resolve().parents[1];D=R/'build/vs-network-host';D.mkdir(parents=True,exist_ok=True)
-F=Path('/mnt/c/uzenet-master/custom-firmware')
+F=R.parents[1]/'custom-firmware'
 (D/'uzebox.h').write_text("""#pragma once
 #include <stdint.h>
 uint16_t GetVsyncCounter(void);
@@ -30,7 +30,7 @@ uint8_t UartUnreadCount(void){return (ih-it)&63;}
 uint8_t IsUartRxBufferEmpty(void){return ih==it;}uint8_t IsUartTxBufferEmpty(void){return oh==ot;}
 void um_drive(uint8_t low){(void)low;}uint8_t um_pin(void){return pin;}
 void un_put(uint8_t b){(void)b;}
-void HostReset(void){memset(&net,0,sizeof(net));clock_tick=started=0;pin=1;MoleNetBegin();}
+void HostReset(void){memset(&net,0,sizeof(net));um_session_reusable=1;clock_tick=started=0;pin=1;MoleNetBegin();}
 void HostRx(uint8_t b){uint8_t next=(ih+1)&63;if(next!=it){input[ih]=b;ih=next;}else __builtin_trap();}
 int HostTx(void){if(ot==oh)return -1;uint8_t b=output[ot];ot=(ot+1)&7;return b;}
 unsigned HostSerial(void){return net.serial.phase;}
@@ -59,7 +59,7 @@ void HostTick(uint16_t pad){
 """)
 def run(*args):subprocess.run(list(map(str,args)),cwd=R,check=True)
 run('cc','-std=c99','-O2','-fPIC','-shared','-I'+str(F/'include'),*[F/'src'/('un_'+n+'.c') for n in ('wire','endpoint','services','game','client','direct','relay','pace','oob')],F/'tests/relay_crypto.c',R/'tools/vs_peer_fixture.c','-lcrypto','-o',D/'peer.so')
-for i in range(2):run('cc','-std=c99','-O2','-fPIC','-shared','-Wl,-Bsymbolic','-I'+str(D),'-I'+str(R),'-I'+str(R/'net'),D/'host.c',R/'net/mole_uart.c',R/'net/un_minimal.c',R/'net/un_wire.c',R/'vs_game.c','-o',D/f'host{i}.so')
+for i in range(2):run('cc','-std=c99','-O2','-DUN_MINIMAL_STREAM_EXTENSIONS=1','-fPIC','-shared','-Wl,-Bsymbolic','-I'+str(D),'-I'+str(R),'-I'+str(R/'net'),D/'host.c',R/'net/mole_uart.c',R/'net/un_minimal.c',R/'net/un_wire.c',R/'vs_game.c','-o',D/f'host{i}.so')
 peer=C.CDLL(str(D/'peer.so'));clients=[C.CDLL(str(D/f'host{i}.so')) for i in range(2)]
 def record(kind,payload):
  data=bytes([kind])+bytes(payload);crc=0
@@ -70,15 +70,16 @@ def record(kind,payload):
 def inject(c,data):
  for b in data:c.HostRx(b)
 at=[b'+++',b'AT\r\n',b'AT+UART_CUR=57600,8,1,0,0\r\n',b'AT\r\n',b'AT+CIPSEND\r\n']
-now=0;steps=[0,0];buf=[bytearray(),bytearray()];caps=[False,False]
+now=0;steps=[5,5];buf=[bytearray(),bytearray()];caps=[False,False]
 def reset():
  global now,steps,buf,caps
- peer.fixture_reset();now=0;steps=[0,0];buf=[bytearray(),bytearray()];caps=[False,False]
+ peer.fixture_reset();now=0;steps=[5,5];buf=[bytearray(),bytearray()];caps=[False,False]
  for c in clients:c.HostReset()
-def tick(pads=(0,0),drop=None,corrupt=None,mute=False):
+def tick(pads=(0,0),drop=None,corrupt=None,mute=False,stalled=None):
  global now
  now+=17
  for i,c in enumerate(clients):
+  if i==stalled:continue
   c.HostTick(pads[i])
   while (b:=c.HostTx())>=0:
    if steps[i]<5:
@@ -94,7 +95,7 @@ def tick(pads=(0,0),drop=None,corrupt=None,mute=False):
  for i,c in enumerate(clients):
   data=[]
   while (b:=peer.fixture_take(i))>=0:data.append(b)
-  if data and not mute:
+  if data and not mute and i!=stalled:
    if drop==i:did_drop=True;continue
    if corrupt==i and len(data)>5:data[3]^=1;did_corrupt=True
    inject(c,data)
@@ -105,37 +106,44 @@ def connect():
   tick()
   if all(c.HostPhase()==4 for c in clients):return
  raise AssertionError('matching failed')
-connect();lost=bad=wrapped=False;tags=[c.HostTag() for c in clients];states={};paired=0
+connect();lost=bad=0;states={};paired=0
 for field in range(1800):
  frames=[c.HostFrame() for c in clients]
- drop=0 if min(frames)>70 and not lost and peer.fixture_opcode(0)==3 else None
- corrupt=1 if min(frames)>160 and not bad and peer.fixture_opcode(1)==3 else None
- # The endpoints retain replies; repeated lost/corrupt deliveries stop after
- # one field. Identical-tag retries must recover without double simulation.
+ drop=0 if min(frames)>70 and lost<12 and field%3==0 else None
+ corrupt=1 if min(frames)>160 and bad<12 and field%3==1 else None
+ # Input events are streamed, not acknowledged one by one. Lost and corrupt
+ # deliveries must be repaired by later events without double simulation.
  dl,dc=tick((256 if field%40<10 else 0,256 if field%40<10 else 0),drop,corrupt)
- lost|=dl;bad|=dc
- for i,c in enumerate(clients):
-  t=c.HostTag();wrapped|=t<tags[i];tags[i]=t
+ lost+=dl;bad+=dc
  for i,c in enumerate(clients):
   assert c.HostPhase()!=5
   f=c.HostFrame();h=c.HostHash()
   if f in states and i!=states[f][0]:assert h==states[f][1],(field,f,'hash divergence');paired+=1
   else:states[f]=(i,h)
  if min(c.HostFrame() for c in clients)>420:break
-assert lost and bad and wrapped and peer.fixture_forced_wait() and paired>300 and all(peer.fixture_checks(i)>=3 for i in range(2))
-# Withhold every endpoint response. Pending RUN waits stop the game before
-# the bounded five-second session timeout, and errors cannot expose old pads.
+assert lost==12 and bad==12 and paired>300 and all(peer.fixture_checks(i)>=3 for i in range(2))
+# One player stalls for over seven seconds while both modules keep talking: the
+# other waits without an error, and the match goes on afterwards.
+waiting=clients[0].HostFrame()
+for _ in range(440):
+ tick(stalled=1)
+ assert clients[0].HostPhase()==4
+assert clients[0].HostFrame()<=waiting+8
+for _ in range(120):tick()
+assert all(c.HostPhase()==4 and c.HostFrame()>waiting+60 for c in clients)
+# Withhold every endpoint response: play must stop, never run on old pads, and
+# report the silent module after five seconds (error 3), not before.
 frames=[c.HostFrame() for c in clients]
-for _ in range(340):tick(mute=True)
+for field in range(340):
+ tick(mute=True)
+ if field<280:assert all(c.HostPhase()==4 for c in clients),field
 assert all(c.HostPhase()==5 for c in clients)
 assert all(c.HostFrame()<=f+1 for c,f in zip(clients,frames))
-# A syntactically valid but wrong-sized RUN is rejected, rather than read
+# A syntactically valid but wrong-sized input event is rejected, not read
 # beyond its payload or treated as neutral remote input.
 connect()
-for _ in range(30):
- tick()
- if clients[0].HostPending():break
-inject(clients[0],record(0xb1,[clients[0].HostTag(),0x80,0,0,0]))
+for _ in range(30):tick()
+inject(clients[0],record(0xb7,[0x80,0,0,0]))
 clients[0].HostTick(0);assert clients[0].HostPhase()==5
 # Divergent gameplay reaches real CHECK services and terminates both clients.
 connect()
@@ -157,5 +165,5 @@ for _ in range(300):
  assert all(c.HostPhase()!=5 for c in clients)
 assert all(c.HostPhase()==7 for c in clients)
 assert all(peer.fixture_barriers(i)>=2 for i in range(2))
-report=dict(passed=True,exit_barrier=True,paired_states=paired,lost_reply=True,corrupt_crc=True,tag_wrap=wrapped,check_wait=True,peer_timeout=True,malformed_run=True,checksum_divergence=True)
+report=dict(passed=True,exit_barrier=True,paired_states=paired,lost_events=lost,corrupt_events=bad,stalled_player_waits=True,silent_module_stops_play=True,malformed_event=True,checksum_divergence=True)
 (D/'verification.json').write_text(json.dumps(report,indent=2)+'\n');print('PASS UzeNet faults:',json.dumps(report))

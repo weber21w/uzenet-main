@@ -14,8 +14,8 @@ static void DrawSprite(const struct MoleSprite *s) {
     if (sx>248) sx-=256;
     if (sy>248) sy-=256;
     if (sx>=160 || sy>=144 || sx<=-8 || sy<=-8) return;
-    if (s->tileIndex>=sprite_count) { Fail(8); return; }
-    uint16_t address=SPRITE_ATLAS+((uint16_t)(s->flags&3)*sprite_count+s->tileIndex)*MOLE_SPI_SPRITE_BYTES;
+    if (s->tileIndex>=MOLE_SPI_SPRITE_COUNT) { Fail(8); return; }
+    uint16_t address=SPRITE_ATLAS+((uint16_t)(s->flags&3)*MOLE_SPI_SPRITE_COUNT+s->tileIndex)*MOLE_SPI_SPRITE_BYTES;
     SpiRamReadInto(0,address,staging,32);
     uint8_t left=sx<0?0:sx, right=sx+8>160?160:sx+8;
     uint8_t top=sy<0?0:sy, bottom=sy+8>144?144:sy+8;

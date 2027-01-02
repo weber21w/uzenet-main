@@ -4,9 +4,9 @@
 #include "vs_view.h"
 #include "net/mole_network.h"
 #include "data/vs_graphics.inc"
-static uint8_t scene,paint,last_phase;
+static uint8_t scene,paint,last_phase,leaving;
 static void glyph(uint8_t x,uint8_t y,char ch){
- if(!(paint&2))return;
+ if(!paint)return;
  uint8_t i;
  if(ch>='A' && ch<='Z')i=ch-'A'+1;
  else if(ch>='0' && ch<='9')i=ch-'0'+27;
@@ -17,60 +17,53 @@ static void glyph(uint8_t x,uint8_t y,char ch){
 }
 static void text(uint8_t x,uint8_t y,const char *p){char c;while((c=pgm_read_byte(p++)) && x<20)glyph(x++,y,c);}
 static void number(uint8_t x,uint8_t y,uint8_t n){glyph(x,y,'0'+n/10);glyph(x+1,y,'0'+n%10);}
-static void load(uint8_t id){paint=3;scene=id;MoleVideoScene(id);for(uint8_t i=0;i<32;i++)mole_sprites[i].x=160;MoleVideoSprites(1);}
-/* Keep temporary terrain arrays off draw's stack during nested SD/SPI calls
- * and audio interrupts. LTO otherwise inlines these single-use helpers. */
-static __attribute__((noinline)) void field(const MoleVs *v,uint8_t layer){
+static void load(uint8_t id){paint=1;scene=id;MoleVideoScene(id);for(uint8_t i=0;i<32;i++)mole_sprites[i].x=160;MoleVideoSprites(1);}
+/* The whole 9x7 ground is worked out in the tile cache, which is idle until
+ * MoleVideoPresent, so it costs no stack. Only rows that differ from the last
+ * drawn ones are stamped: a full redraw does not fit one field's deadline.
+ * Returns what MoleVideoChanged found, over all rows.
+ * Cell numbers are bytes, so an absent boot (255) lands in unused scratch. */
+static __attribute__((noinline)) uint8_t field(const MoleVs *v,uint8_t layer,uint8_t force){
  const uint8_t *stamps=vs_stamps+(uint16_t)(scene-MOLE_VS_SCENE_FIRST)*MOLE_VS_STAMP_BYTES;
- uint8_t original=pgm_read_byte(vs_arena_boots+v->stage*2+layer);
- for(uint8_t row=0;row<7;++row){
-  uint8_t kinds[9],base=row*9;
-  for(uint8_t x=0;x<9;++x)kinds[x]=255;
-  if(!layer)for(uint8_t i=0;i<8;++i){
-   const VsCabbage *c=&v->cabbage[i];
-   if(c->home>=base && c->home<base+9 &&
-      (c->state!=VS_GROUND || c->x/16!=c->home-base || c->y/16!=row))kinds[c->home-base]=0;
-  }
-  for(uint8_t x=0;x<9;++x){
-   uint8_t c=base+x,f=MoleVsFlags(v,c);
-   if(MoleVsHole(v,c)){if(!(f&4))kinds[x]=1;}
-   else if(f&4)kinds[x]=layer?3:0;
-   else if(MoleVsTunnel(v,c) && !(f&8) && !(f&(layer?2:1)))kinds[x]=layer?3:4;
-  }
-  if(original>=base && original<base+9 && v->boots[layer]!=original)
-   kinds[original-base]=MoleVsHole(v,original)?1:layer?3:0;
-  uint8_t boot=v->boots[layer];if(boot>=base && boot<base+9)kinds[boot-base]=5;
-  if(!layer)for(uint8_t i=0;i<8;++i){
-   const VsCabbage *c=&v->cabbage[i];
-   if(c->y/16==row && c->x<144){
-    if(c->state==VS_GROUND)kinds[c->x/16]=2;
-    else if(c->state==VS_AWAY && c->dir)kinds[c->x/16]=c->dir==1?7:8;
-   }
-  }
-  MoleVideoFieldRow(3+row*2,kinds,stamps);
+ uint8_t *kinds=MoleVideoScratch(),*out=kinds,bit=1,c;
+ const uint8_t *hole=v->holes,*tunnel=v->tunnels;
+ uint8_t filled=layer?3:0,result=0;
+ for(c=0;c<63;++c){
+  uint8_t f=MoleVsFlags(v,c),kind=255;
+  if(*hole&bit){if(!(f&4))kind=1;}
+  else if(f&4)kind=filled;
+  else if((*tunnel&bit) && !(f&8) && !(f&(layer?2:1)))kind=layer?3:4;
+  *out++=kind;
+  bit<<=1;if(!bit){bit=1;++hole;++tunnel;}
  }
+ c=pgm_read_byte(vs_arena_boots+v->stage*2+layer);
+ kinds[c]=MoleVsHole(v,c)?1:filled;
+ kinds[v->boots[layer]]=5;
+ if(!layer)for(uint8_t i=0;i<8;++i){
+  const VsCabbage *cabbage=&v->cabbage[i];
+  if(kinds[cabbage->home]==255)kinds[cabbage->home]=0;
+  uint8_t kind=cabbage->state==VS_GROUND?2:cabbage->state==VS_AWAY && cabbage->dir?(cabbage->dir==1?7:8):0;
+  /* Rolling, airborne and held cabbages are sprites, not ground. */
+  if(kind && cabbage->x<144)kinds[(uint8_t)((cabbage->y/16)*9+cabbage->x/16)]=kind;
+ }
+ for(uint8_t row=0;row<7;++row,kinds+=9){
+  uint8_t changed=MoleVideoChanged(scene,96+row*9,kinds,9);
+  if(changed || force)MoleVideoFieldRow(3+row*2,kinds,stamps);
+  result|=changed;
+ }
+ return result;
 }
 static uint8_t pose(uint8_t slot,uint8_t id,int16_t x,int16_t y,uint8_t flip){
  uint16_t off;MoleVideoDataRead(vs_pose_offsets+id*2,&off,2);
  uint8_t n=MoleVideoData(vs_pose_data+off++);
- while(n-- && slot<32){
-  uint8_t piece[4];MoleVideoDataRead(vs_pose_data+off,piece,4);off+=4;
+ if(!n)return slot;
+ const uint8_t *piece=MoleVideoScratch(); /* the ground is stamped by now */
+ MoleVideoDataRead(vs_pose_data+off,MoleVideoScratch(),n*4);
+ for(;n-- && slot<32;piece+=4){
   int8_t dx=piece[0],dy=piece[1];uint8_t tile=piece[2],flags=piece[3];
   mole_sprites[slot++]=(struct MoleSprite){x+(flip?8-dx:dx),y+dy,tile,flags^flip};
  }
  return slot;
-}
-static __attribute__((noinline)) uint8_t cabbage_changed(const MoleVs *v,uint8_t id){
- uint8_t background[24];
- for(uint8_t i=0;i<8;++i){
-  const VsCabbage *c=&v->cabbage[i];
-  uint8_t kind=c->state==VS_GROUND?2:c->state==VS_AWAY && c->dir?(c->dir==1?7:8):0;
-  background[i*3]=kind;
-  background[i*3+1]=kind?(c->y/16)*9+c->x/16:255;
-  background[i*3+2]=c->home;
- }
- /* Rolling/airborne/held cabbages are sprites, not background mutations. */
- return MoleVideoChanged(id,16,background,sizeof(background));
 }
 void MoleVsLobby(uint8_t phase){
  load(MOLE_VS_UI_SCENE);text(3,2,PSTR("MOLE MANIA VS"));text(6,4,PSTR("UZENET"));
@@ -90,24 +83,33 @@ static void draw(const MoleVs *v,uint8_t seat,const VsActor *local,uint8_t clock
  uint8_t layer=v->under && seat==v->round;
  if(v->phase==VS_STAGE || v->phase==VS_READY || v->phase==VS_PLAY){
   if(v->phase==VS_STAGE)layer=0;
-  uint8_t id=MOLE_VS_SCENE_FIRST+v->stage*2+layer,changed=3;
+  uint8_t id=MOLE_VS_SCENE_FIRST+v->stage*2+layer,force=1;
+  /* The ready screen wrote over the last ground row and both text rows. */
   if(v->phase==VS_PLAY){
-   changed=MoleVideoChanged(id,0,v->holes,16);
-   if(!layer)changed|=cabbage_changed(v,id);
-   changed|=MoleVideoChanged(id,80,v->boots,2);
-   changed|=entering;
-   uint8_t hud=MoleVideoChanged(id,64,&v->phase,offsetof(MoleVs,subsecond)-offsetof(MoleVs,phase));
-   hud|=MoleVideoChanged(id,82,&v->seconds,2);
-   uint8_t hint=v->hoe_state==VS_HOE_DROPPED && !layer && seat!=v->round;
-   hud|=MoleVideoChanged(id,84,&hint,1);
-   hud|=MoleVideoChanged(id,85,&view,1);
-   changed=changed?3:hud?2:0;
-   MoleVideoPreserveScene();
+   force=entering;MoleVideoPreserveScene();
+   /* Muddy digs in or comes up: take the sprites off this layer before the
+    * other one appears, or they would still be here when it returns. */
+   if(id!=scene && !entering && (!leaving || MoleVideoPending())){
+    leaving=1;load(scene);MoleVideoSprites(0);return;
+   }
+   leaving=0;
   }
-  load(id);paint=changed;
-  if(changed)MoleVideoRestoreRow(17);
+  load(id);
   if(v->phase==VS_STAGE){text(0,0,PSTR("STAGE"));number(6,0,v->stage+1);text(9,0,PSTR("P1 SELECTS"));text(0,17,PSTR("ARROWS  A TO CONFIRM"));text(0,1,PSTR("WINS P1"));number(8,1,v->wins[0]);text(11,1,PSTR("P2"));number(14,1,v->wins[1]);return;}
-  if(paint&1)field(v,layer);
+  uint8_t ground=field(v,layer,force);
+  if(v->phase==VS_PLAY){
+   paint=force;
+   /* Text that changes together with the ground waits for the next field, so
+    * that both never have to fit into one. The game steps every other field. */
+   if(force || ground!=1){
+    paint|=MoleVideoChanged(id,64,&v->phase,offsetof(MoleVs,subsecond)-offsetof(MoleVs,phase));
+    paint|=MoleVideoChanged(id,82,&v->seconds,2);
+    uint8_t hint=v->hoe_state==VS_HOE_DROPPED && !layer && seat!=v->round;
+    paint|=MoleVideoChanged(id,84,&hint,1);
+    paint|=MoleVideoChanged(id,85,&view,1);
+   }
+  }
+  if(paint)MoleVideoRestoreRow(17);
   uint8_t slot=0;
   for(uint8_t i=0;i<8;i++){
    const VsCabbage *c=&v->cabbage[i];

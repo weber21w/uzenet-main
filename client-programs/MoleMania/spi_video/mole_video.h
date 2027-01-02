@@ -19,8 +19,14 @@ void MoleVideoScene(uint8_t scene);
 void MoleVideoTransition(void);
 void MoleVideoSetTile(uint8_t x, uint8_t y, uint8_t tile);
 void MoleVideoFieldRow(uint8_t y,const uint8_t *kinds,const uint8_t *stamps);
+/* 0: same as last time, 1: different, 2: nothing of this scene is drawn yet. */
 uint8_t MoleVideoChanged(uint8_t scene,uint8_t offset,const void *state,uint8_t size);
+/* At least 256 bytes that are free between MoleVideoBegin and MoleVideoPresent
+ * in scenes that keep their actor cells (every VS scene). */
+uint8_t *MoleVideoScratch(void);
 void MoleVideoPreserveScene(void);
+/* Cells of the last picture still waiting for a later field. */
+uint8_t MoleVideoPending(void);
 void MoleVideoRestoreRow(uint8_t row);
 uint8_t MoleVideoGetTile(uint8_t x, uint8_t y);
 uint8_t MoleVideoData(uint16_t offset);

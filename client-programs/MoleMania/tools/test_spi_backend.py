@@ -77,11 +77,12 @@ static unsigned raw=1,corrupt=0,legacy=0,reads=0,snapshots=0;
 static uint8_t preview_count,preview_phase=4;
 static uint16_t preview_inputs[4];
 uint8_t MoleNetPhase(void){return preview_phase;}
+uint8_t MoleNetError(void){return 0;}
 uint8_t MoleNetPreviewCount(void){return preview_count;}
 uint16_t MoleNetPreviewInput(uint8_t i){return preview_inputs[i];}
 void MoleVideoErrorScreen(void) {}
 uint8_t SpiRamInitGetSize(void){return 2;}
-void SpiRamReadInto(uint8_t b,uint16_t a,void *p,uint16_t n){assert((uint32_t)b*65536+a+n<=sizeof(spi_memory));spi_read_bytes+=n;if(!b && a<11520 && n==32)++background_reads;memcpy(p,spi_memory+(uint32_t)b*65536+a,n);}
+void SpiRamReadInto(uint8_t b,uint16_t a,void *p,uint16_t n){assert((uint32_t)b*65536+a+n<=sizeof(spi_memory));spi_read_bytes+=n;if(a>=0xb000 && a<0xb000+11520 && n==32)++background_reads;memcpy(p,spi_memory+(uint32_t)b*65536+a,n);}
 void SpiRamWriteFrom(uint8_t b,uint16_t a,const void *p,uint16_t n){assert((uint32_t)b*65536+a+n<=sizeof(spi_memory));spi_write_bytes+=n;memcpy(spi_memory+(uint32_t)b*65536+a,p,n);}
 uint8_t SpiRamReadU8(uint8_t b,uint16_t a){uint8_t v;SpiRamReadInto(b,a,&v,1);return v;}
 void SpiRamWriteU8(uint8_t b,uint16_t a,uint8_t v){SpiRamWriteFrom(b,a,&v,1);}
@@ -110,18 +111,33 @@ static void FlushRun(uint16_t at,const uint8_t *slots,uint8_t n,uint8_t row);
 static void FlushRun(uint16_t at,const uint8_t *slots,uint8_t n,uint8_t row){
  for(uint8_t i=0;i<n;++i)SpiRamWriteFrom(1,at+i*4,pixels[slots[i]&127]+row,4);
 }
+/* The picture on screen, and the background tiles of its scene. */
+#define SHOWN (spi_memory+65536+((uint32_t)live_framebuffer<<8))
+#define CLEAN_TILES (spi_memory+(uint32_t)bank*65536+CLEAN_IDS)
 static void dump(void){
+ for(uint8_t i=0;postponed;++i){assert(i<8);MoleVideoBegin();MoleVideoPresent();} // cells over the limit follow in later fields
  if(getenv("MOLE_BASELINE")){++snapshots;return;}
  assert(!live_error);char name[64];sprintf(name,"snapshot-%03u.bin",snapshots++);FILE *f=fopen(name,"wb");assert(f);
  fwrite(&scene_id,1,1,f);fwrite(&visible,1,1,f);fwrite(mole_sprites,1,128,f);
- fwrite(spi_memory+CLEAN_IDS,1,360,f);fwrite(attributes,1,360,f);fwrite(live_palette,1,128,f);
- fwrite(spi_memory+0x12000,1,11520,f);fclose(f);
+ uint8_t palettes[360];for(unsigned i=0;i<360;++i)palettes[i]=attributes[i]&7;
+ fwrite(CLEAN_TILES,1,360,f);fwrite(palettes,1,360,f);fwrite(live_palette,1,128,f);
+ fwrite(SHOWN,1,11520,f);fclose(f);
 }
 static void tick(uint16_t pad,uint16_t pressed){MoleVideoBegin();update_gameplay(pad,pressed);MoleVideoPresent();assert(!live_error);}
+/* A new layer, text and cells over the limit follow in the next fields. */
+static uint8_t settle(const MoleVs *v,uint8_t seat){
+ uint8_t fields=0,latest=0;
+ do{
+  MoleVideoBegin();MoleVsDraw(v,seat);MoleVideoPresent();assert(!live_error && fields<8);
+  ++fields;if(live_count)latest=fields;
+ }while(fields<3 || postponed);
+ return latest;
+}
 static void walk(uint16_t pad){tick(pad,0);for(unsigned i=0;i<100 && (player_x!=target_x || player_y!=target_y || moving_ball!=BALL_NONE);++i)tick(pad&BTN_B,0);}
 static void dig(void){tick(BTN_A,BTN_A);for(unsigned i=0;i<24;++i)tick(0,0);assert(player_action==ACTION_NONE);dump();}
 static void reset_video(void){
  live_error=scene_id=live_count=previous_count=new_scene=0;file_base=0;
+ bank=resident[0]=resident[1]=tile_count=other_tiles=0;live_framebuffer=FRAMEBUFFER>>8;
  assert(MoleVideoInit());
 }
 #ifndef MOLE_BASELINE_BUILD
@@ -137,15 +153,29 @@ static void reset_video(void){
 #include "../../tools/boss_gameplay_fixture.c"
 static void verify_vs_background(const MoleVs *v,uint8_t seat){
  uint8_t background[360],frame[11520];
- memcpy(background,spi_memory+CLEAN_IDS,sizeof(background));
- memcpy(frame,spi_memory+65536+FRAMEBUFFER,sizeof(frame));
+ memcpy(background,CLEAN_TILES,sizeof(background));
+ memcpy(frame,SHOWN,sizeof(frame));
  // First use the retained background, then force a complete redraw.
  for(uint8_t full=0;full<2;++full){
   if(full)MoleVideoTransition();
   MoleVideoBegin();MoleVsDraw(v,seat);MoleVideoPresent();assert(!live_error);
-  assert(!memcmp(background,spi_memory+CLEAN_IDS,sizeof(background)));
-  assert(!memcmp(frame,spi_memory+65536+FRAMEBUFFER,sizeof(frame)));
+  assert(!memcmp(background,CLEAN_TILES,sizeof(background)));
+  assert(!memcmp(frame,SHOWN,sizeof(frame)));
  }
+}
+/* A round may end while Muddy is in the tunnels. Nothing of it may be left when
+ * the same arena is played again. */
+static void verify_same_arena_again(void){
+ for(uint8_t match=0;match<2;++match){
+  MoleVs v;MoleVsInit(&v,1234);v.stage=3;
+  v.phase=VS_STAGE;settle(&v,0);v.phase=VS_READY;settle(&v,0);v.phase=VS_PLAY;settle(&v,0);
+  v.under=1;v.muddy.x=match?96:32;v.muddy.y=match?64:32;if(!match)v.tunnels[2]=255;
+  settle(&v,0);
+  assert(scene_id==MOLE_SPI_VS_SCENE_FIRST+7 && visible);
+  if(match){verify_vs_background(&v,0);dump();}
+  v.phase=VS_TURN;settle(&v,0);
+ }
+ puts("PASS VS arena played again: the tunnels keep nothing of the last round");
 }
 int main(void){
  reset_video();
@@ -253,31 +283,40 @@ int main(void){
  // A room reset after many digs must batch background edits without cache loss.
  MoleVideoBegin();for(uint8_t y=0;y<9;++y)for(uint8_t x=0;x<10;++x)add_room_hole(x,y);draw_room();MoleVideoPresent();dump();
  MoleVideoBegin();reset_room5_after_death();MoleVideoPresent();dump();
- // Real VS rendering on both local views of all sixteen original arenas.
- MoleVs match;
- for(unsigned stage=0;stage<16;stage++){
+ // Real VS rendering on both local views of all sixteen original arenas. Each
+ // view plays alone, as on its own console.
+ MoleVs match;unsigned swaps=0,longest=0;
+ for(unsigned stage=0;stage<16;stage++)for(unsigned seat=0;seat<2;seat++){
   MoleVsInit(&match,1234);match.stage=stage;
   uint16_t both[2]={256,256},none[2]={0,0};
   MoleVsStep(&match,both);MoleVsStep(&match,none);MoleVsStep(&match,both);
   MoleVsStep(&match,none);MoleVsStep(&match,both);assert(match.phase==VS_PLAY);
+  settle(&match,seat);unsigned loaded=reads;uint8_t shown=scene_id;
   for(unsigned frame=0;frame<960;frame++){
    uint16_t pads[2]={(frame%65<32?128:16)|(frame%71==0?256:0),
      (frame%61<30?64:32)|(frame%47==0?1:0)};
    MoleVsStep(&match,pads);
-   for(unsigned seat=0;seat<2;seat++){
+   {
     MoleVideoBegin();MoleVsDraw(&match,seat);
     if(!frame)for(uint8_t c=0;c<63;c++)if(MoleVsFlags(&match,c)&4){
      // Unchanged original holes must retain their original graphics.
      for(uint8_t dy=0;dy<2;dy++)for(uint8_t dx=0;dx<2;dx++){
       uint8_t x=1+(c%9)*2+dx,y=3+(c/9)*2+dy;
-      assert(MoleVideoGetTile(x,y)==SpiRamReadU8(0,TEMPLATE_IDS+y*20+x));
+      assert(MoleVideoGetTile(x,y)==SpiRamReadU8(bank,TEMPLATE_IDS+y*20+x));
      }
     }
     MoleVideoPresent();if(live_error){printf("VS render error %u stage %u frame %u seat %u scene %u peak %u count %u\n",live_error,stage,frame,seat,scene_id,live_peak,live_count);fflush(stdout);}assert(!live_error);
-    if(frame==0 || frame==60 || frame==120 || frame==179 || frame==600 || frame==959){verify_vs_background(&match,seat);dump();}
+    // Digging and surfacing show the other layer, complete, without the SD card.
+    uint8_t swapped=match.phase==VS_PLAY && scene_id!=shown;
+    if(match.phase==VS_PLAY)assert(reads==loaded);
+    swaps+=swapped;shown=scene_id;
+    if(swapped || frame==0 || frame==60 || frame==120 || frame==179 || frame==600 || frame==959){uint8_t more=settle(&match,seat);if(swapped && more>longest)longest=more;verify_vs_background(&match,seat);dump();}
    }
   }
  }
+ assert(swaps>=32);
+ verify_same_arena_again();
+ printf("PASS VS layers: %u changes between surface and tunnels without an SD read, complete within %u more fields\n",swaps,longest);
  // Directional bodies/actions and Maggie's complete visit, including overlaps.
  MoleVsInit(&match,1234);match.phase=VS_PLAY;match.stage=0;match.under=0;
  match.held=255;match.muddy.x=64;match.muddy.y=48;match.jinbe.x=80;match.jinbe.y=48;
@@ -329,6 +368,7 @@ int main(void){
  FILE *metrics=fopen(getenv("MOLE_BASELINE")?"cache-baseline.json":"cache-optimized.json","w");assert(metrics);
  fprintf(metrics,"{\"peak\":%u,\"background_reads\":%u,\"spi_read_bytes\":%u,\"spi_write_bytes\":%u}\n",live_peak,background_reads,spi_read_bytes,spi_write_bytes);fclose(metrics);
 #ifndef MOLE_BASELINE_BUILD
+ raw=1;legacy=0;reset_video();verify_cell_limit();
  verify_sprite_coverage();
 #endif
  printf("PASS native SPI backend: %u snapshots, peak %u/%u tiles, bundle fallback and CRC rejection\n",snapshots,live_peak,CACHE_TILES);
