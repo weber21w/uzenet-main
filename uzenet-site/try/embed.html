@@ -80,6 +80,13 @@
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
   }
   #gameTitle { margin: 0 0 4px; font-size: 21px; font-weight: 700; color: #fff; }
+  #uzeIcon {
+    display: none; width: 48px; height: 48px;
+    margin: 0 auto 10px; image-rendering: pixelated;
+    border-radius: 6px; background: #000;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+  #uzeIcon.visible { display: block; }
   #gameSub { margin: 0 0 16px; font-size: 13px; color: #b9c3d4; }
   #playBtn {
     appearance: none; border: 0; border-radius: 8px;
@@ -154,6 +161,7 @@
     <div id="splash">
       <div id="posterBg"></div>
       <div id="splashInner">
+        <canvas id="uzeIcon" width="16" height="16" aria-hidden="true"></canvas>
         <h1 id="gameTitle">Loading…</h1>
         <p id="gameSub"></p>
         <button id="playBtn" type="button" disabled>▶ Play in Browser</button>
@@ -238,6 +246,7 @@
   const helpBanner = $('helpBanner');
   const splash = $('splash');
   const posterBg = $('posterBg');
+  const uzeIcon = $('uzeIcon');
   const gameTitle = $('gameTitle');
   const gameSub = $('gameSub');
   const playBtn = $('playBtn');
@@ -602,6 +611,112 @@
     }
   }
 
+  function readAsciiZ(bytes, offset, maxLen) {
+    let out = '';
+    const end = Math.min(bytes.length, offset + maxLen);
+    for (let i = offset; i < end; i++) {
+      const c = bytes[i];
+      if (c === 0) break;
+      if (c >= 0x20 && c <= 0x7e) out += String.fromCharCode(c);
+    }
+    return out.trim();
+  }
+
+  function parseUzeHeader(bytes) {
+    if (!bytes || bytes.length < 403) return null;
+    if (bytes[0] !== 85 || bytes[1] !== 90 || bytes[2] !== 69 ||
+        bytes[3] !== 66 || bytes[4] !== 79 || bytes[5] !== 88) return null;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const yearRaw = view.getUint16(12, true);
+    const year = (yearRaw >= 1990 && yearRaw <= 2100) ? yearRaw : 0;
+    const name = readAsciiZ(bytes, 14, 32);
+    const author = readAsciiZ(bytes, 46, 32);
+    const desc = readAsciiZ(bytes, 339, 64);
+    const iconBytes = bytes.subarray(78, 334);
+    let hasIcon = false;
+    for (let i = 0; i < iconBytes.length; i++) {
+      if (iconBytes[i] !== 0) { hasIcon = true; break; }
+    }
+    return {
+      name: name,
+      author: author,
+      year: year,
+      desc: desc,
+      icon: hasIcon ? new Uint8Array(iconBytes) : null
+    };
+  }
+
+  function renderUzeIcon(iconBytes) {
+    if (!iconBytes || iconBytes.length !== 256) {
+      uzeIcon.classList.remove('visible');
+      return;
+    }
+    const ctx = uzeIcon.getContext('2d');
+    if (!ctx) return;
+    const img = ctx.createImageData(16, 16);
+    const d = img.data;
+    for (let i = 0; i < 256; i++) {
+      const v = iconBytes[i];
+      const p = i * 4;
+      d[p]     = Math.round((v & 7) * 255 / 7);
+      d[p + 1] = Math.round(((v >> 3) & 7) * 255 / 7);
+      d[p + 2] = Math.round(((v >> 6) & 3) * 255 / 3);
+      d[p + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    uzeIcon.classList.add('visible');
+  }
+
+  async function probeStaticRom(romPath) {
+    const filename = romPath.split('/').pop() || 'GAME.UZE';
+    const isUze = /\.uze$/i.test(filename);
+    let total = 0;
+    let header = null;
+    try {
+      if (isUze) {
+        const resp = await fetch(romPath, {
+          headers: { Range: 'bytes=0-511' },
+          cache: 'no-cache',
+          credentials: 'same-origin'
+        });
+        if (!resp.ok) return { status: resp.status, error: 'ROM not found at ' + romPath + ' (HTTP ' + resp.status + ').' };
+        const cr = resp.headers.get('content-range') || '';
+        const crMatch = cr.match(/^bytes\s+0-\d+\/(\d+)$/i);
+        total = crMatch ? Number(crMatch[1]) : (Number(resp.headers.get('content-length')) || 0);
+        if (total > MAX_ROM_BYTES) {
+          if (resp.body && resp.body.cancel) resp.body.cancel().catch(() => {});
+          return { status: resp.status, error: 'ROM exceeds browser size limit.' };
+        }
+        if (resp.status === 206 || (resp.status === 200 && total > 0 && total <= 65536)) {
+          const buf = new Uint8Array(await resp.arrayBuffer());
+          header = parseUzeHeader(buf);
+        } else if (resp.body && resp.body.cancel) {
+          resp.body.cancel().catch(() => {});
+        }
+      } else {
+        const head = await fetch(romPath, { method: 'HEAD', cache: 'no-cache', credentials: 'same-origin' });
+        if (!head.ok) return { status: head.status, error: 'ROM not found at ' + romPath + ' (HTTP ' + head.status + ').' };
+        total = Number(head.headers.get('content-length')) || 0;
+        if (total > MAX_ROM_BYTES) return { status: head.status, error: 'ROM exceeds browser size limit.' };
+      }
+    } catch (_) {
+      return { status: 0, error: 'Could not reach ' + romPath + '.' };
+    }
+    const subParts = [];
+    if (header && header.author) subParts.push(header.author);
+    if (header && header.year) subParts.push(String(header.year));
+    if (!subParts.length && header && header.desc) subParts.push(header.desc);
+    return {
+      title: (header && header.name) || titleFromFilename(filename),
+      subtitle: subParts.join(' · ') || 'Uzebox Web Emulator',
+      rom: romPath,
+      filename: filename,
+      size: formatSize(total),
+      icon: header ? header.icon : null,
+      download: romPath
+    };
+  }
+
   async function resolveSameOriginRom(romPath) {
     const apiMatch = romPath.match(/^\/api\/roms\/([0-9]{1,8})\/download$/);
     if (apiMatch) {
@@ -615,25 +730,21 @@
         download: romPath
       };
     }
-    const filename = romPath.split('/').pop() || 'GAME.UZE';
-    let size = '';
-    try {
-      const head = await fetch(romPath, { method: 'HEAD', cache: 'no-cache', credentials: 'same-origin' });
-      if (!head.ok) return { error: 'ROM not found at ' + romPath + ' (HTTP ' + head.status + ').' };
-      const len = Number(head.headers.get('content-length')) || 0;
-      if (len > MAX_ROM_BYTES) return { error: 'ROM exceeds browser size limit.' };
-      if (len > 0) size = formatSize(len);
-    } catch (_) {
-      return { error: 'Could not reach ' + romPath + '.' };
+    return probeStaticRom(romPath);
+  }
+
+  async function resolveTryRomByName(rawName) {
+    if (!rawName || rawName.includes('..') || rawName.includes('/') || rawName.includes('\\')) return null;
+    if (!/^[A-Za-z0-9_.-]{1,120}\.(?:uze|hex)$/i.test(rawName)) return null;
+    const candidates = [rawName];
+    const upper = rawName.toUpperCase();
+    if (upper !== rawName) candidates.push(upper);
+    for (const name of candidates) {
+      const res = await probeStaticRom('/try/roms/' + name);
+      if (!res.error) return res;
+      if (res.status !== 404) return res;
     }
-    return {
-      title: titleFromFilename(filename),
-      subtitle: 'Uzebox Web Emulator',
-      rom: romPath,
-      filename: filename,
-      size: size,
-      download: romPath
-    };
+    return null;
   }
 
   function showGameReady(resolved) {
@@ -653,6 +764,7 @@
     gameTitle.textContent = game.title;
     gameSub.textContent = game.subtitle || 'Uzebox Web Emulator';
     if (game.poster) posterBg.style.backgroundImage = 'url("' + game.poster + '")';
+    renderUzeIcon(game.icon);
     playBtn.hidden = false;
     playBtn.textContent = '▶ Play in Browser' + (game.size ? ' (' + game.size + ')' : '');
     playBtn.disabled = false;
@@ -718,24 +830,51 @@
       return;
     }
 
-    // Mode 1: Curated games.json slug (?game=punchout)
-    const slug = /^[A-Za-z0-9_.-]{1,48}$/.test(rawGameParam) ? rawGameParam : '';
+    // Mode 1: Optional curated games.json enrichment (by slug or filename)
+    const slug = /^[A-Za-z0-9_.-]{1,120}$/.test(rawGameParam) && !rawGameParam.includes('..') ? rawGameParam : '';
     const numericId = /^[0-9]{1,8}$/.test(rawIdParam) ? rawIdParam : '';
     if (slug) {
-      const directHit = Object.prototype.hasOwnProperty.call(games, slug) ? games[slug]
-        : Object.prototype.hasOwnProperty.call(games, slug.toLowerCase()) ? games[slug.toLowerCase()]
+      const lower = slug.toLowerCase();
+      let directHit = Object.prototype.hasOwnProperty.call(games, slug) ? games[slug]
+        : Object.prototype.hasOwnProperty.call(games, lower) ? games[lower]
         : null;
+      if (!directHit && /\.(?:uze|hex)$/i.test(slug)) {
+        for (const k of Object.keys(games)) {
+          if (games[k] && String(games[k].filename || '').toLowerCase() === lower) {
+            directHit = games[k];
+            break;
+          }
+        }
+      }
       if (directHit) {
         showGameReady(directHit);
         return;
       }
     }
 
-    // Mode 2: Official UzeNet ROM catalog (?game=3DBILLRD, ?rom=ASTROEX1, ?id=45)
+    // Mode 2: Bare ROM filename directly in /try/roms/ (no games.json entry needed)
+    if (slug && /\.(?:uze|hex)$/i.test(slug)) {
+      const directRom = await resolveTryRomByName(slug);
+      if (directRom && !directRom.error) {
+        showGameReady(directRom);
+        return;
+      }
+    }
+
+    // Mode 3: Official UzeNet ROM catalog (?game=3DBILLRD, ?game=3DBILLRD.UZE, ?id=45)
     if (slug || numericId) {
       const official = await resolveOfficialRom(slug, numericId);
       if (official) {
         showGameReady(official);
+        return;
+      }
+    }
+
+    // Mode 4: Bare slug without extension directly in /try/roms/<SLUG>.UZE
+    if (slug && !/\.(?:uze|hex)$/i.test(slug)) {
+      const fallbackRom = await resolveTryRomByName(slug.toUpperCase() + '.UZE');
+      if (fallbackRom && !fallbackRom.error) {
+        showGameReady(fallbackRom);
         return;
       }
     }
