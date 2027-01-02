@@ -12,6 +12,25 @@ concurrency:
   group: server-tests-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  ccc-history:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check CCC packets, allocation failure and memory lifetime
+        env:
+          BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: |
+          if [ -n "$BASE_COMMIT" ]; then
+            python3 custom-firmware/tools/check_ccc_history.py --upstream "$BASE_COMMIT" --sanitize
+          else
+            python3 custom-firmware/tools/check_ccc_history.py --sanitize
+          fi
   services:
     runs-on: ubuntu-22.04
     timeout-minutes: 25
