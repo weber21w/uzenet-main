@@ -64,9 +64,21 @@ def main():
             "assets": "Graphics, music and sounds are compiled into the program.",
             "runtime_files": ["FRGFEAST.uze"],
         }, sort_keys=True, indent=2) + "\n")
+        info_lines = []
+        for line in args.info.read_text().splitlines():
+            if line.strip().lower().startswith("icon="):
+                raw_icon = line.split("=", 1)[1].strip()
+                icon_src = Path(raw_icon)
+                if not icon_src.is_absolute():
+                    icon_src = icon_src.resolve() if icon_src.exists() else (args.info.resolve().parent / raw_icon).resolve()
+                if icon_src.is_file():
+                    (folder / "icon.raw").write_bytes(icon_src.read_bytes())
+                    info_lines.append("icon=icon.raw")
+                    continue
+            info_lines.append(line)
+        info_lines.append("dependency=build.json")
         properties = folder / "gameinfo.properties"
-        properties.write_text(args.info.read_text().rstrip() +
-                              "\ndependency=build.json\n")
+        properties.write_text("\n".join(info_lines) + "\n")
         packaged = folder / "FRGFEAST.uze"
         subprocess.run([str(packrom), str(args.hex.resolve()), str(packaged),
                         str(properties)], cwd=folder, check=True)

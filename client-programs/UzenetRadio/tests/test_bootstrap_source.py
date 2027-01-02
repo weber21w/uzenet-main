@@ -21,7 +21,9 @@ if 'AT+CIPSEND=4,' in source:
     raise SystemExit('Radio still contains CIPMUX=1/link-id send framing')
 if 'AT+CIPSEND=' in source or 'ur_esp_ipd_parser_feed' in source:
     raise SystemExit('Radio must use raw saved TLS passthrough, not command-mode framing')
-if 'AT+UART_CUR=' not in client:
+if 'AT+UART_CUR=' in client:
+    raise SystemExit('Radio client must use binary PA7 UN_SET_BAUD, not legacy AT+UART_CUR=')
+if 'UzenetBootSetCurrentBaud' not in client or 'UN_SET_BAUD' not in client:
     raise SystemExit('high-bandwidth live-baud helper is missing')
 
 print('PASS: Radio has no AVR host/device/TLS/persistent-baud bootstrap path')
