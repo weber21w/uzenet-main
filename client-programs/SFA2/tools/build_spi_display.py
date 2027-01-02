@@ -104,7 +104,8 @@ memory=dict(flash_bytes=flash,static_sram_bytes=sram,stack_and_state_headroom=40
 assert flash<=61440 and sram<4096
 (OUT/'memory.json').write_text(json.dumps(memory,indent=2))
 properties=OUT/'gameinfo.properties'
-properties.write_text('name=SFA2 SPI display\nauthor=SFA2 display study\nyear=2026\nspiram=128\ndependency=SFA2.DAT\n')
+if (ROOT/'icon.raw').exists():(OUT/'icon.raw').write_bytes((ROOT/'icon.raw').read_bytes())
+properties.write_text('name=SFA2 SPI display\nauthor=SFA2 display study\nyear=2026\nspiram=128\nicon=icon.raw\ndependency=SFA2.DAT\n')
 packrom=ROOT.parents[1]/'tools/packrom/packrom.exe'
 result=subprocess.run([str(packrom),'SFA2-spi.hex','SFA2.uze',properties.name],cwd=OUT,capture_output=True,text=True)
 (OUT/'packrom.log').write_text(result.stdout+result.stderr)

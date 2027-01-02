@@ -125,7 +125,7 @@ check-budgets: $(TARGET)
 
 %.uze: $(TARGET) $(PACK_DAT) check-budgets
 	$(OBJCOPY) -O binary $(HEX_FLASH_FLAGS) $(TARGET) $(GAME).bin
-	$(PYTHON) -c 'import struct,zlib,pathlib; d=pathlib.Path("$(GAME).bin").read_bytes(); assert 0<len(d)<=61440, f"ROM {len(d)} > 61440"; h=bytearray(512); h[:6]=b"UZEBOX"; h[6]=1; h[7]=0; struct.pack_into("<I",h,8,len(d)); struct.pack_into("<H",h,12,2026); h[14:22]=b"UzeSWOS\0"; h[46:72]=b"SWOS V2 VM+Zoom+Replay+2P\0"; struct.pack_into("<I",h,334,zlib.crc32(d)); h[0x152]=0x33; h[0x193]=0x30; h[0x199]=2; pathlib.Path("$@").write_bytes(bytes(h)+d)'
+	$(PYTHON) -c 'import struct,zlib,pathlib; d=pathlib.Path("$(GAME).bin").read_bytes(); assert 0<len(d)<=61440, f"ROM {len(d)} > 61440"; h=bytearray(512); h[:6]=b"UZEBOX"; h[6]=1; h[7]=0; struct.pack_into("<I",h,8,len(d)); struct.pack_into("<H",h,12,2026); h[14:22]=b"UzeSWOS\0"; h[46:72]=b"SWOS V2 VM+Zoom+Replay+2P\0"; ic=open("../icon.raw","rb").read(); h[78:334]=bytes(((ic[i*3]&0xE0)>>5)|((ic[i*3+1]&0xE0)>>2)|(ic[i*3+2]&0xC0) for i in range(256)); struct.pack_into("<I",h,334,zlib.crc32(d)); h[0x152]=0x33; h[0x193]=0x30; h[0x199]=2; pathlib.Path("$@").write_bytes(bytes(h)+d)'
 	$(PYTHON) ../tools/gen_swos_coproc_pack.py --root .. --out-dat $(PACK_DAT) --bundle-uze $@
 	rm -f $(GAME).bin
 

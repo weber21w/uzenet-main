@@ -121,7 +121,8 @@ def main():
     subprocess.run(['avr-objcopy','-O','ihex','-R','.eeprom',str(elf),str(OUT/'MarbleMadness.hex')],check=True)
     (OUT/'assets').mkdir(exist_ok=True);shutil.copyfile(ROOT/'assets/MMASSETS.DAT',OUT/'assets/MMASSETS.DAT')
     course_name=('Practice','Beginner','Intermediate','Aerial','Silly','Ultimate')[COURSE]
-    (OUT/'gameinfo.properties').write_text(f'name=Marble Madness {course_name}\ndesc=Two-player campaign course {COURSE+1}\nauthor=Marble Madness port\nyear=2026\nspiram=2\ndependency=assets/MMASSETS.DAT\n')
+    (OUT/'icon.raw').write_bytes((ROOT/'icon.raw').read_bytes())
+    (OUT/'gameinfo.properties').write_text(f'name=Marble Madness {course_name}\ndesc=Two-player campaign course {COURSE+1}\nauthor=Marble Madness port\nyear=2026\nspiram=2\nicon=icon.raw\ndependency=assets/MMASSETS.DAT\n')
     subprocess.run([str(OUT/'packrom'),str(OUT/'MarbleMadness.hex'),str(OUT/'MarbleMadness.uze'),str(OUT/'gameinfo.properties')],cwd=OUT,check=True,capture_output=True)
     nm=subprocess.check_output(['avr-nm',str(elf)],text=True);syms={p[2]:int(p[0],16)&0xffff for row in nm.splitlines() if len(p:=row.split())==3}
     paths=[assets/'config.h',*list((ROOT/'generated').rglob('*.h')),*list((ROOT/'generated').rglob('*.inc')),*list((ROOT/'assets/terrain').glob('*.h')),Path(__file__),sources/'renderer.c',sources/'copy_tile.S',*[p for _,p,_ in units],OUT/'application.x',OUT/'gameinfo.properties',OUT/'assets/MMASSETS.DAT',kernel/'defines.h',kernel/'videoMode3/videoMode3.def.h',kernel/'videoMode3/videoMode3core.s',sources/'prototypes.h',sources/'kernel.py',*simdir.glob('*.h'),*simdir.glob('*.inc'),OUT/'bound_catalog.h',ROOT/'tools/local_catalog.py',ROOT/'tools/pack_masks.py',ROOT/'tools/view_config.py',assets/'assets_source.c',assets/'config_source.h',custom_mode,custom_video,mode_source,kernel/'uzeboxVideoEngineCore.s']

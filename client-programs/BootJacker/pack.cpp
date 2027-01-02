@@ -139,6 +139,13 @@ static void uze(const char *input, const char *output) {
     std::copy(title.begin(), title.end(), header.begin() + 14);
     std::copy(author.begin(), author.end(), header.begin() + 46);
     std::copy(description.begin(), description.end(), header.begin() + 339);
+    { std::ifstream ic("../icon.raw", std::ios::binary);
+      if (!ic) ic.open("icon.raw", std::ios::binary);
+      if (ic) { Bytes raw((std::istreambuf_iterator<char>(ic)), {});
+        if (raw.size() == 768) for (unsigned i = 0; i < 256; ++i)
+          header[78 + i] = ((raw[i*3] & 0xE0) >> 5) | ((raw[i*3+1] & 0xE0) >> 2) | (raw[i*3+2] & 0xC0);
+      }
+    }
     little32(header, 334, crc32(image.data));
     header.insert(header.end(), image.data.begin(), image.data.end());
     write(output, std::string(header.begin(), header.end()));

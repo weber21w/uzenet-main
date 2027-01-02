@@ -158,6 +158,11 @@ def main():
     struct.pack_into('<I',header,8,len(binary)); struct.pack_into('<H',header,12,2026)
     title = b'Wolfenduino EX'; author = b'JHoward / LWeber'
     header[14:14+len(title)] = title; header[46:46+len(author)] = author
+    icon_raw = (ROOT/'DataHeaders/icon.raw').read_bytes()
+    stride = 4 if len(icon_raw) == 1024 else 3
+    for i in range(256):
+        r, g, b = icon_raw[i*stride], icon_raw[i*stride+1], icon_raw[i*stride+2]
+        header[78+i] = ((r & 0xE0) >> 5) | ((g & 0xE0) >> 2) | (b & 0xC0)
     struct.pack_into('<I',header,334,zlib.crc32(binary))
     header[409] = 64  # 4 MiB SPI RAM, also consumed by CUzeBox's ROM hint.
     header[338] = 16 | 32  # SPI RAM and ESP8266 supported.
