@@ -83,9 +83,12 @@ int ud_receive(UrClient *c,const uint8_t *packet,size_t n,const uint8_t source[6
         return uo_receive(c,sender,p->mask,type==UD_OOB_ACK,token,dec.pads,now);
     if(type==UD_PACE || type==UD_PACE_REPLY){
         UpPeer *v=&c->pace.peer[sender];
-        int proof=type==UD_PACE_REPLY && v->direct && now-v->sent_at<300;
+        int k=type==UD_PACE_REPLY?up_probe(v,ur_get32(dec.pads)):-1;
+        uint32_t elapsed=k<0?0:now-v->sent_at[k];
+        int proof=k>=0 && ((v->direct>>k)&1u) && elapsed<300;
         int accepted=up_receive(c,sender,p->mask,type==UD_PACE_REPLY,token,dec.pads,now);
-        if(accepted && proof)p->last_ok=now;
+        /* Punches repeat within a slow round trip, so time the path here. */
+        if(accepted && proof){p->last_ok=now;uc_rtt(&p->link,elapsed);}
         return accepted;
     }
     if(type==UD_PUNCH){

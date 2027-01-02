@@ -264,7 +264,8 @@ and rollback window; allowed ranges must overlap. Fixed-delay clients do not
 send negotiation traffic.
 
 The ESP uses existing authenticated progress probes to collect at least four
-non-retransmitted RTT samples per remote console over at least one second.
+RTT samples per remote console over at least one second. Round trips up to
+800 ms can be measured.
 Its proposal is `ceil((RTT/2 + 2*jitter)/tick_ms) + 1`, using the worst observed
 peer and clamping to the common range. All consoles exchange proposals and
 choose their maximum before any neutral inputs or RUN grants are issued.
@@ -306,8 +307,9 @@ matrix distributed to every AVR.
 The measurements reuse the authenticated UDP progress request/reply packets,
 normally probing each peer every 100 ms. A progress packet is 48 bytes before
 UDP/IP headers. No separate ping packet type, reliable chat message or
-per-input timestamp is needed. Retransmitted probes are excluded from RTT
-sampling because their elapsed time is ambiguous. RTT is smoothed with a
+per-input timestamp is needed. Every probe has its own nonce and the last eight
+unanswered ones are kept, so each answer is matched to the probe it belongs to
+even when the round trip is longer than the probe interval. RTT is smoothed with a
 1/8 update; jitter is a smoothed absolute deviation with a 1/4 update.
 It measures the application round trip, including ESP scheduling and any
 relay path, rather than ICMP ping or Wi-Fi radio latency alone.

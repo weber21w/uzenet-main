@@ -541,7 +541,7 @@ int ur_core_receive(UrRoomCore *r, const UrRoomCorePlatform *plat,
         if (add) {
             uint64_t nt = add + p->tokens;
             p->tokens = (unsigned)(nt > 32u ? 32u : nt);
-            p->bucket_time = now;
+            p->bucket_time += add * 4000u; /* keep the remainder: exactly 250 per second */
         }
         if (!p->tokens) return 1;
         p->tokens--;
@@ -599,7 +599,7 @@ int ur_core_receive(UrRoomCore *r, const UrRoomCorePlatform *plat,
     if (add) {
         uint64_t nt = add + p->tokens;
         p->tokens = (unsigned)(nt > 32u ? 32u : nt);
-        p->bucket_time = now;
+        p->bucket_time += add * 4000u;
     }
     if (!p->tokens) return 1;
     p->tokens--;

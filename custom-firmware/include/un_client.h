@@ -76,6 +76,10 @@ typedef struct UrClient {
     uint32_t released;
     uint32_t next;
     UrLink relay;
+    /* One fresh input at a time is timed to the Room and back. timed: 1 on its
+     * way, 2 overdue. An overdue answer is the sign of loss, kept in lossy. */
+    uint32_t timed_frame,timed_at,lossy_at;
+    uint8_t timed,lossy;
     uint16_t tx_errors,retries;
     /* Unified v3 piggybacked / standalone match voice */
     struct {

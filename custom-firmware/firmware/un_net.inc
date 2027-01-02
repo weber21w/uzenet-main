@@ -20,7 +20,7 @@ typedef nvs_handle_t UnNvsHandle;
 #else
 typedef nvs_handle UnNvsHandle;
 #endif
-/* On ESP8266 BL6+HTTP builds, allocate the 7.6 KiB UDP relay UrClient lazily
+/* On ESP8266 BL6+HTTP builds, allocate the 7.8 KiB UDP relay UrClient lazily
  * on PA7 entry (same lifetime as CONFIG_UN_LAZY_CLIENT) so Bootloader 6 retains
  * >=27 KiB contiguous free heap for 16 KiB TLS 1.2 records on /api/roms. */
 #if defined(CONFIG_UN_LAZY_CLIENT) || (defined(CONFIG_UN_BOOT6_HOST) && defined(CONFIG_UN_BOOT6_HTTP) && defined(CONFIG_IDF_TARGET_ESP8266))

@@ -161,6 +161,10 @@ run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/un_relay.c'
     'src/un_direct.c','src/un_pace.c','src/un_oob.c','src/un_services.c','src/un_room_core.c',
     'tests/relay_crypto.c','tests/test_room_core.c','-lcrypto','-o',OUT/'test_room_core')
 print(run(OUT/'test_room_core').strip())
+run(cc,'-std=c99','-O2','-Wall','-Wextra','-Werror','-Iinclude','src/un_relay.c','src/un_client.c',
+    'src/un_direct.c','src/un_pace.c','src/un_oob.c','src/un_services.c','src/un_room_core.c',
+    'tests/relay_crypto.c','tests/test_slow_link.c','-lcrypto','-o',OUT/'test_slow_link')
+print(run(OUT/'test_slow_link').strip())
 run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/un_wire.c','src/un_relay.c',
     'src/un_client.c','src/un_direct.c','src/un_pace.c','src/un_oob.c','src/un_game.c',
     'src/un_endpoint.c','src/un_services.c','src/un_scores.c','src/un_room_core.c',

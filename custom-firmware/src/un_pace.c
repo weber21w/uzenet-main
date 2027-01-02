@@ -49,6 +49,10 @@ uint8_t up_run(UrClient *c,uint32_t now){
     }
     p->granted=1;return 1;
 }
+int up_probe(const UpPeer *v,uint32_t token){
+    for(int k=0;token && k<UP_PROBES;k++)if(v->token[k]==token)return k;
+    return -1;
+}
 int up_receive(UrClient *c,unsigned peer,uint8_t mask,int response,
                uint32_t frame,const uint8_t payload[8],uint32_t now){
     UrPace *p=&c->pace;uint32_t token=ur_get32(payload),echo=ur_get32(payload+4);
@@ -58,26 +62,24 @@ int up_receive(UrClient *c,unsigned peer,uint8_t mask,int response,
     if(v->mask && mask!=v->mask)return 0;
     for(unsigned i=0;i<4;i++)if(i!=peer && (p->peer[i].mask&mask))return 0;
     if(response){
-        if(token!=v->token || echo!=v->sent_frame || now-v->sent_at>UP_STALE_MS)return 0;
-        if(!v->retries){
-            uint32_t elapsed=now-v->sent_at;
-            uint16_t rtt=elapsed>65535?65535:elapsed;
-            if(!v->samples){v->rtt=rtt;v->jitter=0;}
-            else{
-                int32_t delta=(int32_t)rtt-v->rtt;
-                v->rtt+=delta/8;if(delta<0)delta=-delta;
-                v->jitter+=(delta-v->jitter)/4;
-            }
-            /* Compare remote progress to the midpoint of our own progress
-             * over this round trip. No synchronized clocks or assumed Hz. */
-            int64_t lead=((int64_t)v->sent_frame+p->frame-2*(int64_t)frame)*128;
-            if(lead>63*256)lead=63*256;
-            if(lead<-63*256)lead=-63*256;
-            if(!v->samples)v->lead=(int16_t)lead;
-            else v->lead+=(int32_t)(lead-v->lead)/8;
-            if(v->samples<255)v->samples++;
+        int k=up_probe(v,token);
+        if(k<0 || echo!=v->sent_frame[k] || now-v->sent_at[k]>UP_STALE_MS)return 0;
+        uint16_t rtt=now-v->sent_at[k];
+        if(!v->samples){v->rtt=rtt;v->jitter=0;}
+        else{
+            int32_t delta=(int32_t)rtt-v->rtt;
+            v->rtt+=delta/8;if(delta<0)delta=-delta;
+            v->jitter+=(delta-v->jitter)/4;
         }
-        v->token=0;
+        /* Compare remote progress to the midpoint of our own progress
+         * over this round trip. No synchronized clocks or assumed Hz. */
+        int64_t lead=((int64_t)v->sent_frame[k]+p->frame-2*(int64_t)frame)*128;
+        if(lead>63*256)lead=63*256;
+        if(lead<-63*256)lead=-63*256;
+        if(!v->samples)v->lead=(int16_t)lead;
+        else v->lead+=(int32_t)(lead-v->lead)/8;
+        if(v->samples<255)v->samples++;
+        v->token[k]=0;
     }else{
         if(echo)return 0;
         v->reply_token=token;v->reply_echo=frame;v->reply_pending=1;
@@ -103,11 +105,11 @@ int up_next(UrClient *c,uint32_t now,uint8_t packet[48],uint8_t destination[6]){
             ur_put32(payload,v->reply_token);ur_put32(payload+4,v->reply_echo);
             frame=p->frame;v->reply_pending=0;
         }else{
-            if(!v->token || now-v->sent_at>=UP_STALE_MS){
-                if(p->serial==UINT32_MAX){uc_fail(c,9);return 0;}
-                v->token=++p->serial;v->sent_frame=p->frame;v->sent_at=now;v->retries=0;v->direct=1;
-            }else if(v->retries<255)v->retries++;
-            v->send_at=now;frame=v->sent_frame;ur_put32(payload,v->token);
+            if(p->serial==UINT32_MAX){uc_fail(c,9);return 0;}
+            unsigned k=v->next;v->next=(k+1)%UP_PROBES;
+            v->token[k]=++p->serial;v->sent_at[k]=v->send_at=now;v->sent_frame[k]=frame=p->frame;
+            v->direct=(v->direct&~(1u<<k))|(((ud_mask(c,now)>>i)&1u)<<k);
+            ur_put32(payload,v->token[k]);
         }
         p->last_tx=now;p->scan=(i+1)&3;
         if(ud_mask(c,now)&(1u<<i)){
@@ -117,7 +119,6 @@ int up_next(UrClient *c,uint32_t now,uint8_t packet[48],uint8_t destination[6]){
             return uv3_seal_fields(packet,remote->key,UV3_FLAG_DIRECT,c->match,c->peer,
                 response?UD_PACE_REPLY:UD_PACE,++remote->seq,frame,c->history.local,c->history.width,payload,NULL,0);
         }
-        if(!response)v->direct=0;
         if(c->seq==UINT32_MAX){uc_fail(c,9);return 0;}
         memcpy(destination,c->endpoint,6);
         return uv3_seal_fields(packet,c->key,0u,c->match,c->peer,response?UR_PACE_REPLY:UR_PACE,

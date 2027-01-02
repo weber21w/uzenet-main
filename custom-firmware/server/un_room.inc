@@ -585,7 +585,7 @@ static int ur_room_datagram(const uint8_t *packet,int n,const struct sockaddr_in
         if(!opened || !dec.has_primary)break;
         if(is_spec){
             uint64_t add=(now-p->bucket_time)/4000;
-            if(add){p->tokens=(unsigned)(add+p->tokens>32?32:add+p->tokens);p->bucket_time=now;}
+            if(add){p->tokens=(unsigned)(add+p->tokens>32?32:add+p->tokens);p->bucket_time+=add*4000;}
             if(!p->tokens)break;
             p->tokens--;
             if((dec.width&63)!=r->history.width || (dec.width>>6))break;
@@ -622,7 +622,7 @@ static int ur_room_datagram(const uint8_t *packet,int n,const struct sockaddr_in
         }
         uint32_t frame=dec.frame;
         uint64_t add=(now-p->bucket_time)/4000;
-        if(add){p->tokens=(unsigned)(add+p->tokens>32?32:add+p->tokens);p->bucket_time=now;}
+        if(add){p->tokens=(unsigned)(add+p->tokens>32?32:add+p->tokens);p->bucket_time+=add*4000;}
         if(!p->tokens)break;
         p->tokens--;
         if((dec.width&63)!=r->history.width)break;
