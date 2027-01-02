@@ -3,6 +3,7 @@ import ctypes as C
 import os,socket,struct,subprocess,tempfile,time
 from pathlib import Path
 from test_relay_e2e import cert,read_record
+from uv3_wire import PACKET_MAX,wire
 import ssl
 R=Path(__file__).resolve().parents[1]
 
@@ -46,14 +47,14 @@ def main():
       for i,u in enumerate(udp):
        if u is None:continue
        for _ in range(16):
-        try:p=u.recv(100)
+        try:p=u.recv(PACKET_MAX)
         except BlockingIOError:break
         lib.probe_receive(i,p,len(p),now)
        lib.probe_tick(i,now)
-       p=buf(72)
-       if lib.probe_next(i,now,p):u.send(p.raw[:48+8*(p.raw[23]>>6)])
-       dst=buf(6)
-       if lib.probe_oob_next(i,now,p,dst):u.send(p.raw[:48+8*(p.raw[23]>>6)])
+       p=buf(PACKET_MAX);n=lib.probe_next(i,now,p)
+       if n:u.send(wire(p,n))
+       dst=buf(6);n=lib.probe_oob_next(i,now,p,dst)
+       if n:u.send(wire(p,n))
        assert lib.probe_state(i)!=5,(i,lib.probe_error(i))
       time.sleep(.001)
     def cmd(i,op,args=b''):

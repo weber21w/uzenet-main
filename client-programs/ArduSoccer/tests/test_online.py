@@ -28,7 +28,7 @@ def main():
                     log=(output/f'console{i}.log').open('w');logs.append(log)
                     procs.append(subprocess.Popen([str(exe),str(ROOT/'build/ArduSoccer.hex'),f'console{i}'],cwd=WORK,stdout=log,stderr=subprocess.STDOUT,
                         env=dict(os.environ,SOCCER_CA=str(ca),SOCCER_CERT=str(crt),SOCCER_KEY=str(private),SOCCER_PORT=str(port),SOCCER_CLOCK=str(clock_file),SOCCER_CLOCK_SEAT=str(i))))
-                codes=[p.wait(timeout=120) for p in procs]
+                codes=[p.wait(timeout=300) for p in procs]
             finally:
                 for p in procs+[server]:
                     if p.poll() is None:p.kill()

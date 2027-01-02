@@ -17,8 +17,9 @@ void fixture_input_wire(const uint8_t*p,uint8_t n){
  for(unsigned f=first;f<first+count&&f<LATENCY_FRAMES;f++)if(!wire_cycles[f])wire_cycles[f]=cu_avr_getcycle();
 }
 void fixture_input_udp(const uint8_t*p){
- if(p[4]!=UR_INPUT && p[4]!=UR_INPUT_DIRECT && p[4]!=UD_INPUT)return;
- unsigned last=ur_get32(p+18),count=(p[23]>>6)+1;
+ /* UV3: the first record's type is p[10]; its data, from p[12], starts with the newest frame[4], seats, width and count. */
+ if((p[0]&UV3_FLAG_OOB) || (p[10]!=UV3_REC_INPUT && p[10]!=UV3_REC_INPUT_DIRECT))return;
+ unsigned last=ur_get32(p+12),count=(p[17]>>6)+1;
  for(unsigned i=0;i<count;i++)if(last>=i && last-i<LATENCY_FRAMES && !udp_cycles[last-i])udp_cycles[last-i]=cu_avr_getcycle();
 }
 static int sort_unsigned(const void*a,const void*b){uint32_t x=*(const uint32_t*)a,y=*(const uint32_t*)b;return (x>y)-(x<y);}

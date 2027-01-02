@@ -21,6 +21,7 @@ while pending:
 assert len(seen)==195
 exe=build(audio=True)
 raw=ROOT/'build/audio/avr-pwm.u8'
+raw.parent.mkdir(parents=True,exist_ok=True)
 for initial in (0,128,200):
     subprocess.run([str(exe),str(ROOT/'build/ArduSoccer.hex'),str(raw),str(initial)],cwd=WORK,check=True,timeout=40)
 with wave.open(str(raw.with_suffix('.wav')),'wb') as f:

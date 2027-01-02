@@ -35,3 +35,22 @@ jobs:
         run: |
           . .venv/bin/activate
           make test
+  netplay:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libssl-dev
+      - name: Play matches through Room with the module's own network code
+        # One after another: they measure real time. A failure doesn't hide the later ones.
+        run: |
+          failed=
+          for test in relay direct oob pacing endpoint lobby live dropin_four readystart; do
+            echo "::group::$test"
+            timeout 240 python3 "custom-firmware/tests/test_${test}_e2e.py" || failed="$failed $test"
+            echo "::endgroup::"
+          done
+          [ -z "$failed" ] || { echo "::error::Failed:$failed"; exit 1; }

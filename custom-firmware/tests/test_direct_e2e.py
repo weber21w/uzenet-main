@@ -4,11 +4,10 @@ This is host correctness/route testing, not a claim about an Internet NAT.
 """
 import ctypes as C
 import json,os,pathlib,socket,ssl,struct,subprocess,tempfile,time,statistics
-from test_relay_e2e import ROOT,ROOM,run,cert,read_record
+from test_relay_e2e import ROOT,ROOM,run,cert,read_record,save
+from uv3_wire import PACKET_MAX,address,is_input,wire
 
 def endpoint(a):return socket.inet_aton(a[0])+struct.pack('<H',a[1])
-def unpack(a):return socket.inet_ntoa(a[:4]),struct.unpack('<H',a[4:6])[0]
-def wire(b):return b.raw[:48+8*(b.raw[23]>>6)]
 def main():
     with tempfile.TemporaryDirectory(prefix='un-direct-') as directory:
         tmp=pathlib.Path(directory);crt,key=cert(tmp,'localhost');devices=[cert(tmp,'direct'+str(i)) for i in range(4)]
@@ -58,7 +57,7 @@ def main():
                         return bytes(p)
                     def send_peer(i,packet,dst):
                         nonlocal sent,dropped
-                        source=sockets[i].getsockname();destination=unpack(dst);outbound.add((source,destination))
+                        source=sockets[i].getsockname();destination=address(dst);outbound.add((source,destination))
                         targets={s.getsockname():j for j,s in enumerate(sockets)};j=targets.get(destination)
                         if j is None:return
                         pair=tuple(sorted((i,j)));temporary=flap_start is not None and flap_end is None and pair==(0,1)
@@ -104,17 +103,17 @@ def main():
                                     assert values.raw==pads(floor[i],mask)
                                     if 35<=floor[i]<65:latencies.append(now-sample_at[floor[i]])
                                     floor[i]+=1;assert lib.probe_release(i,floor[i])
-                            packet=buf(72)
-                            if lib.probe_next(i,now,packet):
+                            packet=buf(PACKET_MAX);length=lib.probe_next(i,now,packet)
+                            if length:
                                 for j in range(count):
-                                    direct=buf(72);dest=buf(6)
-                                    if lib.probe_direct_input(i,j,packet,now,direct,dest):send_peer(i,wire(direct),dest.raw)
-                                u.sendto(wire(packet),server_address)
+                                    direct=buf(PACKET_MAX);dest=buf(6);n=lib.probe_direct_input(i,j,packet,now,direct,dest)
+                                    if n:send_peer(i,wire(direct,n),dest.raw)
+                                u.sendto(wire(packet,length),server_address)
                             for j in range(count):
-                                direct=buf(72);dest=buf(6)
-                                if lib.probe_direct_next(i,j,now,direct,dest):send_peer(i,wire(direct),dest.raw)
+                                direct=buf(PACKET_MAX);dest=buf(6);n=lib.probe_direct_next(i,j,now,direct,dest)
+                                if n:send_peer(i,wire(direct,n),dest.raw)
                             while True:
-                                try:data,source=u.recvfrom(256)
+                                try:data,source=u.recvfrom(PACKET_MAX)
                                 except BlockingIOError:break
                                 received+=1
                                 if received%23==0:dropped+=1;continue
@@ -124,7 +123,7 @@ def main():
                             if source==server_address:lib.probe_receive(i,data,len(data),now)
                             else:
                                 accepted=lib.probe_direct_receive(i,data,len(data),endpoint(source),now)
-                                if accepted and data[4]==0x42:delivered[i]+=1
+                                if accepted and is_input(data):delivered[i]+=1
                         time.sleep(.005)
                     assert min(floor)==frames,(name,floor,submitted)
                     if not relay_only:
@@ -142,7 +141,7 @@ def main():
                         source_port_rebound=rebind,median_sample_to_complete_ms=statistics.median(latencies)))
                 report=dict(status='passed',client_static_bytes=lib.probe_size(),scenarios=reports,
                     scope='real loopback TLS/UDP and portable client; simulated endpoint filtering, 60ms relay / 5ms peer delivery; not hardware or Internet NAT measurements')
-                (ROOT/'build/direct-e2e.json').write_text(json.dumps(report,indent=2)+'\n')
+                save('direct-e2e.json',report)
                 print('PASS: authenticated simultaneous punching, pair-specific keys, full/mixed/blocked routes, multi-local, selective relay fallback, route restoration and source-port change')
                 print(json.dumps(report))
             finally:

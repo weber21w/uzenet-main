@@ -125,8 +125,8 @@ ranking and idempotent final results. Cable recovery and rendering tests remain.
 
 `Tools/test_round_endpoint.py` tests a real TLS/UDP Room with `UFORACE2`, generic
 profile-8 records, pending late joins, all-racer intermission, ready barriers,
-new epochs and inherited configuration. Set `UFO_FIRMWARE_DIR` to the existing
-custom-firmware tree. It needs no game registration or gate command.
+new epochs and inherited configuration. It uses this repository's
+`custom-firmware`; set `UFO_FIRMWARE_DIR` for another tree. It needs no game registration or gate command.
 
 `Tools/test_public_profile8.js` runs independent browser AVR cartridges on the
 public service. It starts solo, connects player two during race one and players

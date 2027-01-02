@@ -3,7 +3,8 @@ Identity service alone uses Room's existing test hook; certificate binding,
 TLS, HMAC, address challenge, history and retry code are production paths.
 """
 import ctypes as C
-import hashlib,hmac,json,os,pathlib,socket,ssl,struct,subprocess,tempfile,time
+import json,os,pathlib,socket,ssl,struct,subprocess,tempfile,time
+from uv3_wire import PACKET_MAX,FROM_SERVER,ERROR,INPUT,FRAME,FETCH,is_input,record,seal,tag,wire
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 ROOM=ROOT.parent/'uzenet-room'
 def run(*args):
@@ -14,6 +15,9 @@ def run(*args):
     result=subprocess.run(args,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
     if result.returncode:
         raise RuntimeError(result.stderr.decode(errors='replace'))
+def save(name,report):
+    (ROOT/'build').mkdir(exist_ok=True) # absent in a fresh checkout
+    (ROOT/'build'/name).write_text(json.dumps(report,indent=2)+'\n')
 def cert(base,name):
     crt=base/(name+'.crt');key=base/(name+'.key')
     run('openssl','req','-x509','-newkey','rsa:2048','-nodes','-keyout',key,'-out',crt,'-days','1','-subj','/CN='+name)
@@ -26,9 +30,6 @@ def read_record(s,magic,n):
     while len(b)<n:
         x=s.recv(n-len(b));assert x;b+=x
     return b
-def seal(t,kind,seq,frame=0,mask=0,pads=bytes(8),domain=0):
-    body=b'UNR2'+bytes([kind,t[22]])+t[10:18]+struct.pack('<II',seq,frame)+bytes([mask,t[25]])+pads
-    return body+hmac.new(t[32:64],bytes([domain])+body,hashlib.sha256).digest()[:16]
 def main():
     with tempfile.TemporaryDirectory(prefix='un-relay-') as name:
         tmp=pathlib.Path(name);servercert,serverkey=cert(tmp,'localhost');devices=[cert(tmp,'device'+str(i)) for i in range(5)]
@@ -117,25 +118,25 @@ def main():
                                 if mask==(1<<total)-1:
                                     assert values.raw==pads(floor[i],mask)
                                     floor[i]+=1;assert lib.probe_release(i,floor[i])
-                            p=buf(72)
-                            if lib.probe_next(i,now,p):
-                                wire=p.raw[:48+8*(p.raw[23]>>6)]
+                            p=buf(PACKET_MAX);n=lib.probe_next(i,now,p)
+                            if n:
+                                packet=wire(p,n)
                                 sent+=1
                                 # Deterministic loss, duplicate and reordered traffic.
                                 if sent%9==0:dropped+=1
-                                elif p.raw[4]==3 and not tampered:
-                                    bad=bytearray(wire);bad[-17]^=0x80;u.send(bad);tampered=True;dropped+=1
-                                elif sent%23==0 and reordered is None:reordered=(u,wire)
+                                elif is_input(packet) and not tampered:
+                                    bad=bytearray(packet);bad[-17]^=0x80;u.send(bad);tampered=True;dropped+=1
+                                elif sent%23==0 and reordered is None:reordered=(u,packet)
                                 else:
-                                    u.send(wire)
-                                    if sent%17==0:u.send(wire)
+                                    u.send(packet)
+                                    if sent%17==0:u.send(packet)
                                     if reordered:
                                         reordered[0].send(reordered[1]);reordered=None
                             while True:
-                                try:data=u.recv(256)
+                                try:data=u.recv(PACKET_MAX)
                                 except BlockingIOError:break
                                 received+=1
-                                assert data[-16:]==hmac.new(tickets[i][32:64],b'\x01'+data[:-16],hashlib.sha256).digest()[:16]
+                                assert data[0]&15==FROM_SERVER and data[-16:]==tag(tickets[i][32:64],1,data[:-16])
                                 if received%11==0:dropped+=1;continue
                                 lib.probe_receive(i,data,len(data),now)
                         time.sleep(.005)
@@ -147,32 +148,37 @@ def main():
                     # unused frame and high sequences after the normal run.
                     u=udp[0];t=tickets[0]
                     while True:
-                        try:u.recv(256)
+                        try:u.recv(PACKET_MAX)
                         except BlockingIOError:break
                     def response(kind,frame,timeout=.25):
                         until=time.monotonic()+timeout
                         while time.monotonic()<until:
-                            try:data=u.recv(256)
+                            try:data=u.recv(PACKET_MAX)
                             except BlockingIOError:time.sleep(.002);continue
-                            if data[4]==kind and struct.unpack('<I',data[18:22])[0]==frame:return data
+                            got,body=record(data)
+                            if got==kind and struct.unpack('<I',body[:4])[0]==frame:return body
                         return None
+                    fetch=struct.pack('<I',frames)
+                    def sample(mask,values):return fetch+bytes([mask,t[25]])+values
                     wrong=t[24]^t[23]
-                    u.send(seal(t,3,100000,frames,wrong,pads(frames,wrong)))
-                    assert response(0x84,frames) is None
-                    original=pads(frames,t[23]);u.send(seal(t,3,100001,frames,t[23],original))
-                    accepted=response(0x84,frames);assert accepted and accepted[22]==t[23]
+                    u.send(seal(t,INPUT,100000,sample(wrong,pads(frames,wrong))))
+                    assert response(FRAME,frames) is None
+                    original=pads(frames,t[23]);u.send(seal(t,INPUT,100001,sample(t[23],original)))
+                    accepted=response(FRAME,frames);assert accepted and accepted[4]==t[23]
                     changed=bytearray(original);changed[0]^=1
-                    u.send(seal(t,3,100002,frames,t[23],changed));error=response(0x85,frames)
-                    assert error and error[24]==2
-                    u.send(seal(t,4,100003,frames));same=response(0x84,frames)
-                    assert same and same[24:32]==original
-                    u.send(seal(t,4,100003,frames));assert response(0x84,frames) is None
-                    u.send(seal(t,4,100004,frames,domain=1));assert response(0x84,frames) is None
+                    u.send(seal(t,INPUT,100002,sample(t[23],changed)));error=response(ERROR,frames)
+                    assert error and error[4]==2
+                    u.send(seal(t,FETCH,100003,fetch));same=response(FRAME,frames)
+                    assert same and same[6:14]==original
+                    u.send(seal(t,FETCH,100003,fetch));assert response(FRAME,frames) is None
+                    # Signed for the other direction, with and without saying so.
+                    u.send(seal(t,FETCH,100004,fetch,packet_domain=1));assert response(FRAME,frames) is None
+                    u.send(seal(t,FETCH,100004,fetch,flags=FROM_SERVER));assert response(FRAME,frames) is None
                     # A captured packet from the wrong endpoint must not burn
                     # its sequence and prevent delivery from the bound socket.
                     with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as rogue:
-                        packet=seal(t,4,100005,frames);rogue.sendto(packet,('127.0.0.1',port));time.sleep(.03)
-                        u.send(packet);assert response(0x84,frames) is not None
+                        packet=seal(t,FETCH,100005,fetch);rogue.sendto(packet,('127.0.0.1',port));time.sleep(.03)
+                        u.send(packet);assert response(FRAME,frames) is not None
                     for s in tls:
                         if s is not None:s.sendall(b'\x7a');assert read_record(s,b'UNCX',4)==b'UNCX';s.close()
                     for u in udp:u.close()
@@ -182,7 +188,7 @@ def main():
                                     'ownership_conflict_replay_direction_source_checks':True})
                 report={'status':'passed','client_static_bytes':lib.probe_size(),'scenarios':results,
                         'scope':'real TLS/UDP loopback plus portable ESP client; Identity backend test hook; no hardware/NAT test'}
-                (ROOT/'build/relay-e2e.json').write_text(json.dumps(report,indent=2)+'\n')
+                save('relay-e2e.json',report)
                 print('PASS: authenticated TLS tickets, certificate requirement, idempotence, compatibility isolation, 2/4 seats, multi-local, HMAC, loss/reordering/duplicate recovery, immutable inputs and explicit history release')
                 print(json.dumps(report))
             finally:

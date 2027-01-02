@@ -3,7 +3,8 @@ No hardware, deployment or Internet-latency claim. Each test uses fresh leases.
 """
 import ctypes as C
 import json, os, pathlib, socket, ssl, struct, subprocess, tempfile, time
-from test_relay_e2e import ROOT, ROOM, run, cert, read_record
+from uv3_wire import DIRECT,PACKET_MAX,address,wire
+from test_relay_e2e import ROOT, ROOM, run, cert, read_record,save
 
 
 def main():
@@ -28,7 +29,6 @@ def main():
             ctx = ssl.create_default_context(cafile=str(crt)); ctx.check_hostname = False
             ctx.load_cert_chain(*map(str, devices[i]))
             return ctx.wrap_socket(socket.create_connection(('127.0.0.1',port),timeout=2),server_hostname='localhost')
-        def wire(p): return p.raw[:48+8*(p.raw[23]>>6)]
         def endpoint(s):
             host, p = s.getsockname(); return socket.inet_aton(host)+struct.pack('<H',p)
         reports = []
@@ -63,6 +63,7 @@ def main():
                         return reply.raw[:n]
                     epoch=time.monotonic();deadline=epoch+30; max_gap=0; tick_count=0; peer_packets=0; relay_probes=0
                     while min(frame)<600 and time.monotonic()<deadline:
+                        step=time.monotonic()
                         # Metadata shares the production relay's real 20-ms
                         # budget. Do not accelerate its clock past the server.
                         if automatic:now=1000+int((time.monotonic()-epoch)*1000)
@@ -120,31 +121,32 @@ def main():
                                         check=command(i,18,struct.pack('<II',f,hashes[i]))
                                         assert check[2]==0x80,check;checks[i]+=1
                                 elif n: waits[i]+=1
-                            p=buf(72)
-                            if lib.probe_next(i,now,p):
+                            p=buf(PACKET_MAX);length=lib.probe_next(i,now,p)
+                            if length:
                                 for j in range(count):
-                                    q=buf(72);dst=buf(6)
-                                    if lib.probe_direct_input(i,j,p,now,q,dst):
-                                        sockets[i].sendto(wire(q),(socket.inet_ntoa(dst.raw[:4]),struct.unpack('<H',dst.raw[4:])[0]))
-                                sockets[i].sendto(wire(p),('127.0.0.1',port))
+                                    q=buf(PACKET_MAX);dst=buf(6);n=lib.probe_direct_input(i,j,p,now,q,dst)
+                                    if n:sockets[i].sendto(wire(q,n),address(dst.raw))
+                                sockets[i].sendto(wire(p,length),('127.0.0.1',port))
                             for j in range(count):
-                                dst=buf(6)
-                                if lib.probe_direct_next(i,j,now,p,dst):
-                                    sockets[i].sendto(wire(p),(socket.inet_ntoa(dst.raw[:4]),struct.unpack('<H',dst.raw[4:])[0]))
-                            dst=buf(6)
-                            if lib.probe_pacing_next(i,now,p,dst):
-                                if p.raw[4] in (0x43,0x44):peer_packets+=1
+                                dst=buf(6);n=lib.probe_direct_next(i,j,now,p,dst)
+                                if n:sockets[i].sendto(wire(p,n),address(dst.raw))
+                            dst=buf(6);n=lib.probe_pacing_next(i,now,p,dst)
+                            if n:
+                                if p.raw[0]&DIRECT:peer_packets+=1
                                 else:relay_probes+=1
-                                sockets[i].sendto(wire(p),(socket.inet_ntoa(dst.raw[:4]),struct.unpack('<H',dst.raw[4:])[0]))
-                            if lib.probe_oob_next(i,now,p,dst):
-                                sockets[i].sendto(wire(p),(socket.inet_ntoa(dst.raw[:4]),struct.unpack('<H',dst.raw[4:])[0]))
+                                sockets[i].sendto(wire(p,n),address(dst.raw))
+                            n=lib.probe_oob_next(i,now,p,dst)
+                            if n:sockets[i].sendto(wire(p,n),address(dst.raw))
                             for _ in range(64):
-                                try:data,source=sockets[i].recvfrom(100)
+                                try:data,source=sockets[i].recvfrom(PACKET_MAX)
                                 except BlockingIOError:break
                                 if source==('127.0.0.1',port):lib.probe_receive(i,data,len(data),now)
                                 else:lib.probe_direct_receive(i,data,len(data),socket.inet_aton(source[0])+struct.pack('<H',source[1]),now)
                         max_gap=max(max_gap,max(frame)-min(frame));assert max_gap<=25
-                        time.sleep(.0002)
+                        # Room accepts 250 packets per real second from each player. At two
+                        # game ms per real ms none are dropped; an idle computer would run
+                        # seven, lose most of them and stall the match.
+                        time.sleep(max(.0002,step+.001-time.monotonic()))
                     assert min(frame)>=600, (frame,waits)
                     assert relay_probes and (not direct or peer_packets)
                     if deferred:assert not any(waits)
@@ -162,16 +164,16 @@ def main():
                     control_epoch=time.monotonic();control_base=now
                     def pump_control():
                         for i in range(count):
-                            lib.probe_tick(i,now);p=buf(72);dst=buf(6)
-                            if lib.probe_next(i,now,p):sockets[i].sendto(wire(p),('127.0.0.1',port))
+                            lib.probe_tick(i,now);p=buf(PACKET_MAX);dst=buf(6);n=lib.probe_next(i,now,p)
+                            if n:sockets[i].sendto(wire(p,n),('127.0.0.1',port))
                             for j in range(count):
-                                if lib.probe_direct_next(i,j,now,p,dst):
-                                    sockets[i].sendto(wire(p),(socket.inet_ntoa(dst.raw[:4]),struct.unpack('<H',dst.raw[4:])[0]))
+                                n=lib.probe_direct_next(i,j,now,p,dst)
+                                if n:sockets[i].sendto(wire(p,n),address(dst.raw))
                             for fn in (lib.probe_pacing_next,lib.probe_oob_next):
-                                if fn(i,now,p,dst):
-                                    sockets[i].sendto(wire(p),(socket.inet_ntoa(dst.raw[:4]),struct.unpack('<H',dst.raw[4:])[0]))
+                                n=fn(i,now,p,dst)
+                                if n:sockets[i].sendto(wire(p,n),address(dst.raw))
                             for _ in range(64):
-                                try:data,source=sockets[i].recvfrom(100)
+                                try:data,source=sockets[i].recvfrom(PACKET_MAX)
                                 except BlockingIOError:break
                                 if source==('127.0.0.1',port):lib.probe_receive(i,data,len(data),now)
                                 else:lib.probe_direct_receive(i,data,len(data),socket.inet_aton(source[0])+struct.pack('<H',source[1]),now)
@@ -205,7 +207,7 @@ def main():
                         s.sendall(b'\x7a');read_record(s,b'UNCX',4);s.close()
                     for s in sockets:s.close()
                     time.sleep(2.1) # Room's existing retired-lease cleanup window.
-                (ROOT/'build/endpoint-e2e.json').write_text(json.dumps(dict(status='passed',scenarios=reports),indent=2)+'\n')
+                save('endpoint-e2e.json',dict(status='passed',scenarios=reports))
                 print('PASS: live Room pacing relay/direct, v4 EXCHANGE RUN/WAIT, exact pads for all seats, 600+ frames, two/four peers, independently paced lockstep clients')
                 print(json.dumps(reports))
             finally:

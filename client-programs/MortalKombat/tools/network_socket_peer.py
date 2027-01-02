@@ -6,7 +6,8 @@ class SocketPeer:
   self.direct=direct;self.root=firmware;self.directory=directory
   sys.path.insert(0,str(firmware/'tests'))
   from test_relay_e2e import run,cert,read_record
-  self.read_record=read_record;self.temp=tempfile.TemporaryDirectory(prefix='mk-uzenet-');tmp=Path(self.temp.name)
+  from uv3_wire import PACKET_MAX,address,wire
+  self.packet_max,self.address,self.wire=PACKET_MAX,address,wire;self.read_record=read_record;self.temp=tempfile.TemporaryDirectory(prefix='mk-uzenet-');tmp=Path(self.temp.name)
   self.crt,key=cert(tmp,'localhost');self.devices=[cert(tmp,'mk'+str(i)) for i in range(2)]
   with socket.socket() as s:s.bind(('127.0.0.1',0));self.port=s.getsockname()[1]
   # OpenSSL 1.1 uses the older name for the same owned certificate reference.
@@ -35,9 +36,9 @@ class SocketPeer:
  def fixture_reset(self):self.lib.fixture_reset()
  def fixture_byte(self,i,b,now):self.lib.fixture_byte(i,b,self.now())
  def fixture_take(self,i):return self.lib.fixture_take(i)
- def send(self,i,p,dst):
-  target=(socket.inet_ntoa(dst[:4]),struct.unpack('<H',dst[4:])[0])
-  self.sockets[i].sendto(p.raw[:48+8*(p.raw[23]>>6)],target)
+ def send(self,i,p,n,dst):
+  target=self.address(dst)
+  self.sockets[i].sendto(self.wire(p,n),target)
   self.counts['relay_datagrams' if target==('127.0.0.1',self.port) else 'peer_datagrams']+=1
  def fixture_poll(self,unused):
   now=self.now();buf=C.create_string_buffer;lib=self.lib
@@ -56,17 +57,20 @@ class SocketPeer:
    self.offered=True
   lib.fixture_poll(now)
   for i in range(2):
-   p=buf(72);dst=buf(6)
-   if lib.probe_next(i,now,p):
+   p=buf(self.packet_max);dst=buf(6);length=lib.probe_next(i,now,p)
+   if length:
     if self.direct:
-     q=buf(72)
-     if lib.probe_direct_input(i,i^1,p,now,q,dst):self.send(i,q,dst.raw)
-    self.send(i,p,socket.inet_aton('127.0.0.1')+struct.pack('<H',self.port))
-   if self.direct and lib.probe_direct_next(i,i^1,now,p,dst):self.send(i,p,dst.raw)
+     q=buf(self.packet_max);n=lib.probe_direct_input(i,i^1,p,now,q,dst)
+     if n:self.send(i,q,n,dst.raw)
+    self.send(i,p,length,socket.inet_aton('127.0.0.1')+struct.pack('<H',self.port))
+   if self.direct:
+    n=lib.probe_direct_next(i,i^1,now,p,dst)
+    if n:self.send(i,p,n,dst.raw)
    for fn in (lib.probe_pacing_next,lib.probe_oob_next):
-    if fn(i,now,p,dst):self.send(i,p,dst.raw)
+    n=fn(i,now,p,dst)
+    if n:self.send(i,p,n,dst.raw)
    for _ in range(64):
-    try:data,source=self.sockets[i].recvfrom(100)
+    try:data,source=self.sockets[i].recvfrom(self.packet_max)
     except BlockingIOError:break
     self.counts['received_datagrams']+=1
     if source==('127.0.0.1',self.port):lib.probe_receive(i,data,len(data),now)

@@ -3,7 +3,8 @@ No device flashing, deployment or claim about physical Wi-Fi timing.
 """
 import ctypes as C
 import json, os, pathlib, socket, ssl, struct, subprocess, tempfile, time
-from test_relay_e2e import ROOT, ROOM, run, cert, read_record
+from uv3_wire import DIRECT,MESSAGE,PACKET_MAX,address,wire
+from test_relay_e2e import ROOT, ROOM, run, cert, read_record,save
 
 def main():
     with tempfile.TemporaryDirectory(prefix='un-oob-') as directory:
@@ -56,18 +57,18 @@ def main():
                     # message 1 broadcast, message 2 private to next console's first seat.
                     expected=[{(j,1) for j in range(count) if j!=i}|{((i-1)%count,2)} for i in range(count)]
                     epoch=time.monotonic();deadline=epoch+25;serial=0;dropped=0;direct_oob=0;relay_oob=0;flagged=0;busy=0
-                    def send(i,p,dst):
+                    def send(i,p,n,dst):
                         nonlocal serial,dropped,direct_oob,relay_oob
-                        wire=p.raw[:48+8*(p.raw[23]>>6)];kind=wire[4]
-                        if kind in (0x45,0x46):direct_oob+=1
-                        if kind in (11,12):relay_oob+=1
-                        if kind in (11,12,0x45,0x46):
+                        packet=wire(p,n);message=packet[0]&MESSAGE
+                        if message:
+                            if packet[0]&DIRECT:direct_oob+=1
+                            else:relay_oob+=1
                             serial+=1
                             if serial%7==0:dropped+=1;return
                         # Break every direct path mid-session, while leases stay live.
                         if started and now-started>=1600 and dst[1]!=port:return
-                        sockets[i].sendto(wire,dst)
-                        if kind in (11,12,0x45,0x46) and serial%11==0:sockets[i].sendto(wire,dst)
+                        sockets[i].sendto(packet,dst)
+                        if message and serial%11==0:sockets[i].sendto(packet,dst)
                     while time.monotonic()<deadline:
                         now=1000+int((time.monotonic()-epoch)*1000)
                         assert all(lib.probe_state(i)!=5 for i in range(count)),[(i,lib.probe_error(i)) for i in range(count)]
@@ -116,21 +117,21 @@ def main():
                                         ack=bytes([source])+struct.pack('<I',message)
                                         assert command(i,0x27,ack,now)==ack and command(i,0x27,ack,now)==ack
                                         received[i].add((source,message))
-                            p=buf(72)
-                            if lib.probe_next(i,now,p):
+                            p=buf(PACKET_MAX);length=lib.probe_next(i,now,p)
+                            if length:
                                 for j in range(count):
-                                    q=buf(72);dst=buf(6)
-                                    if lib.probe_direct_input(i,j,p,now,q,dst):send(i,q,(socket.inet_ntoa(dst.raw[:4]),struct.unpack('<H',dst.raw[4:])[0]))
-                                send(i,p,('127.0.0.1',port))
+                                    q=buf(PACKET_MAX);dst=buf(6);n=lib.probe_direct_input(i,j,p,now,q,dst)
+                                    if n:send(i,q,n,address(dst.raw))
+                                send(i,p,length,('127.0.0.1',port))
                             if direct:
                                 for j in range(count):
-                                    dst=buf(6)
-                                    if lib.probe_direct_next(i,j,now,p,dst):send(i,p,(socket.inet_ntoa(dst.raw[:4]),struct.unpack('<H',dst.raw[4:])[0]))
+                                    dst=buf(6);n=lib.probe_direct_next(i,j,now,p,dst)
+                                    if n:send(i,p,n,address(dst.raw))
                             for next_fn in (lib.probe_pacing_next,lib.probe_oob_next):
-                                dst=buf(6)
-                                if next_fn(i,now,p,dst):send(i,p,(socket.inet_ntoa(dst.raw[:4]),struct.unpack('<H',dst.raw[4:])[0]))
+                                dst=buf(6);n=next_fn(i,now,p,dst)
+                                if n:send(i,p,n,address(dst.raw))
                             for _ in range(64):
-                                try:data,source=sockets[i].recvfrom(100)
+                                try:data,source=sockets[i].recvfrom(PACKET_MAX)
                                 except BlockingIOError:break
                                 if source==('127.0.0.1',port):lib.probe_receive(i,data,len(data),now)
                                 else:lib.probe_direct_receive(i,data,len(data),socket.inet_aton(source[0])+struct.pack('<H',source[1]),now)
@@ -144,7 +145,7 @@ def main():
                     for s in controls:s.sendall(b'\x7a');read_record(s,b'UNCX',4);s.close()
                     for s in sockets:s.close()
                     time.sleep(2.1)
-                (ROOT/'build/oob-e2e.json').write_text(json.dumps(dict(status='passed',scenarios=reports),indent=2)+'\n')
+                save('oob-e2e.json',dict(status='passed',scenarios=reports))
                 print('PASS: live OOB direct/relay/fallback, two/four/multi-local seats, broadcast/private, loss/duplicates, unread backpressure, UART retries, 250+ concurrent gameplay frames')
                 print(json.dumps(reports))
             finally:

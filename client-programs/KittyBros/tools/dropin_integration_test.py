@@ -100,7 +100,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-dropin-') as directory:
                 traffic['outgoing']+=1
                 if a.drop_every and traffic['outgoing']%a.drop_every==0:
                     traffic['dropped']+=1;return
-                sockets[i].sendto(packet.raw[:n if n>1 else 48+8*(packet.raw[23]>>6)],destination)
+                sockets[i].sendto(packet.raw[:n],destination)
             def reply(i,data):
                 global corrupted,corrupt_reads
                 if data and a.corrupt_snapshot and i==1 and len(data)==19:
