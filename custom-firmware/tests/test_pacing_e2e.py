@@ -53,6 +53,7 @@ def main():
                     frame=[0]*count; attempts=[1000]*count; waits=[0]*count; started=False
                     deadline=time.monotonic()+30; max_gap=0; tick_count=0; peer_packets=0; relay_probes=0
                     while min(frame)<600 and time.monotonic()<deadline:
+                        step=time.monotonic()
                         now+=2
                         assert all(lib.probe_state(i)!=5 for i in range(count)), [(i,lib.probe_error(i)) for i in range(count)]
                         if not started and all(lib.probe_state(i)==4 for i in range(count)):
@@ -98,7 +99,10 @@ def main():
                                 if source==('127.0.0.1',port):lib.probe_receive(i,data,len(data),now)
                                 else:lib.probe_direct_receive(i,data,len(data),socket.inet_aton(source[0])+struct.pack('<H',source[1]),now)
                         max_gap=max(max_gap,max(frame)-min(frame));assert max_gap<=25
-                        time.sleep(.0002)
+                        # Room accepts 250 packets per real second from each player. At two
+                        # game ms per real ms none are dropped; an idle computer would run
+                        # seven, lose most of them and stall the match.
+                        time.sleep(max(.0002,step+.001-time.monotonic()))
                     assert min(frame)>=600, (frame,waits)
                     assert relay_probes and (not direct or peer_packets)
                     reports.append(dict(peers=count,direct=direct,frames=frame,waits=waits,max_gap=max_gap,

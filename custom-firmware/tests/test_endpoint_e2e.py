@@ -63,6 +63,7 @@ def main():
                         return reply.raw[:n]
                     epoch=time.monotonic();deadline=epoch+30; max_gap=0; tick_count=0; peer_packets=0; relay_probes=0
                     while min(frame)<600 and time.monotonic()<deadline:
+                        step=time.monotonic()
                         # Metadata shares the production relay's real 20-ms
                         # budget. Do not accelerate its clock past the server.
                         if automatic:now=1000+int((time.monotonic()-epoch)*1000)
@@ -142,7 +143,10 @@ def main():
                                 if source==('127.0.0.1',port):lib.probe_receive(i,data,len(data),now)
                                 else:lib.probe_direct_receive(i,data,len(data),socket.inet_aton(source[0])+struct.pack('<H',source[1]),now)
                         max_gap=max(max_gap,max(frame)-min(frame));assert max_gap<=25
-                        time.sleep(.0002)
+                        # Room accepts 250 packets per real second from each player. At two
+                        # game ms per real ms none are dropped; an idle computer would run
+                        # seven, lose most of them and stall the match.
+                        time.sleep(max(.0002,step+.001-time.monotonic()))
                     assert min(frame)>=600, (frame,waits)
                     assert relay_probes and (not direct or peer_packets)
                     if deferred:assert not any(waits)
