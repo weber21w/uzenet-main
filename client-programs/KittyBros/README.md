@@ -81,7 +81,9 @@ The shared Uzebox kernel is read from `../../kernel`. The project-local Mode 13
 scanout/compositor in `kitty_mode13/` uses the shared linker script. Both builders
 check its required flash/SRAM addresses before packing the ROM.
 
-Assets are checked in. To regenerate: `python tools/generate_assets.py`.
+The assets in `data/` are not checked in; `make` generates them. To run a test
+before building: `python tools/generate_assets.py` and
+`python tools/generate_cat_audio.py`.
 The script uses the repository's GPL Uzebox tutorial font and generates original
 8x16 cat/rat/dog/rabbit/token sprites and alley tiles. The two players are an
 orange tabby with a blue collar and a cream kitten with a green collar. Cats
