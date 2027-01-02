@@ -246,8 +246,9 @@ if rollback:
     memory['spi_used_bytes']+=4096
 (OUT/'memory.json').write_text(json.dumps(memory,indent=2))
 properties=OUT/'gameinfo.properties'
+if (ROOT/'icon.raw').exists():(OUT/'icon.raw').write_bytes((ROOT/'icon.raw').read_bytes())
 title,description=('Samurai Shodown IV','Haohmaru local versus prototype') if samsho4 else ('SFA2 walk + pose library','Street Fighter Alpha 2')
-properties.write_text(f'name={title}\nauthor=Lee Weber(D3thAdd3r)\nyear=2026\nspiram=64\nesp8266=default\ndesc={description}\ndependency=WALK.DAT\n')
+properties.write_text(f'name={title}\nauthor=Lee Weber(D3thAdd3r)\nyear=2026\nspiram=64\nesp8266=default\ndesc={description}\nicon=icon.raw\ndependency=WALK.DAT\n')
 packrom=Path(os.environ.get('PACKROM') or str(ROOT.parents[1]/('tools/packrom/packrom.exe' if os.name=='nt' else 'tools/packrom/packrom'))).resolve()
 if os.name!='nt' and not os.environ.get('PACKROM') and not os.access(packrom,os.X_OK):
     source=packrom.with_suffix('.cpp')

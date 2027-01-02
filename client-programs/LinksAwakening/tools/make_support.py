@@ -94,6 +94,10 @@ def main(args):
         struct.pack_into('<IH',header,8,len(data),2026)
         name=b"Link's Awakening DX" if profile in ('game','ladx','combat','boss') else profile.encode()
         header[14:14+len(name)]=name
+        _icp=Path(__file__).resolve().parents[1]/'icon.raw'
+        if _icp.exists():
+            _ic=_icp.read_bytes()
+            header[78:334]=bytes(((_ic[i*3]&0xE0)>>5)|((_ic[i*3+1]&0xE0)>>2)|(_ic[i*3+2]&0xC0) for i in range(256))
         struct.pack_into('<I',header,334,zlib.crc32(data))
         if profile in ('game','ladx','music','hybrid','tilebench','sprites','combat','boss'):header[338]=16;header[409]=2
         description=b'Native port development; see README.md'

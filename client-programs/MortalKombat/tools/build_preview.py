@@ -73,7 +73,8 @@ sizes={k:int(v) for k,v in re.findall(r'^(\.\w+)\s+(\d+)\s+',tool('avr-size','-A
 flash=sizes.get('.text',0)+sizes.get('.data',0)
 sram=sizes.get('.data',0)+sizes.get('.bss',0)
 assert flash<=61440 and sram<4096
-(OUT/'gameinfo.properties').write_text('name=MK enhanced graphics preview\nauthor=Uzebox port study\nyear=2026\nspiram=64\ndependency=MK.DAT\n')
+(OUT/'icon.raw').write_bytes((ROOT/'icon.raw').read_bytes())
+(OUT/'gameinfo.properties').write_text('name=MK enhanced graphics preview\nauthor=Uzebox port study\nyear=2026\nspiram=64\nicon=icon.raw\ndependency=MK.DAT\n')
 r=subprocess.run([str(SDK/'tools/packrom/packrom.exe'),'MK.hex','MK.uze','gameinfo.properties'],cwd=OUT,capture_output=True,text=True)
 (OUT/'packrom.log').write_text(r.stdout+r.stderr);r.check_returncode()
 rom=(OUT/'MK.bin').read_bytes();uze=(OUT/'MK.uze').read_bytes()

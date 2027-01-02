@@ -16,6 +16,9 @@ def record_check(uze,program):
     assert uze[512:512+len(program)]==program
 
 def pack(folder,name,properties):
+    if (R/'icon.raw').exists() and 'icon=' not in properties:
+        (folder/'icon.raw').write_bytes((R/'icon.raw').read_bytes())
+        properties=properties.rstrip('\n')+'\nicon=icon.raw\n'
     (folder/'gameinfo.properties').write_text(properties)
     tool=Path(os.environ.get('PACKROM',str(B.UZEBOX/'tools/packrom/packrom')))
     B.run([tool,name+'.hex',name+'.UZE','gameinfo.properties'],cwd=folder)
