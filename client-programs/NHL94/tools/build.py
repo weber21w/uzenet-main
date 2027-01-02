@@ -125,7 +125,8 @@ def main():
     if not packrom.exists():packrom=Path('/home/datastream/dev/uzebox-master/tools/packrom/packrom')
     if packrom.suffix=='.cpp':
         run(['g++','-O2',packrom,'-o',out/'packrom']);packrom=out/'packrom'
-    (out/'gameinfo.properties').write_text('name=NHL94 Uzenet WIP\nauthor=Native port development\nyear=2026\nspiram=2\nesp8266=default\ndesc=Native hockey development build\ndependency=nhl94.payload\n')
+    (out/'icon.raw').write_bytes((ROOT/'icon.raw').read_bytes())
+    (out/'gameinfo.properties').write_text('name=NHL94 Uzenet WIP\nauthor=Native port development\nyear=2026\nspiram=2\nesp8266=default\ndesc=Native hockey development build\nicon=icon.raw\ndependency=nhl94.payload\n')
     run([packrom,'NHL94.hex','NHL94.UZE','gameinfo.properties'],cwd=out)
     image=(out/'NHL94.UZE').read_bytes();program=(out/'NHL94.bin').read_bytes()
     assert image[:6]==b'UZEBOX' and image[61952:]==payload

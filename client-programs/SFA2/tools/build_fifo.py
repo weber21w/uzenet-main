@@ -402,7 +402,8 @@ if logic_only:
     print(json.dumps(memory,indent=2))
     raise SystemExit(0)
 properties=OUT/'gameinfo.properties'
-properties.write_text('name=Street Fighter Alpha 2\nauthor=Lee Weber(D3thAdd3r)\nyear=2026\nspiram=64\nesp8266=default\ndesc=Street Fighter Alpha 2\ndependency=SFA2.DAT\n')
+if (ROOT/'icon.raw').exists():(OUT/'icon.raw').write_bytes((ROOT/'icon.raw').read_bytes())
+properties.write_text('name=Street Fighter Alpha 2\nauthor=Lee Weber(D3thAdd3r)\nyear=2026\nspiram=64\nesp8266=default\ndesc=Street Fighter Alpha 2\nicon=icon.raw\ndependency=SFA2.DAT\n')
 packrom=Path(os.environ.get('PACKROM') or str(ROOT.parents[1]/('tools/packrom/packrom.exe' if os.name=='nt' else 'tools/packrom/packrom')))
 result=subprocess.run([str(packrom),'SFA2-walk.hex','SFA2.uze',properties.name],cwd=OUT,capture_output=True,text=True)
 (OUT/'packrom.log').write_text(result.stdout+result.stderr)

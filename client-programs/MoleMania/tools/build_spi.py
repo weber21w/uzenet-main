@@ -86,6 +86,9 @@ def build(directory=None):
     header[14:14+16] = b"Mole Mania SPI  "
     author = b"LEE WEBER (D3THADD3R)"
     header[46:46+len(author)] = author
+    if (ROOT / 'icon.raw').exists():
+        _ic = (ROOT / 'icon.raw').read_bytes()
+        header[78:334] = bytes(((_ic[i*3]&0xE0)>>5)|((_ic[i*3+1]&0xE0)>>2)|(_ic[i*3+2]&0xC0) for i in range(256))
     struct.pack_into("<I", header, 334, zlib.crc32(program))
     header[338] = 16 | 32 # SPI RAM and optional ESP8266/UzeNet support
     header[409] = 2

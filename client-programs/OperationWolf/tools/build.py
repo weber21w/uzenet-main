@@ -165,6 +165,7 @@ def main():
     assert flash<=61440,flash
     assert sram<=3328,('Less than 768 byte stack reserve',sram)
     metadata=OUT/'gameinfo.properties'
+    if (ROOT/'icon.raw').exists():(OUT/'icon.raw').write_bytes((ROOT/'icon.raw').read_bytes())
     metadata.write_text((ROOT/'gameinfo.properties').read_text())
     packrom=Path(os.environ.get('PACKROM',str(UZEBOX/'tools/packrom/packrom')))
     log=run([packrom,'OPWOLF.hex','OPWOLF.UZE',metadata.name],cwd=OUT)
