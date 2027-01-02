@@ -1,0 +1,15 @@
+/* Generated from the supplied NES cartridge by tools/nes/graphics.py. */
+#define STOCK_ASSET_BASE 53504u
+#define STOCK_TILE_BASE 53760u
+#define STOCK_SPRITES 57952u
+#define STOCK_SPRITE_INDEX 60192u
+#define STOCK_FRAME_COUNT 70u
+#define STOCK_COILY_TAILS 60332u
+#define STOCK_FRAME_METRICS 60336u
+#define STOCK_FONT_INDEX 60476u
+#define STOCK_COMBINE 60540u
+#define STOCK_PALETTE 61252u
+#define STOCK_LEVEL_PALETTES 61268u
+#define STOCK_TILES 131u
+#define STOCK_BOARD_TILES 89u
+#define STOCK_FONT_BASE 89u

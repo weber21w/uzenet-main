@@ -1,0 +1,11 @@
+{
+  "independent_python_6502_routine_calls": 1485,
+  "result": "PASS",
+  "native_matches_interpreter_ticks": 27000,
+  "all_canonical_bytes_compared": 1380,
+  "nes_start_levels": 9,
+  "nes_round_transitions": 36,
+  "initial_boards_match_original_6502_rounds": 36,
+  "cooperative_revival_and_shared_lives": true,
+  "address_and_undefined_sanitizers": true
+}

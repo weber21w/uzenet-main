@@ -1,0 +1,4 @@
+#define PROBE_SPRITES 39168u
+#define PROBE_BLACK 39424u
+#define PROBE_MAP 39488u
+#define PROBE_TILE_COUNT 60u

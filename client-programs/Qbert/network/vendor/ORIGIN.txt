@@ -1,0 +1,5 @@
+Source: https://github.com/weber21w/uzenet-main
+Git HEAD: 918cb70f707209ce36779bd47d9e7b5988393fb4
+Client files copied without edits from custom-firmware/client, include and src.
+AVR build uses un_minimal_avr.S + un_pad.c.
+platform/un_coproc_boot.h is the same checkout's shared binary bootstrap.

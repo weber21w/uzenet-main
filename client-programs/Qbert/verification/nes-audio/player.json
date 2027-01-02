@@ -1,0 +1,9 @@
+{
+  "result": "PASS",
+  "requests": 69,
+  "original_driver_lane_fields_compared": 365178,
+  "loop_iterations_checked": 2,
+  "priorities_and_overlay_resume": true,
+  "field_counter_wrap": true,
+  "address_and_undefined_sanitizers": true
+}

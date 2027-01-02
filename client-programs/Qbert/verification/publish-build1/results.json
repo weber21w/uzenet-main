@@ -1,0 +1,344 @@
+{
+  "result": "PASS",
+  "build": 1,
+  "room_rom_id": "QBERTN74",
+  "sha256": "d47ceb30fcab5c8669a1963aa2a55acbf07c02bfac2912fa307e926f8b393b51",
+  "bytes": 122444,
+  "runtime_files": [
+    "QBERT.UZE"
+  ],
+  "dependency_bytes": 60492,
+  "local": {
+    "result": "PASS",
+    "renderer": "Unmodified stock Uzebox Mode 74",
+    "actual_local_gameplay": true,
+    "graphics_adapted": true,
+    "gameplay": "NES native translation",
+    "nes_fault_pc": 0,
+    "viewport": 1,
+    "logical_rows": 112,
+    "physical_lines": 160,
+    "cases": [
+      {
+        "scenario": "idle",
+        "display_fps": 60.02713093269053,
+        "simulation_hz": 60.02713093269053,
+        "mean_draw_ms": 2.235635933122648,
+        "maximum_draw_ms": 2.434422531355242
+      },
+      {
+        "scenario": "independent controllers",
+        "display_fps": 60.045089865208475,
+        "simulation_hz": 60.045089865208475,
+        "mean_draw_ms": 2.430295026277381,
+        "maximum_draw_ms": 2.5747685809229943,
+        "input1": [
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "input2": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "ordinary_sram_bytes": 1733,
+    "game_state_bytes": 1377,
+    "fixed_workspaces": {
+      "vram": 288,
+      "ram_tiles": 1024,
+      "row_selector": 159,
+      "palette_and_restore_list": 256,
+      "video_stack": 16,
+      "audio": 97
+    },
+    "peak_ram_tiles": 32,
+    "ram_tile_capacity": 32,
+    "allocation_errors": 0,
+    "busy_scene_alignment_adjustments": 6,
+    "render_field_counter_crossings": 393,
+    "diagnostics": {
+      "ok": 1,
+      "enabled": 1,
+      "armed": 0,
+      "pending": 0,
+      "mask": 5,
+      "trigger_mask": 480,
+      "events": 0,
+      "instructions": 0,
+      "inputs": 0,
+      "first_event": 0,
+      "bundle_path_hex": "",
+      "status": "Warnings enabled."
+    },
+    "scanlines_checked": 181,
+    "rom_sha256": "d47ceb30fcab5c8669a1963aa2a55acbf07c02bfac2912fa307e926f8b393b51",
+    "screenshots": [
+      "menu.png",
+      "local-coop.png",
+      "moving-coop.png"
+    ],
+    "audio": {
+      "ready": 1,
+      "error": 0,
+      "loaded": 60492,
+      "fields": 698,
+      "requests": 26,
+      "dropped": 0,
+      "missed": 0
+    },
+    "audio_captures": {
+      "menu": {
+        "ok": 1,
+        "kind": "source",
+        "start": 0,
+        "count": 31440,
+        "min": 90,
+        "max": 183,
+        "silent": 0,
+        "mean_x1000": 129136,
+        "rms_centered_x1000": 12096,
+        "changes": 5766,
+        "first_change": 3,
+        "rail_low": 0,
+        "rail_high": 0
+      },
+      "gameplay": {
+        "ok": 1,
+        "kind": "source",
+        "start": 0,
+        "count": 97464,
+        "min": 80,
+        "max": 190,
+        "silent": 0,
+        "mean_x1000": 127861,
+        "rms_centered_x1000": 12460,
+        "changes": 17605,
+        "first_change": 4,
+        "rail_low": 0,
+        "rail_high": 0
+      },
+      "files": [
+        "menu.wav",
+        "co-op.wav"
+      ]
+    },
+    "stack": {
+      "ok": 1,
+      "enabled": 1,
+      "minimum_sp": 1807,
+      "word_pc": 2515,
+      "cycle": 83572985,
+      "instructions": 256442288,
+      "sph_pairs": 249209,
+      "raw_minimum_sp": 1807,
+      "floor": 0,
+      "floor_break": 0,
+      "floor_hits": 0,
+      "floor_first_sp": 0,
+      "floor_first_word_pc": 0,
+      "floor_first_cycle": 0,
+      "floor_lowest_sp": 0
+    }
+  },
+  "network_report": "verification/mode74-network-1798877475520918925/results.json",
+  "network": {
+    "result": "PASS",
+    "starting_nes_level": 9,
+    "stable_60hz": true,
+    "independent_movement_during_sample": true,
+    "rom_sha256": "d47ceb30fcab5c8669a1963aa2a55acbf07c02bfac2912fa307e926f8b393b51",
+    "actual_network_gameplay": true,
+    "stock_mode74": true,
+    "esp_graphics_used": false,
+    "uart_baud": 115200,
+    "states": [
+      {
+        "entry": 6,
+        "phase": 5,
+        "mask": 1,
+        "applied": 1,
+        "error": 0,
+        "ticks": 1792,
+        "hash": "744fb065",
+        "baud": 5,
+        "delay": 4,
+        "produced": 4,
+        "accepted": 4,
+        "remote_until": 4
+      },
+      {
+        "entry": 6,
+        "phase": 5,
+        "mask": 2,
+        "applied": 1,
+        "error": 0,
+        "ticks": 1792,
+        "hash": "744fb065",
+        "baud": 5,
+        "delay": 4,
+        "produced": 4,
+        "accepted": 4,
+        "remote_until": 3
+      }
+    ],
+    "performance": [
+      {
+        "display_fps": 60.10448710958253,
+        "simulation_hz": 60.054441741464636,
+        "pacing": {
+          "fields": 1200,
+          "starved": 0,
+          "catchups": 0
+        },
+        "emulated_cpu_seconds": 19.981869204046884,
+        "host_wall_seconds": 44.30381747799947
+      },
+      {
+        "display_fps": 60.10448710958253,
+        "simulation_hz": 60.054441741464636,
+        "pacing": {
+          "fields": 1200,
+          "starved": 0,
+          "catchups": 0
+        },
+        "emulated_cpu_seconds": 19.981869204046884,
+        "host_wall_seconds": 44.30381747799947
+      }
+    ],
+    "clock_test": "paired NTSC fields",
+    "viewports": [
+      {
+        "preset": 1,
+        "logical_rows": 112,
+        "physical_lines": 160
+      },
+      {
+        "preset": 2,
+        "logical_rows": 96,
+        "physical_lines": 144
+      }
+    ],
+    "canonical_game_state_identical": true,
+    "canonical_bytes_compared": 1377,
+    "checksum_matches_python_fnv1a": true,
+    "timings": [
+      {
+        "rows": 64,
+        "cycles": 1820
+      },
+      {
+        "rows": 64,
+        "cycles": 1820
+      }
+    ],
+    "screenshots": [
+      "player-1.png",
+      "player-2.png"
+    ],
+    "audio": [
+      {
+        "fields": 1200,
+        "missed": 0,
+        "dropped": 0,
+        "requests": 96
+      },
+      {
+        "fields": 1200,
+        "missed": 0,
+        "dropped": 0,
+        "requests": 96
+      }
+    ],
+    "audio_stress_original_music_request": 57,
+    "audio_captures": [
+      {
+        "ok": 1,
+        "kind": "source",
+        "start": 0,
+        "count": 314409,
+        "min": 83,
+        "max": 194,
+        "silent": 0,
+        "mean_x1000": 127883,
+        "rms_centered_x1000": 10916,
+        "changes": 77810,
+        "first_change": 2,
+        "rail_low": 0,
+        "rail_high": 0
+      },
+      {
+        "ok": 1,
+        "kind": "source",
+        "start": 0,
+        "count": 314400,
+        "min": 83,
+        "max": 200,
+        "silent": 0,
+        "mean_x1000": 127969,
+        "rms_centered_x1000": 10827,
+        "changes": 75814,
+        "first_change": 1,
+        "rail_low": 0,
+        "rail_high": 0
+      }
+    ]
+  },
+  "web": {
+    "result": "PASS",
+    "web_audio_peak_rms": 16.464064798448163,
+    "web_audio": [
+      {
+        "state": "running",
+        "rms": 9.196822438687724,
+        "min": 113,
+        "max": 164
+      }
+    ],
+    "url": "https://uzenet.us/try/",
+    "uploaded_single_uze": true,
+    "before": {
+      "stock_frames": 280,
+      "stock_ticks": 94,
+      "nes_audio_fields": 282,
+      "nes_audio_missed": 0,
+      "nes_audio_dropped": 0
+    },
+    "after": {
+      "stock_frames": 490,
+      "stock_ticks": 304,
+      "nes_audio_fields": 492,
+      "nes_audio_missed": 0,
+      "nes_audio_dropped": 0
+    },
+    "state": {
+      "nes_audio_ready": 1,
+      "nes_audio_error": 0,
+      "nes_audio_loaded": 60492,
+      "stock_screen": 1,
+      "nes_fault_pc": 0,
+      "stock_render_error": 0
+    },
+    "page_errors": [],
+    "audio_button": "Disable audio"
+  },
+  "source_build": {
+    "result": "PASS",
+    "reproducible": true,
+    "sha256": "d47ceb30fcab5c8669a1963aa2a55acbf07c02bfac2912fa307e926f8b393b51",
+    "artifact": "mode74/QBERT.UZE",
+    "bundled_stock_kernel": true,
+    "packrom_built_from_source": true,
+    "runtime_files": [
+      "QBERT.UZE"
+    ]
+  }
+}

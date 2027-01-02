@@ -1,0 +1,1 @@
+Stock Uzebox kernel and packrom source, copied from the local Uzebox source used for this release. Copyright and GPL notices are retained in each source file. Only Mode 74 and its build dependencies are bundled; other video modes and example build outputs are omitted. No kernel behavior was changed for Qbert.

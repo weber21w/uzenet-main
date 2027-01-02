@@ -1,0 +1,452 @@
+{
+  "result": "PASS",
+  "artifact": "mode74/QBERT.UZE",
+  "rom_sha256": "d7bd632824d1c2528b3dc2bbb009b2b1b4be1022652f62d6501968a3813a3067",
+  "bytes": 122444,
+  "runtime_files": [
+    "QBERT.UZE"
+  ],
+  "source_rom_sha256": "4e917d7801d8009b6b0318848f2eee44e0af3008375b726e796f3d2803c3c096",
+  "nes_sound_requests": 69,
+  "graphics_unchanged_bytes": 7791,
+  "esp_role": "Uzenet only",
+  "audio_sequence_location": "SPI RAM, loaded once from the single padded UZE",
+  "audio_in_gameplay_checksum": false,
+  "player": {
+    "result": "PASS",
+    "requests": 69,
+    "original_driver_lane_fields_compared": 365178,
+    "loop_iterations_checked": 2,
+    "priorities_and_overlay_resume": true,
+    "field_counter_wrap": true,
+    "address_and_undefined_sanitizers": true
+  },
+  "gameplay": {
+    "independent_python_6502_routine_calls": 1485,
+    "result": "PASS",
+    "native_matches_interpreter_ticks": 27000,
+    "all_canonical_bytes_compared": 1380,
+    "nes_start_levels": 9,
+    "nes_round_transitions": 36,
+    "initial_boards_match_original_6502_rounds": 36,
+    "cooperative_revival_and_shared_lives": true,
+    "address_and_undefined_sanitizers": true
+  },
+  "package": {
+    "result": "PASS",
+    "native_nes_gameplay": true,
+    "interpreter_program_linked": false,
+    "sha256": "d7bd632824d1c2528b3dc2bbb009b2b1b4be1022652f62d6501968a3813a3067",
+    "bytes": 122444,
+    "program_span_bytes": 61295,
+    "dependency_bytes": 60492,
+    "ordinary_sram_bytes": 1733,
+    "fixed_workspaces_bytes": 1840,
+    "all_reserved_sram_bytes": 3573,
+    "main_stack_safe_bytes": 496,
+    "runtime_files": [
+      "QBERT.UZE"
+    ],
+    "separate_runtime_data_files": []
+  },
+  "local": [
+    {
+      "report": "verification/nes-audio/local-full/results.json",
+      "viewport": 0,
+      "cases": [
+        {
+          "scenario": "idle",
+          "display_fps": 60.02744760154205,
+          "simulation_hz": 60.02744760154205,
+          "mean_draw_ms": 2.2347468879928387,
+          "maximum_draw_ms": 2.4312098325345817
+        },
+        {
+          "scenario": "independent controllers",
+          "display_fps": 60.045049995850064,
+          "simulation_hz": 60.045049995850064,
+          "mean_draw_ms": 2.4270645809022935,
+          "maximum_draw_ms": 2.5717654059384643,
+          "input1": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "input2": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "audio": {
+        "ready": 1,
+        "error": 0,
+        "loaded": 60492,
+        "fields": 714,
+        "requests": 26,
+        "dropped": 0,
+        "missed": 0
+      },
+      "audio_captures": {
+        "menu": {
+          "ok": 1,
+          "kind": "source",
+          "start": 0,
+          "count": 31440,
+          "min": 90,
+          "max": 186,
+          "silent": 0,
+          "mean_x1000": 129199,
+          "rms_centered_x1000": 12611,
+          "changes": 6379,
+          "first_change": 1,
+          "rail_low": 0,
+          "rail_high": 0
+        },
+        "gameplay": {
+          "ok": 1,
+          "kind": "source",
+          "start": 0,
+          "count": 97464,
+          "min": 80,
+          "max": 187,
+          "silent": 0,
+          "mean_x1000": 127861,
+          "rms_centered_x1000": 12446,
+          "changes": 17673,
+          "first_change": 1,
+          "rail_low": 0,
+          "rail_high": 0
+        },
+        "files": [
+          "menu.wav",
+          "co-op.wav"
+        ]
+      }
+    },
+    {
+      "report": "verification/nes-audio/local-compact/results.json",
+      "viewport": 1,
+      "cases": [
+        {
+          "scenario": "idle",
+          "display_fps": 60.02713093269053,
+          "simulation_hz": 60.02713093269053,
+          "mean_draw_ms": 2.235635933122648,
+          "maximum_draw_ms": 2.434422531355242
+        },
+        {
+          "scenario": "independent controllers",
+          "display_fps": 60.045089865208475,
+          "simulation_hz": 60.045089865208475,
+          "mean_draw_ms": 2.430295026277381,
+          "maximum_draw_ms": 2.5747685809229943,
+          "input1": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "input2": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "audio": {
+        "ready": 1,
+        "error": 0,
+        "loaded": 60492,
+        "fields": 698,
+        "requests": 26,
+        "dropped": 0,
+        "missed": 0
+      },
+      "audio_captures": {
+        "menu": {
+          "ok": 1,
+          "kind": "source",
+          "start": 0,
+          "count": 31440,
+          "min": 90,
+          "max": 183,
+          "silent": 0,
+          "mean_x1000": 129136,
+          "rms_centered_x1000": 12096,
+          "changes": 5766,
+          "first_change": 3,
+          "rail_low": 0,
+          "rail_high": 0
+        },
+        "gameplay": {
+          "ok": 1,
+          "kind": "source",
+          "start": 0,
+          "count": 97464,
+          "min": 80,
+          "max": 190,
+          "silent": 0,
+          "mean_x1000": 127861,
+          "rms_centered_x1000": 12460,
+          "changes": 17605,
+          "first_change": 4,
+          "rail_low": 0,
+          "rail_high": 0
+        },
+        "files": [
+          "menu.wav",
+          "co-op.wav"
+        ]
+      }
+    },
+    {
+      "report": "verification/nes-audio/local-short/results.json",
+      "viewport": 2,
+      "cases": [
+        {
+          "scenario": "idle",
+          "display_fps": 60.023599567386675,
+          "simulation_hz": 60.023599567386675,
+          "mean_draw_ms": 2.1277775275449997,
+          "maximum_draw_ms": 2.373695539516894
+        },
+        {
+          "scenario": "independent controllers",
+          "display_fps": 60.04368187942161,
+          "simulation_hz": 60.04368187942161,
+          "mean_draw_ms": 2.3561224433483607,
+          "maximum_draw_ms": 2.5235050823498515,
+          "input1": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "input2": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "audio": {
+        "ready": 1,
+        "error": 0,
+        "loaded": 60492,
+        "fields": 705,
+        "requests": 26,
+        "dropped": 0,
+        "missed": 0
+      },
+      "audio_captures": {
+        "menu": {
+          "ok": 1,
+          "kind": "source",
+          "start": 0,
+          "count": 31440,
+          "min": 88,
+          "max": 183,
+          "silent": 0,
+          "mean_x1000": 129122,
+          "rms_centered_x1000": 12601,
+          "changes": 6240,
+          "first_change": 15,
+          "rail_low": 0,
+          "rail_high": 0
+        },
+        "gameplay": {
+          "ok": 1,
+          "kind": "source",
+          "start": 0,
+          "count": 97464,
+          "min": 80,
+          "max": 187,
+          "silent": 0,
+          "mean_x1000": 127863,
+          "rms_centered_x1000": 12351,
+          "changes": 17520,
+          "first_change": 3,
+          "rail_low": 0,
+          "rail_high": 0
+        },
+        "files": [
+          "menu.wav",
+          "co-op.wav"
+        ]
+      }
+    }
+  ],
+  "network": [
+    {
+      "report": "verification/mode74-network-1798876612600759762/results.json",
+      "level": 1,
+      "music_stress": null,
+      "performance": [
+        {
+          "display_fps": 60.10448710958253,
+          "simulation_hz": 60.054441741464636,
+          "pacing": {
+            "fields": 1200,
+            "starved": 0,
+            "catchups": 0
+          },
+          "emulated_cpu_seconds": 19.981869204046884,
+          "host_wall_seconds": 40.47425748299975
+        },
+        {
+          "display_fps": 60.054441741464636,
+          "simulation_hz": 60.054441741464636,
+          "pacing": {
+            "fields": 1200,
+            "starved": 0,
+            "catchups": 0
+          },
+          "emulated_cpu_seconds": 19.981869204046884,
+          "host_wall_seconds": 40.47425748299975
+        }
+      ],
+      "audio": [
+        {
+          "fields": 1200,
+          "missed": 0,
+          "dropped": 0,
+          "requests": 60
+        },
+        {
+          "fields": 1200,
+          "missed": 0,
+          "dropped": 0,
+          "requests": 60
+        }
+      ],
+      "audio_captures": [
+        {
+          "ok": 1,
+          "kind": "source",
+          "start": 0,
+          "count": 314427,
+          "min": 82,
+          "max": 186,
+          "silent": 0,
+          "mean_x1000": 128004,
+          "rms_centered_x1000": 9477,
+          "changes": 61484,
+          "first_change": 1280,
+          "rail_low": 0,
+          "rail_high": 0
+        },
+        {
+          "ok": 1,
+          "kind": "source",
+          "start": 0,
+          "count": 314400,
+          "min": 91,
+          "max": 186,
+          "silent": 0,
+          "mean_x1000": 127973,
+          "rms_centered_x1000": 9483,
+          "changes": 62333,
+          "first_change": 1272,
+          "rail_low": 0,
+          "rail_high": 0
+        }
+      ],
+      "canonical_bytes_compared": 1377
+    },
+    {
+      "report": "verification/mode74-network-1798876612956845876/results.json",
+      "level": 9,
+      "music_stress": 57,
+      "performance": [
+        {
+          "display_fps": 60.10448710958253,
+          "simulation_hz": 60.054441741464636,
+          "pacing": {
+            "fields": 1201,
+            "starved": 0,
+            "catchups": 0
+          },
+          "emulated_cpu_seconds": 19.981869204046884,
+          "host_wall_seconds": 40.76562149399979
+        },
+        {
+          "display_fps": 60.10448710958253,
+          "simulation_hz": 60.054441741464636,
+          "pacing": {
+            "fields": 1200,
+            "starved": 0,
+            "catchups": 0
+          },
+          "emulated_cpu_seconds": 19.981869204046884,
+          "host_wall_seconds": 40.76562149399979
+        }
+      ],
+      "audio": [
+        {
+          "fields": 1201,
+          "missed": 0,
+          "dropped": 0,
+          "requests": 30
+        },
+        {
+          "fields": 1200,
+          "missed": 0,
+          "dropped": 0,
+          "requests": 29
+        }
+      ],
+      "audio_captures": [
+        {
+          "ok": 1,
+          "kind": "source",
+          "start": 0,
+          "count": 314400,
+          "min": 83,
+          "max": 201,
+          "silent": 0,
+          "mean_x1000": 127881,
+          "rms_centered_x1000": 8562,
+          "changes": 36320,
+          "first_change": 4,
+          "rail_low": 0,
+          "rail_high": 0
+        },
+        {
+          "ok": 1,
+          "kind": "source",
+          "start": 0,
+          "count": 314400,
+          "min": 84,
+          "max": 201,
+          "silent": 0,
+          "mean_x1000": 127939,
+          "rms_centered_x1000": 8592,
+          "changes": 35168,
+          "first_change": 1,
+          "rail_low": 0,
+          "rail_high": 0
+        }
+      ],
+      "canonical_bytes_compared": 1377
+    }
+  ],
+  "physical_hardware_and_wan_tested": false
+}

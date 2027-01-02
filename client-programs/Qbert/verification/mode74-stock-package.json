@@ -1,0 +1,17 @@
+{
+  "result": "PASS",
+  "native_nes_gameplay": true,
+  "interpreter_program_linked": false,
+  "sha256": "d47ceb30fcab5c8669a1963aa2a55acbf07c02bfac2912fa307e926f8b393b51",
+  "bytes": 122444,
+  "program_span_bytes": 61295,
+  "dependency_bytes": 60492,
+  "ordinary_sram_bytes": 1733,
+  "fixed_workspaces_bytes": 1840,
+  "all_reserved_sram_bytes": 3573,
+  "main_stack_safe_bytes": 496,
+  "runtime_files": [
+    "QBERT.UZE"
+  ],
+  "separate_runtime_data_files": []
+}

@@ -1,0 +1,20 @@
+{
+  "result": "PASS",
+  "paced_ticks": 16384,
+  "seats_tested": 2,
+  "sequence_wrap": true,
+  "field_counter_wrap": true,
+  "duplicate_retention": true,
+  "gap_recovery": true,
+  "priming_and_rebuffering": true,
+  "full_buffer_backpressure": true,
+  "variable_delivery_delay_fields": [
+    0,
+    1,
+    2
+  ],
+  "consecutive_lost_events": 2,
+  "zero_missing_paced_ticks": true,
+  "asynchronous_checks": true,
+  "address_and_undefined_sanitizers": true
+}

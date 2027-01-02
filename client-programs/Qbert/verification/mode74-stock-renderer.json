@@ -1,0 +1,14 @@
+{
+  "result": "PASS",
+  "game_ticks": 81000,
+  "rendered_frames": 49203,
+  "nes_rounds": 36,
+  "viewports": 3,
+  "busy_camera_alignments_per_layout_per_viewport": 64,
+  "maximum_ram_tiles": 32,
+  "alignment_adjustments": 88034,
+  "row_selectors_valid": true,
+  "shared_camera_and_expansion_checked": true,
+  "simulation_unmodified_by_rendering": true,
+  "address_and_undefined_sanitizers": true
+}

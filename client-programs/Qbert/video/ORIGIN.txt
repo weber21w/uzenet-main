@@ -1,0 +1,15 @@
+Scanout adapted from UzeSonic16 src/video_4bpp.S in
+https://github.com/weber21w/uzenet-main at 918cb70f707209ce36779bd47d9e7b5988393fb4.
+The initially inspected local 452451c7 driver matches that source byte for byte.
+Changes: 128x128 output over 224 active lines using a flash row map, 18-clock SPI command headers, bounded assembly RLE decoding,
+lossless horizontal spans, deferred interval repair, exact black-row checks,
+UART transmission in spare pixel slots, and PA7 receive backpressure. Audio ISR path remains disabled.
+QbertCoproc.c transport/SPI helpers also derive from UzeSonic16 coproc_client.c.
+Graphics: original qbert08-0.p8.png supplied by the user, by Paul Hammond
+(pahammond). Only its graphics bank is retained in reference/qbert08-gfx.bin.
+Source page: https://www.lexaloffle.com/bbs/?pid=qbert08
+Listed asset license: CC BY-NC-SA 4.0. See reference/graphics-source.json.
+Original sprite rectangles, cube masks and screen-palette substitutions are
+converted by tools/coproc_assets.py; the blue teammate is a recolour.
+The previous provisional actor art is no longer used by the build.
+No Sonic assets, music or sound data are included.

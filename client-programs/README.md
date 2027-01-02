@@ -1,5 +1,12 @@
 # Local client development
 
+`Qbert/` contains the native NES gameplay/graphics/audio port on stock Mode 74,
+with simultaneous local and Uzenet co-op. Paired-console checks hold 60.054 Hz
+with continuous NES music. Download only `QBERT.UZE`; its appended payload
+contains all runtime data. See [Qbert/SOURCE_BUILD.md](Qbert/SOURCE_BUILD.md)
+for the reproducible build and [Qbert/mode74/README.md](Qbert/mode74/README.md)
+for controls and validation.
+
 `WarLords/` offers Classic corner castles and Neo side forts, local bots, and
 four-player UzeNet with one or two local players per console, joypads or SNES
 mice, per-ball defender authority and synchronized fort damage. Download only
