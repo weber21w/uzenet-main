@@ -32,6 +32,7 @@ ap.add_argument('--deferred-link',action='store_true',help='Add AT+UNLINK: optio
 ap.add_argument('--data-liveness-interval-ms',type=int,choices=range(20,2001),default=500,metavar='20-2000',help='Minimum interval between data-liveness re-arms')
 ap.add_argument('--mbssid-beacon',action='store_true',help='Bench-only: re-arm the beacon timer from a router beacon that lists our network; requires --beacon-trace')
 ap.add_argument('--beacon-trace',action='store_true',help='Bench-only router beacon/receive-pool counters in diagnostic pages 5/6; requires --output')
+ap.add_argument('--match-retry-limit',type=int,choices=(0,*range(5,33)),default=8,metavar='0|5-32',help='Wi-Fi tries per packet during a match; 0 keeps the library limit of 32')
 ap.add_argument('--beacon-inactive-seconds',type=int,choices=range(3,61),default=6,help='Separate station beacon-timeout comparison; SDK default6')
 trace=ap.add_mutually_exclusive_group()
 trace.add_argument('--startup-trace',action='store_true',default=None,help='Wi-Fi event/TLS phase timings (standard2MiB default); explicit comparisons require --output')
@@ -159,6 +160,8 @@ lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_STARTUP_TR
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_STARTUP_TRACE=y' if args.startup_trace else '# CONFIG_UN_STARTUP_TRACE is not set')+'\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_BEACON_INACTIVE_SECONDS' not in line]
 config.write_text('\n'.join(lines)+'\nCONFIG_UN_BEACON_INACTIVE_SECONDS='+str(args.beacon_inactive_seconds)+'\n')
+lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_MATCH_RETRY_LIMIT' not in line]
+config.write_text('\n'.join(lines)+'\nCONFIG_UN_MATCH_RETRY_LIMIT='+str(args.match_retry_limit)+'\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_BEACON_TRACE' not in line and 'CONFIG_UN_MBSSID_BEACON' not in line and 'CONFIG_UN_DATA_LIVENESS' not in line]
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_BEACON_TRACE=y' if args.beacon_trace else '# CONFIG_UN_BEACON_TRACE is not set')+'\n'+('CONFIG_UN_MBSSID_BEACON=y' if args.mbssid_beacon else '# CONFIG_UN_MBSSID_BEACON is not set')+'\n'+('CONFIG_UN_DATA_LIVENESS=y\nCONFIG_UN_DATA_LIVENESS_INTERVAL_MS='+str(args.data_liveness_interval_ms) if args.data_liveness else '# CONFIG_UN_DATA_LIVENESS is not set')+'\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_DEFERRED_LINK' not in line]

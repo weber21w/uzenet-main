@@ -20,6 +20,12 @@ typedef int wifi_ps_type_t;
 static int power_mode=2,power_locks,power_get_fail,power_set_fail;
 static int esp_wifi_get_ps(wifi_ps_type_t *mode){*mode=power_mode;return power_get_fail?-1:0;}
 static int esp_wifi_set_ps(wifi_ps_type_t mode){if(power_set_fail)return -1;power_mode=mode;return 0;}
+/* The Wi-Fi library starts at 32 tries. Zero leaves a lifetime unchanged. */
+#define CONFIG_UN_MATCH_RETRY_LIMIT 8
+static unsigned retry_limit=32,retry_writes;
+void esp_wifi_internal_set_tx_param(uint32_t a,uint32_t b,uint32_t c,uint8_t x,uint8_t y){
+    assert(!a && !b && !c && x==y);retry_limit=x;++retry_writes;
+}
 void esp_sleep_lock(void){power_locks++;}
 void esp_sleep_unlock(void){assert(power_locks>0);power_locks--;}
 #define main legacy_bridge_main
@@ -38,7 +44,7 @@ static void start_relay(uint8_t ticket[68]) {
     assert(!un_session_can_exit() && un_at_available()==25);
     assert(un_at_read(request,7)==7 && un_at_read(request+7,18)==18);
     assert(request[0]==UR_OPEN && request[1]==UR_PROFILE && !memcmp(request+2,cfg,19));
-    assert(un_at_available()==0 && power_mode==WIFI_PS_NONE && power_locks==1);
+    assert(un_at_available()==0 && power_mode==WIFI_PS_NONE && power_locks==1 && retry_limit==8);
     memset(ticket,0,68);memcpy(ticket,"UNCT",4);ticket[4]=UR_PROFILE;memcpy(ticket+6,request+21,4);
     ticket[10]=8;ticket[18]=42;ticket[23]=1;ticket[24]=3;ticket[25]=2;ticket[26]=127;ticket[29]=1;
     ticket[30]=0x07;ticket[31]=0x87;memset(ticket+32,0xa5,32);ur_put32(ticket+64,3600);
@@ -228,7 +234,7 @@ int main(void) {
     un_net_disconnect();un_at_status(1);
     {unsigned legacy_start=out_count;
      un_exit_locked();assert(out_count-legacy_start==6 && !memcmp(uart_out+legacy_start,"!M\0\0U?",6));}
-    assert(power_mode==2 && power_locks==0 && !un_power_held);
+    assert(power_mode==2 && power_locks==0 && !un_power_held && retry_limit==32);
     assert(!un_capture && !un_inject_count); /* Established control socket was lost above. */
     /* Sleep configuration changes are balanced, including failed entry and
      * restore. An EXIT cannot silently abandon a failed restore. */
@@ -236,8 +242,12 @@ int main(void) {
     power_set_fail=1;assert(!un_power_begin() && !power_locks);power_set_fail=0;
     for(int old=0;old<3;old++){
         power_mode=old;assert(un_power_begin() && power_mode==0 && power_locks==1);
+        assert(retry_limit==32); /* Coprocessor and BL6 use TCP: they keep the normal limit. */
         assert(un_power_begin() && power_locks==1);
-        power_set_fail=1;assert(!un_session_can_exit() && power_locks==1 && un_power_held);
+        un_retry_set(true);assert(retry_limit==8);
+        {unsigned writes=retry_writes;un_retry_set(true);assert(retry_writes==writes);}
+        /* A failed power restore must not keep the match limit. */
+        power_set_fail=1;assert(!un_session_can_exit() && power_locks==1 && un_power_held && retry_limit==32);
         power_set_fail=0;assert(un_session_can_exit() && power_mode==old && !power_locks);
     }
     start_relay(t);assert(un_at_write(t,68)==68);un_client.state=UC_READY;
@@ -313,7 +323,7 @@ int main(void) {
     memset(&un_client.failure,0,sizeof un_client.failure);
     un_io_failed=true;un_net_poll();assert(un_client.failure.source==6);un_io_failed=false;
     memset(&un_client.failure,0,sizeof un_client.failure);
-    uc_fail(&un_client,8);un_net_poll();assert(!power_locks && !un_power_held);
+    uc_fail(&un_client,8);un_net_poll();assert(!power_locks && !un_power_held && retry_limit==32);
     un_exit_locked();
     assert(un_client.state==UC_IDLE && un_client.failure.source==1 && un_client.failure.reason==8);
     if(un_capture){assert(un_at_read(&close_byte,1)==1 && close_byte==UR_CLOSE);assert(un_at_write((uint8_t*)"UNCX",4)==4);}
@@ -325,6 +335,7 @@ int main(void) {
         un_endpoint.input_duplex=1;un_endpoint.recovery_reported=9;
         un_client.recovery.generation=9;un_client.recovery.dirty=1;
         assert(un_session_extension(UN_CANCEL,0,0));
+        assert(retry_limit==32); /* A cancelled match restores it before TCP closes. */
         assert(un_cancelling==2 && un_endpoint.cancelling==1 && !un_endpoint.awaiting && !un_endpoint.snapshot_stream);
         assert(!un_endpoint.input_duplex && !un_endpoint.recovery_reported && !un_client.recovery.generation && !un_client.recovery.dirty);
         assert(un_at_read(&close_byte,1)==1 && close_byte==UR_CLOSE);
@@ -347,6 +358,7 @@ int main(void) {
         assert(un_at_write((uint8_t*)"UNCX",4)==4);un_net_poll();assert(un_cancelling==3);
         un_tx_used=un_tx_pos=0;un_exit_locked();
     }
+    assert(retry_limit==32);puts("PASS: fewer Wi-Fi tries during a match only; the normal 32 return on exit, failure and cancel");
     puts("PASS: cancel drains all partial OPEN/ticket boundaries and waits for CLOSE fence before reuse");
     /* A late START can inherit a full passive Room beacon queue. Profile is
      * still zero until the ticket arrives: select this behavior from CONFIG. */
