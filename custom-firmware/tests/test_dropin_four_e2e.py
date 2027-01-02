@@ -3,6 +3,7 @@ import ctypes as C
 import os,socket,struct,subprocess,tempfile,time,sys
 from pathlib import Path
 from test_relay_e2e import cert,read_record
+from uv3_wire import PACKET_MAX,is_input,wire
 import ssl
 R=Path(__file__).resolve().parents[1]
 
@@ -46,21 +47,22 @@ def main():
       now+=5
       for i,u in enumerate(udp):
        for _ in range(16):
-        try:p=u.recv(100)
+        try:p=u.recv(PACKET_MAX)
         except BlockingIOError:break
         lib.probe_receive(i,p,len(p),now)
        lib.probe_tick(i,now)
-       p=buf(72)
-       if lib.probe_next(i,now,p):
-        packet=p.raw[:40+(16 if p.raw[4] in (3,8,0x84,0x42) and width>2 else 8)*(1+(p.raw[23]>>6))]
-        if p.raw[4] in (3,8):
+       p=buf(PACKET_MAX);n=lib.probe_next(i,now,p)
+       if n:
+        packet=wire(p,n)
+        if is_input(packet):
          input_packets+=1
          if input_packets%7==0:dropped+=1;continue
         u.send(packet)
-        if p.raw[4] in (3,8) and input_packets%11==0:u.send(packet)
+        if is_input(packet) and input_packets%11==0:u.send(packet)
        dst=buf(6)
-       if lib.probe_pacing_next(i,now,p,dst):u.send(p.raw[:48])
-       if lib.probe_oob_next(i,now,p,dst):u.send(p.raw[:40+(16 if p.raw[4] in (3,8,0x84,0x42) and width>2 else 8)*(1+(p.raw[23]>>6))])
+       for fn in (lib.probe_pacing_next,lib.probe_oob_next):
+        n=fn(i,now,p,dst)
+        if n:u.send(wire(p,n))
        assert lib.probe_state(i)!=5,(i,lib.probe_error(i),[(lib.probe_active_mask(j),lib.probe_pace_mask(j),lib.probe_progress(j)) for j in range(len(udp))])
       time.sleep(.005)
     def cmd(i,op,args=b''):
