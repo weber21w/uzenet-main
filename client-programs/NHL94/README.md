@@ -4,6 +4,8 @@ Gameplay-first development port with four-console uzenet play and original numer
 
 This build is **not yet certified 1:1**. See [the fidelity record](docs/FIDELITY.md) for tested behavior and remaining gaps. Title and selection work remain secondary.
 
+Current source includes the unpromoted [Build49 gameplay candidate](docs/CONTINUITY49.md). Its [single padded cartridge](candidates/build49/NHL94.UZE) and matching profile use compatibility `220474701`. The root cartridge and release metadata remain published Build48; live promotion is held for an intermittent four-player UART fault.
+
 Adapted native C by [iDNi Studios](https://github.com/abdulahmad/NHL94SNES-C-Port), based on [Abdul Ahmad's NHL94SNES](https://github.com/abdulahmad/NHL94SNES). Original game/artwork: Electronic Arts and its development team. Additional credits include chaos, StaticEck, McMarkis/Mhopkinsinc, Drezz, smozoma and kingraph. The uzenet and SPI split draws on MegaBomber and SuperSmashTV by Lee Weber and contributors. Full notices and licenses: [ATTRIBUTIONS.md](ATTRIBUTIONS.md).
 
 ## Deployment
@@ -62,6 +64,9 @@ python3 tools/check_idle_timing.py --build build
 python3 tools/check_input_timing.py --build build
 python3 tools/check_stream_timing.py --build build
 python3 tools/check_period2_timing.py --build build
+python3 tools/check_period2_full.py --build build/period2-full --sanitize
+python3 tools/check_series_clinch.py --build build/series --sanitize
+python3 tools/check_period3_start.py --build build/period3-start --sanitize
 python3 tools/check_fade_timing.py --build build
 python3 tools/check_native_memory.py --build build
 python3 tools/check_rules_reference.py --build build

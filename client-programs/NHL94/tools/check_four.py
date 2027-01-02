@@ -83,7 +83,7 @@ def main():
         if apis:
             diagnostic=[]
             for i,api in enumerate(apis):
-                diagnostic.append(dict(state=state(i),cpu=api.command('READ_REGS'),fault=list(read(i,'nhl_reply_fault')),transport=list(read(i,'serial')),serial=api.command('SERIAL_STATUS'),esp=api.command('ESP_STATUS')))
+                diagnostic.append(dict(state=state(i),cpu=api.command('READ_REGS'),fault=list(read(i,'nhl_reply_fault')),game_input=list(read(i,'input')),transport=list(read(i,'serial')),serial=api.command('SERIAL_STATUS'),esp=api.command('ESP_STATUS')))
             (out/'failure.json').write_text(json.dumps(diagnostic,indent=2)+'\n')
         raise
     finally:

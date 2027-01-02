@@ -1,0 +1,138 @@
+{
+  "first_attempt_passed": false,
+  "first_failure": [
+    {
+      "state": {
+        "nhl_scene": 1,
+        "nhl_presented": 465,
+        "nhl_error": 0,
+        "nhl_net_error": 0,
+        "nhl_ready": 1,
+        "nhl_running": 1,
+        "nhl_fields": 2000,
+        "nhl_logic_ticks": 345,
+        "nhl_net_mask": 15,
+        "nhl_net_local": 2,
+        "nhl_net_checks": 2,
+        "nhl_uart_faults": 0,
+        "video_misses": 0,
+        "net_open": 1
+      },
+      "fault": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "state": {
+        "nhl_scene": 1,
+        "nhl_presented": 410,
+        "nhl_error": 0,
+        "nhl_net_error": 0,
+        "nhl_ready": 1,
+        "nhl_running": 1,
+        "nhl_fields": 1953,
+        "nhl_logic_ticks": 345,
+        "nhl_net_mask": 15,
+        "nhl_net_local": 4,
+        "nhl_net_checks": 2,
+        "nhl_uart_faults": 0,
+        "video_misses": 0,
+        "net_open": 1
+      },
+      "fault": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "state": {
+        "nhl_scene": 3,
+        "nhl_presented": 426,
+        "nhl_error": 24,
+        "nhl_net_error": 0,
+        "nhl_ready": 1,
+        "nhl_running": 1,
+        "nhl_fields": 2045,
+        "nhl_logic_ticks": 342,
+        "nhl_net_mask": 15,
+        "nhl_net_local": 1,
+        "nhl_net_checks": 2,
+        "nhl_uart_faults": 17,
+        "video_misses": 0,
+        "net_open": 1
+      },
+      "fault": [
+        82,
+        0,
+        107,
+        32,
+        82,
+        255,
+        0,
+        17,
+        29,
+        0,
+        51,
+        39
+      ]
+    },
+    {
+      "state": {
+        "nhl_scene": 1,
+        "nhl_presented": 483,
+        "nhl_error": 0,
+        "nhl_net_error": 0,
+        "nhl_ready": 1,
+        "nhl_running": 1,
+        "nhl_fields": 1831,
+        "nhl_logic_ticks": 345,
+        "nhl_net_mask": 15,
+        "nhl_net_local": 8,
+        "nhl_net_checks": 2,
+        "nhl_uart_faults": 0,
+        "video_misses": 0,
+        "net_open": 1
+      },
+      "fault": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "traced_retry_passed": true,
+  "root_cause_resolved": false,
+  "regression_against_build48_established": false,
+  "live_release_promoted": false,
+  "scope": "Private local four-AVR tests. First attempt had a UART receive fault and malformed reply at one peer after two matching checkpoints; traced retry passed four checkpoints. Neither a resolved transport defect nor reliable hardware behavior is claimed."
+}

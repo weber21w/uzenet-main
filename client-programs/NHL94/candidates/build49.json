@@ -1,0 +1,3119 @@
+{
+  "candidate_build": 49,
+  "publication_status": "local-and-github-candidate; live browser remains Build48",
+  "based_on_build": 48,
+  "based_on_commit": "89544aa",
+  "native_compatibility": 220474701,
+  "source_sha256": "1ff237be0e7a290dd3f6c841c4c02189b310258d9be18e20086e4a3170375c67",
+  "cartridge": {
+    "file": "build49/NHL94.UZE",
+    "bytes": 469688,
+    "sha256": "5fd6249fb1120a8646646033ac39ea51b7d972e29e2fe39782a45ba2d7470f2c",
+    "runtime_sd_files": [
+      "NHL94.UZE"
+    ]
+  },
+  "build": {
+    "avr_flash_bytes": 61308,
+    "avr_sram_bytes": 3246,
+    "avr_stack_budget": 850,
+    "vm_code_bytes": 152506,
+    "vm_data_bytes": 9664,
+    "vm_pc_bits": 32,
+    "minimum_arena_bytes": 8192,
+    "native_execution": true,
+    "vm_packaged": false,
+    "spi_ram_bytes": 131072,
+    "spi_asset_bytes": 114168,
+    "rink_flash_bytes": 20034,
+    "resident_pose_frames": 976,
+    "pose_image_spi_offset": 16384,
+    "pose_image_spi_bytes": 114168,
+    "framebuffer_stride": 64,
+    "framebuffer_bank_bytes": 8192,
+    "framebuffer_high_byte": 32,
+    "flash_cache_bytes": 374520,
+    "pose_frames": 976,
+    "pose_crop_bytes": 114168,
+    "pose_lossless_roundtrip_frames": 976,
+    "live_snapshot_bytes": 120,
+    "original_ratings_players": 653,
+    "dependency_offset": 61952,
+    "sprite_style": "A",
+    "dependency_bytes": 407736,
+    "uze_bytes": 469688,
+    "uze_sha256": "5fd6249fb1120a8646646033ac39ea51b7d972e29e2fe39782a45ba2d7470f2c",
+    "package_verified": true,
+    "hardware_tested": false
+  },
+  "alternate_style_b": {
+    "avr_flash_bytes": 61308,
+    "avr_sram_bytes": 3246,
+    "avr_stack_budget": 850,
+    "vm_code_bytes": 152506,
+    "vm_data_bytes": 9664,
+    "vm_pc_bits": 32,
+    "minimum_arena_bytes": 8192,
+    "native_execution": true,
+    "vm_packaged": false,
+    "spi_ram_bytes": 131072,
+    "spi_asset_bytes": 114136,
+    "rink_flash_bytes": 20034,
+    "resident_pose_frames": 976,
+    "pose_image_spi_offset": 16384,
+    "pose_image_spi_bytes": 114136,
+    "framebuffer_stride": 64,
+    "framebuffer_bank_bytes": 8192,
+    "framebuffer_high_byte": 32,
+    "flash_cache_bytes": 374488,
+    "pose_frames": 976,
+    "pose_crop_bytes": 114136,
+    "pose_lossless_roundtrip_frames": 976,
+    "live_snapshot_bytes": 120,
+    "original_ratings_players": 653,
+    "dependency_offset": 61952,
+    "sprite_style": "B",
+    "dependency_bytes": 407704,
+    "uze_bytes": 469656,
+    "uze_sha256": "9d665aff545f3bd62159d587d6a670bddbb496bd6f4086da1d55f8ab7b5c74e3",
+    "package_verified": true,
+    "hardware_tested": false
+  },
+  "compiled_esp_profile": {
+    "archive_sha256": "f7b1c50b0c8d90bb91dfac7d42d75ec0433008e6df085f733a84a4dc1cba10b8",
+    "text_bytes": 100643,
+    "data_bytes": 1019,
+    "bss_bytes": 1372,
+    "application_bytes": 896512,
+    "application_slot_bytes": 917504,
+    "hardware_tested": false
+  },
+  "checks": {
+    "period2-full-sanitize": {
+      "period2-timing-check.json": {
+        "passed": true,
+        "consecutive_updates": 14233,
+        "state_restorations": 1,
+        "compared_fields": 238,
+        "compared_bytes": 63180287,
+        "byte_mismatches": 0,
+        "locked_interrupts": 18,
+        "arithmetic_interrupts": 584,
+        "call_boundaries": 68,
+        "controller_read_boundaries": 284640,
+        "controller_nmi_events": 23807,
+        "model_fault": 0,
+        "recorded_cadence_supplied": true,
+        "runtime_schedule_prediction": false,
+        "sanitized": true,
+        "source_sha256": "1ff237be0e7a290dd3f6c841c4c02189b310258d9be18e20086e4a3170375c67",
+        "fixture_sha256": "851916861b52353a6f739c5eaa61e33a9cda547452a5cd55a19b0aabf775decd",
+        "scope": "One initial restoration at Period 2 start, then 14233 consecutive returning original gameplay updates across238 retained fields. Recorded clocks and raw controller samples supplied; no subsequent gameplay/RNG/state restoration. Production retains steady cadence; no original variable scheduling or whole-match equivalence claim."
+      }
+    },
+    "native-memory": {
+      "native-memory-check.json": {
+        "passed": true,
+        "sanitizers": [
+          "address",
+          "undefined"
+        ],
+        "cases": {
+          "assignment_recovery": {
+            "passed": true,
+            "ring_recovered": true,
+            "original_glitch_equivalence_claimed": false
+          },
+          "122": {
+            "seed": 122,
+            "pattern": 1,
+            "passes": 25000,
+            "model_fault": 0,
+            "period": 4,
+            "clock": 300,
+            "maximum_wait_fields": 30,
+            "packets_with_wait_credit": 295,
+            "field_accounting_mismatches": 0
+          },
+          "126": {
+            "seed": 126,
+            "pattern": 1,
+            "passes": 25000,
+            "model_fault": 0,
+            "period": 4,
+            "clock": 300,
+            "maximum_wait_fields": 28,
+            "packets_with_wait_credit": 308,
+            "field_accounting_mismatches": 0
+          }
+        },
+        "scope": "Captured corrupt assignment state plus50000 deployed native input packets, with packet field-accounting assertions. Leak checking excluded; these tests target invalid array access and undefined arithmetic/memory behavior, not original-game equivalence or hardware timing."
+      }
+    },
+    "period-transition": {
+      "period-transition-check.json": {
+        "passed": true,
+        "cases": {
+          "next": {
+            "passed": true,
+            "compared_fields": 109,
+            "byte_mismatches": 0,
+            "model_fault": 0,
+            "away_power_play_chances": 0
+          },
+          "overtime": {
+            "passed": true,
+            "compared_fields": 109,
+            "byte_mismatches": 0,
+            "model_fault": 0,
+            "away_power_play_chances": 0
+          },
+          "finished": {
+            "passed": true,
+            "compared_fields": 107,
+            "byte_mismatches": 0,
+            "model_fault": 0,
+            "away_power_play_chances": 0
+          },
+          "natural": {
+            "passed": true,
+            "compared_fields": 109,
+            "byte_mismatches": 0,
+            "model_fault": 0,
+            "away_power_play_chances": 0
+          },
+          "carryover": {
+            "passed": true,
+            "compared_fields": 109,
+            "byte_mismatches": 0,
+            "model_fault": 0,
+            "away_power_play_chances": 0
+          }
+        },
+        "scope": "Unmodified-ROM period handoffs exiting Intermission naturally via Start input (zero PC patches). Checks 109 retained player/rule/stat/horizontal-mode/bench/audio/fade fields (107 on finished) and native_finished across regulation next, tied overtime, non-tied game end, natural NH94IP46 Period 1 end (tmline reset), and carryover penalty/injury (PP/PK line selection and PBnum). Does not claim whole-match 1:1 RNG continuity across UpdateScores playoff ticker."
+      }
+    },
+    "native-soak": {
+      "native-soak-check.json": {
+        "passed": true,
+        "model_calls": 3200000,
+        "runs": [
+          {
+            "seed": 1,
+            "returncode": 0,
+            "result": {
+              "seed": 1,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 126,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 2,
+            "returncode": 0,
+            "result": {
+              "seed": 2,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 282,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 3,
+            "returncode": 0,
+            "result": {
+              "seed": 3,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 239,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 4,
+            "returncode": 0,
+            "result": {
+              "seed": 4,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 296,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 5,
+            "returncode": 0,
+            "result": {
+              "seed": 5,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 255,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 6,
+            "returncode": 0,
+            "result": {
+              "seed": 6,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 168,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 7,
+            "returncode": 0,
+            "result": {
+              "seed": 7,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 197,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 8,
+            "returncode": 0,
+            "result": {
+              "seed": 8,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 253,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 9,
+            "returncode": 0,
+            "result": {
+              "seed": 9,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 126,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 10,
+            "returncode": 0,
+            "result": {
+              "seed": 10,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 182,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 11,
+            "returncode": 0,
+            "result": {
+              "seed": 11,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 294,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 12,
+            "returncode": 0,
+            "result": {
+              "seed": 12,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 210,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 13,
+            "returncode": 0,
+            "result": {
+              "seed": 13,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 267,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 14,
+            "returncode": 0,
+            "result": {
+              "seed": 14,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 281,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 15,
+            "returncode": 0,
+            "result": {
+              "seed": 15,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 268,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 16,
+            "returncode": 0,
+            "result": {
+              "seed": 16,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 169,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 17,
+            "returncode": 0,
+            "result": {
+              "seed": 17,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 337,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 18,
+            "returncode": 0,
+            "result": {
+              "seed": 18,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 255,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 19,
+            "returncode": 0,
+            "result": {
+              "seed": 19,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 393,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 20,
+            "returncode": 0,
+            "result": {
+              "seed": 20,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 311,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 21,
+            "returncode": 0,
+            "result": {
+              "seed": 21,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 282,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 22,
+            "returncode": 0,
+            "result": {
+              "seed": 22,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 225,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 23,
+            "returncode": 0,
+            "result": {
+              "seed": 23,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 309,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 24,
+            "returncode": 0,
+            "result": {
+              "seed": 24,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 212,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 25,
+            "returncode": 0,
+            "result": {
+              "seed": 25,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 239,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 26,
+            "returncode": 0,
+            "result": {
+              "seed": 26,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 239,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 27,
+            "returncode": 0,
+            "result": {
+              "seed": 27,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 266,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 28,
+            "returncode": 0,
+            "result": {
+              "seed": 28,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 239,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 29,
+            "returncode": 0,
+            "result": {
+              "seed": 29,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 366,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 30,
+            "returncode": 0,
+            "result": {
+              "seed": 30,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 308,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 31,
+            "returncode": 0,
+            "result": {
+              "seed": 31,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 210,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 32,
+            "returncode": 0,
+            "result": {
+              "seed": 32,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 365,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 33,
+            "returncode": 0,
+            "result": {
+              "seed": 33,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 197,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 34,
+            "returncode": 0,
+            "result": {
+              "seed": 34,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 168,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 35,
+            "returncode": 0,
+            "result": {
+              "seed": 35,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 280,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 36,
+            "returncode": 0,
+            "result": {
+              "seed": 36,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 224,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 37,
+            "returncode": 0,
+            "result": {
+              "seed": 37,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 280,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 38,
+            "returncode": 0,
+            "result": {
+              "seed": 38,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 238,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 39,
+            "returncode": 0,
+            "result": {
+              "seed": 39,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 339,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 40,
+            "returncode": 0,
+            "result": {
+              "seed": 40,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 352,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 41,
+            "returncode": 0,
+            "result": {
+              "seed": 41,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 270,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 42,
+            "returncode": 0,
+            "result": {
+              "seed": 42,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 240,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 43,
+            "returncode": 0,
+            "result": {
+              "seed": 43,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 269,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 44,
+            "returncode": 0,
+            "result": {
+              "seed": 44,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 169,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 45,
+            "returncode": 0,
+            "result": {
+              "seed": 45,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 266,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 46,
+            "returncode": 0,
+            "result": {
+              "seed": 46,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 267,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 47,
+            "returncode": 0,
+            "result": {
+              "seed": 47,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 210,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 48,
+            "returncode": 0,
+            "result": {
+              "seed": 48,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 225,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 49,
+            "returncode": 0,
+            "result": {
+              "seed": 49,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 197,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 50,
+            "returncode": 0,
+            "result": {
+              "seed": 50,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 238,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 51,
+            "returncode": 0,
+            "result": {
+              "seed": 51,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 269,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 52,
+            "returncode": 0,
+            "result": {
+              "seed": 52,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 280,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 53,
+            "returncode": 0,
+            "result": {
+              "seed": 53,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 339,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 54,
+            "returncode": 0,
+            "result": {
+              "seed": 54,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 350,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 55,
+            "returncode": 0,
+            "result": {
+              "seed": 55,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 254,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 56,
+            "returncode": 0,
+            "result": {
+              "seed": 56,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 211,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 57,
+            "returncode": 0,
+            "result": {
+              "seed": 57,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 253,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 58,
+            "returncode": 0,
+            "result": {
+              "seed": 58,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 267,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 59,
+            "returncode": 0,
+            "result": {
+              "seed": 59,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 253,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 60,
+            "returncode": 0,
+            "result": {
+              "seed": 60,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 253,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 61,
+            "returncode": 0,
+            "result": {
+              "seed": 61,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 408,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 62,
+            "returncode": 0,
+            "result": {
+              "seed": 62,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 238,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 63,
+            "returncode": 0,
+            "result": {
+              "seed": 63,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 438,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 64,
+            "returncode": 0,
+            "result": {
+              "seed": 64,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 238,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 65,
+            "returncode": 0,
+            "result": {
+              "seed": 65,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 196,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 66,
+            "returncode": 0,
+            "result": {
+              "seed": 66,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 168,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 67,
+            "returncode": 0,
+            "result": {
+              "seed": 67,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 381,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 68,
+            "returncode": 0,
+            "result": {
+              "seed": 68,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 309,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 69,
+            "returncode": 0,
+            "result": {
+              "seed": 69,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 141,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 70,
+            "returncode": 0,
+            "result": {
+              "seed": 70,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 197,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 71,
+            "returncode": 0,
+            "result": {
+              "seed": 71,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 254,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 72,
+            "returncode": 0,
+            "result": {
+              "seed": 72,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 154,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 73,
+            "returncode": 0,
+            "result": {
+              "seed": 73,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 352,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 74,
+            "returncode": 0,
+            "result": {
+              "seed": 74,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 253,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 75,
+            "returncode": 0,
+            "result": {
+              "seed": 75,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 254,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 76,
+            "returncode": 0,
+            "result": {
+              "seed": 76,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 183,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 77,
+            "returncode": 0,
+            "result": {
+              "seed": 77,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 295,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 78,
+            "returncode": 0,
+            "result": {
+              "seed": 78,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 366,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 79,
+            "returncode": 0,
+            "result": {
+              "seed": 79,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 282,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 80,
+            "returncode": 0,
+            "result": {
+              "seed": 80,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 350,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 81,
+            "returncode": 0,
+            "result": {
+              "seed": 81,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 211,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 82,
+            "returncode": 0,
+            "result": {
+              "seed": 82,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 309,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 83,
+            "returncode": 0,
+            "result": {
+              "seed": 83,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 225,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 84,
+            "returncode": 0,
+            "result": {
+              "seed": 84,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 339,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 85,
+            "returncode": 0,
+            "result": {
+              "seed": 85,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 266,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 86,
+            "returncode": 0,
+            "result": {
+              "seed": 86,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 224,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 87,
+            "returncode": 0,
+            "result": {
+              "seed": 87,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 210,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 88,
+            "returncode": 0,
+            "result": {
+              "seed": 88,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 337,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 89,
+            "returncode": 0,
+            "result": {
+              "seed": 89,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 309,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 90,
+            "returncode": 0,
+            "result": {
+              "seed": 90,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 296,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 91,
+            "returncode": 0,
+            "result": {
+              "seed": 91,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 338,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 92,
+            "returncode": 0,
+            "result": {
+              "seed": 92,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 295,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 93,
+            "returncode": 0,
+            "result": {
+              "seed": 93,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 266,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 94,
+            "returncode": 0,
+            "result": {
+              "seed": 94,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 196,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 95,
+            "returncode": 0,
+            "result": {
+              "seed": 95,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 309,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 96,
+            "returncode": 0,
+            "result": {
+              "seed": 96,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 266,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 97,
+            "returncode": 0,
+            "result": {
+              "seed": 97,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 295,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 98,
+            "returncode": 0,
+            "result": {
+              "seed": 98,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 266,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 99,
+            "returncode": 0,
+            "result": {
+              "seed": 99,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 295,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 100,
+            "returncode": 0,
+            "result": {
+              "seed": 100,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 197,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 101,
+            "returncode": 0,
+            "result": {
+              "seed": 101,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 225,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 102,
+            "returncode": 0,
+            "result": {
+              "seed": 102,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 210,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 103,
+            "returncode": 0,
+            "result": {
+              "seed": 103,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 311,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 104,
+            "returncode": 0,
+            "result": {
+              "seed": 104,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 340,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 105,
+            "returncode": 0,
+            "result": {
+              "seed": 105,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 297,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 106,
+            "returncode": 0,
+            "result": {
+              "seed": 106,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 238,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 107,
+            "returncode": 0,
+            "result": {
+              "seed": 107,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 224,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 108,
+            "returncode": 0,
+            "result": {
+              "seed": 108,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 309,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 109,
+            "returncode": 0,
+            "result": {
+              "seed": 109,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 224,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 110,
+            "returncode": 0,
+            "result": {
+              "seed": 110,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 338,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 111,
+            "returncode": 0,
+            "result": {
+              "seed": 111,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 196,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 112,
+            "returncode": 0,
+            "result": {
+              "seed": 112,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 322,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 113,
+            "returncode": 0,
+            "result": {
+              "seed": 113,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 241,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 114,
+            "returncode": 0,
+            "result": {
+              "seed": 114,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 238,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 115,
+            "returncode": 0,
+            "result": {
+              "seed": 115,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 339,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 116,
+            "returncode": 0,
+            "result": {
+              "seed": 116,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 238,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 117,
+            "returncode": 0,
+            "result": {
+              "seed": 117,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 280,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 118,
+            "returncode": 0,
+            "result": {
+              "seed": 118,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 267,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 119,
+            "returncode": 0,
+            "result": {
+              "seed": 119,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 381,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 120,
+            "returncode": 0,
+            "result": {
+              "seed": 120,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 268,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 121,
+            "returncode": 0,
+            "result": {
+              "seed": 121,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 324,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 122,
+            "returncode": 0,
+            "result": {
+              "seed": 122,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 295,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 123,
+            "returncode": 0,
+            "result": {
+              "seed": 123,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 280,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 124,
+            "returncode": 0,
+            "result": {
+              "seed": 124,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 323,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 125,
+            "returncode": 0,
+            "result": {
+              "seed": 125,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 224,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 126,
+            "returncode": 0,
+            "result": {
+              "seed": 126,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 28,
+              "packets_with_wait_credit": 308,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 127,
+            "returncode": 0,
+            "result": {
+              "seed": 127,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 253,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          },
+          {
+            "seed": 128,
+            "returncode": 0,
+            "result": {
+              "seed": 128,
+              "pattern": 1,
+              "passes": 25000,
+              "model_fault": 0,
+              "period": 4,
+              "clock": 300,
+              "maximum_wait_fields": 30,
+              "packets_with_wait_credit": 297,
+              "field_accounting_mismatches": 0
+            },
+            "error": ""
+          }
+        ],
+        "scope": "Native C model only; includes calls after match completion. No hardware timing or original-game equivalence claim."
+      }
+    },
+    "rules-reference": {
+      "rules-reference-check.json": {
+        "passed": true,
+        "cases": {
+          "shot-home": {
+            "passed": true,
+            "phases": 2332,
+            "compared_fields": 124,
+            "compared_bytes": 7285168,
+            "byte_mismatches": 0,
+            "model_fault": 0
+          },
+          "shot-away": {
+            "passed": true,
+            "phases": 2912,
+            "compared_fields": 124,
+            "compared_bytes": 9097088,
+            "byte_mismatches": 0,
+            "model_fault": 0
+          },
+          "fighting": {
+            "passed": true,
+            "phases": 2724,
+            "compared_fields": 124,
+            "compared_bytes": 8509776,
+            "byte_mismatches": 0,
+            "model_fault": 0
+          },
+          "double-minor": {
+            "passed": true,
+            "phases": 2358,
+            "compared_fields": 124,
+            "compared_bytes": 7366392,
+            "byte_mismatches": 0,
+            "model_fault": 0
+          },
+          "delayed": {
+            "passed": true,
+            "phases": 2373,
+            "compared_fields": 124,
+            "compared_bytes": 7413252,
+            "byte_mismatches": 0,
+            "model_fault": 0
+          },
+          "faceoff-four": {
+            "passed": true,
+            "phases": 2334,
+            "compared_fields": 124,
+            "compared_bytes": 7291416,
+            "byte_mismatches": 0,
+            "model_fault": 0
+          }
+        },
+        "total_phases": 15033,
+        "total_compared_bytes": 46963092,
+        "scope": "Each original phase restores state independently. Checks124 retained player, rule, goalie, faceoff, penalty-shot, timer, statistics and RNG fields with deployed sparse resources and no full-ROM fallback. Masks only omitted replay-ring sfwrap. These controlled event injections are not natural-event frequency measurements or continuous whole-match equivalence."
+      }
+    },
+    "series": {
+      "series-clinch-check.json": {
+        "passed": true,
+        "controlled_cases": 10,
+        "both_winners_checked": true,
+        "normal_and_clinching_wins_checked": true,
+        "tied_regulation_continues_to_overtime": true,
+        "model_fault": 0,
+        "sanitized": true,
+        "source_sha256": "1ff237be0e7a290dd3f6c841c4c02189b310258d9be18e20086e4a3170375c67",
+        "scope": "Ten controlled native series cases: either winning side at0..3 previous wins, clinch assignment and pad release, win credit, next-game reset, and tied regulation continuing to overtime without a series winner. Original variable cadence, full playoff-tree simulation and hardware are outside this check."
+      }
+    },
+    "crowd-rng": {
+      "crowd-rng-check.json": {
+        "passed": true,
+        "cases": {
+          "ordinary": {
+            "passed": true,
+            "consecutive_calls": 512,
+            "state_restorations": 1,
+            "words_checked": 33280,
+            "word_mismatches": 0,
+            "first_mismatch_call": 512,
+            "model_fault": 0
+          },
+          "fans": {
+            "passed": true,
+            "consecutive_calls": 512,
+            "state_restorations": 1,
+            "words_checked": 33280,
+            "word_mismatches": 0,
+            "first_mismatch_call": 512,
+            "model_fault": 0
+          },
+          "upper-puck": {
+            "passed": true,
+            "consecutive_calls": 512,
+            "state_restorations": 1,
+            "words_checked": 33280,
+            "word_mismatches": 0,
+            "first_mismatch_call": 512,
+            "model_fault": 0
+          },
+          "lower-puck": {
+            "passed": true,
+            "consecutive_calls": 512,
+            "state_restorations": 1,
+            "words_checked": 33280,
+            "word_mismatches": 0,
+            "first_mismatch_call": 512,
+            "model_fault": 0
+          }
+        },
+        "scope": "Four original-ROM cases, 512 consecutive showcrowd calls each, one state restoration per case. Checks both RNG words and all crowd animation states/timers/steps, including linked fans and both puck windows. No graphics, NMI/cycle accuracy or whole-match equivalence claim."
+      }
+    },
+    "rng": {
+      "rng-check.json": {
+        "passed": true,
+        "original_calls": 576,
+        "zero_seed_cases": 16,
+        "continuous_calls_after_initialization": 511,
+        "mismatches": 0,
+        "scope": "Original-ROM RandomWord seed transitions, return word and arithmetic carry. 64 independent edge combinations followed by 512 calls from a zero-seed initialization; state is not restored during that sequence."
+      }
+    },
+    "goalie-stoppage": {
+      "goalie-stoppage-check.json": {
+        "passed": true,
+        "cases": {
+          "ai": {
+            "passed": true,
+            "wall_fields": 240,
+            "confirmed_input_packets": 120,
+            "movement_words_checked": 720,
+            "movement_word_mismatches": 0,
+            "model_fault": 0
+          },
+          "human": {
+            "passed": true,
+            "wall_fields": 240,
+            "confirmed_input_packets": 120,
+            "movement_words_checked": 720,
+            "movement_word_mismatches": 0,
+            "model_fault": 0
+          },
+          "neutral": {
+            "passed": true,
+            "wall_fields": 240,
+            "confirmed_input_packets": 120,
+            "movement_words_checked": 720,
+            "movement_word_mismatches": 0,
+            "model_fault": 0
+          }
+        },
+        "scope": "One state restoration per case; continuous positions, fractions and velocities compared at two-field boundaries. Controlled original stopped-play fixtures; not whole-match equivalence."
+      }
+    },
+    "idle": {
+      "idle-timing-check.json": {
+        "passed": true,
+        "consecutive_updates": 6805,
+        "state_restorations": 1,
+        "compared_fields": 146,
+        "compared_bytes": 26872945,
+        "byte_mismatches": 0,
+        "locked_interrupts": 2,
+        "arithmetic_interrupts": 287,
+        "call_boundaries": 19,
+        "model_fault": 0,
+        "recorded_cadence_supplied": true,
+        "runtime_schedule_prediction": false,
+        "scope": "One initial gameplay restoration, then6805 continuous original updates with neutral live input. Recorded cadence, raw pads, locked QueueSound interrupts, marked arithmetic NMI positions and fade/control-start boundary clocks are supplied. Includes fade state, control counters, player/puck movement, rules, stats and RNG; replay-ring sfwrap excluded. This proves the fade correction with observed scheduling, not prediction of the original CPU/NMI schedule or a continuous deployed-packet whole match."
+      }
+    },
+    "input": {
+      "input-timing-check.json": {
+        "passed": true,
+        "consecutive_updates": 6640,
+        "state_restorations": 1,
+        "compared_fields": 152,
+        "compared_bytes": 26566640,
+        "byte_mismatches": 0,
+        "locked_interrupts": 12,
+        "arithmetic_interrupts": 314,
+        "call_boundaries": 6,
+        "controller_read_boundaries": 132780,
+        "controller_nmi_events": 12254,
+        "model_fault": 0,
+        "recorded_cadence_supplied": true,
+        "runtime_schedule_prediction": false,
+        "scope": "One initial gameplay restoration and continuous active-input updates with supplied cadence, raw controller read boundaries, locked/arithmetic interrupts and fade/control-start boundary clocks. Derived controller results are compared, never injected. Not original schedule prediction or deployed whole-match certification."
+      }
+    },
+    "goalie-live": {
+      "goalie-live-check.json": {
+        "passed": true,
+        "cases": {
+          "carry": {
+            "passed": true,
+            "phases": 1226,
+            "compared_fields": 124,
+            "compared_bytes": 3830024,
+            "byte_mismatches": 0,
+            "model_fault": 0
+          },
+          "catch-controlled": {
+            "passed": true,
+            "phases": 660,
+            "compared_fields": 124,
+            "compared_bytes": 2061840,
+            "byte_mismatches": 0,
+            "model_fault": 0
+          },
+          "catch-release": {
+            "passed": true,
+            "phases": 661,
+            "compared_fields": 124,
+            "compared_bytes": 2064964,
+            "byte_mismatches": 0,
+            "model_fault": 0
+          }
+        },
+        "total_phases": 2547,
+        "total_compared_bytes": 7956828,
+        "scope": "Restoration before each original phase, 124 retained fields. Controlled live goalie with puck; natural high-puck catch followed by held Right, and held Right for 40 display fields followed by release. Other skaters initially disabled. Not a continuous deployed-scheduler or whole-match comparison."
+      }
+    },
+    "fade": {
+      "fade-timing-check.json": {
+        "passed": true,
+        "cases": 4,
+        "original_fields": 135,
+        "words_checked": 540,
+        "word_mismatches": 0,
+        "scope": "Pure field-tick comparison for two original fade-outs and two fade-ins. Delay counters run every field; brightness changes on alternate fields. The second-period fade-in has field phase opposite Vcount parity, covering the independent field phase across counter resets. Initial fade-out state follows the recorded forcefade call; subsequent words are original observations. No original audio content."
+      }
+    },
+    "shot-continuous": {
+      "shot-continuous-check.json": {
+        "passed": true,
+        "cases": {
+          "1000": {
+            "passed": true,
+            "confirmed_packets": 500,
+            "original_fields": 1000,
+            "state_restorations": 1,
+            "compared_fields": 124,
+            "compared_bytes": 1562000,
+            "byte_mismatches": 0,
+            "model_fault": 0,
+            "timeout_reached": true
+          },
+          "999": {
+            "passed": true,
+            "confirmed_packets": 500,
+            "original_fields": 1000,
+            "state_restorations": 1,
+            "compared_fields": 124,
+            "compared_bytes": 1562000,
+            "byte_mismatches": 0,
+            "model_fault": 0,
+            "timeout_reached": true
+          }
+        },
+        "total_confirmed_packets": 1000,
+        "total_compared_bytes": 3124000,
+        "scope": "One restoration after original penalty-shot setup, then500 deployed confirmed packets spanning1000 original one-field updates with neutral controls. Both even1000 and odd999 initial timers reach the original timeout; all124 retained player, goalie, faceoff, penalty, statistics and RNG fields compared at packet boundaries. Replay-ring sfwrap excluded. No cadence or interrupt injection after restoration. Controlled penalty-shot segment, not whole-match equivalence."
+      }
+    },
+    "period2": {
+      "period2-timing-check.json": {
+        "passed": true,
+        "consecutive_updates": 1747,
+        "state_restorations": 1,
+        "compared_fields": 238,
+        "compared_bytes": 7754933,
+        "byte_mismatches": 0,
+        "locked_interrupts": 3,
+        "arithmetic_interrupts": 94,
+        "call_boundaries": 9,
+        "controller_read_boundaries": 34920,
+        "controller_nmi_events": 2940,
+        "model_fault": 0,
+        "recorded_cadence_supplied": true,
+        "runtime_schedule_prediction": false,
+        "sanitized": false,
+        "source_sha256": "1ff237be0e7a290dd3f6c841c4c02189b310258d9be18e20086e4a3170375c67",
+        "fixture_sha256": "00616cc64ff188eee4dc0468d2482c2ce6d93449de96ed50aee48bfc3c2b27bb",
+        "scope": "One initial restoration at Period 2 frame 21659 (Vcount=1, opposite field phase init_field_bit=0, following natural unmodified-ROM Period 1 end, Intermission Start exit, and StartPer), then 1747 consecutive completed original Period 2 updates across 238 retained fields (7754933 compared bytes) with active human input, stoppages, and fades. Recorded cadence, raw controller reads/NMI samples, 67 resource-call clocks, 3 locked interrupts, 94 arithmetic boundaries and 9 call boundaries are supplied. No gameplay, derived input, RNG, slot-state or stream-counter restoration after initialization. No predictive runtime schedule, whole-match or hardware claim."
+      }
+    },
+    "period2-full": {
+      "period2-timing-check.json": {
+        "passed": true,
+        "consecutive_updates": 14233,
+        "state_restorations": 1,
+        "compared_fields": 238,
+        "compared_bytes": 63180287,
+        "byte_mismatches": 0,
+        "locked_interrupts": 18,
+        "arithmetic_interrupts": 584,
+        "call_boundaries": 68,
+        "controller_read_boundaries": 284640,
+        "controller_nmi_events": 23807,
+        "model_fault": 0,
+        "recorded_cadence_supplied": true,
+        "runtime_schedule_prediction": false,
+        "sanitized": false,
+        "source_sha256": "1ff237be0e7a290dd3f6c841c4c02189b310258d9be18e20086e4a3170375c67",
+        "fixture_sha256": "851916861b52353a6f739c5eaa61e33a9cda547452a5cd55a19b0aabf775decd",
+        "scope": "One initial restoration at Period 2 start, then 14233 consecutive returning original gameplay updates across238 retained fields. Recorded clocks and raw controller samples supplied; no subsequent gameplay/RNG/state restoration. Production retains steady cadence; no original variable scheduling or whole-match equivalence claim."
+      }
+    },
+    "stream": {
+      "stream-timing-check.json": {
+        "passed": true,
+        "consecutive_updates": 10270,
+        "state_restorations": 1,
+        "compared_fields": 238,
+        "compared_bytes": 45588530,
+        "byte_mismatches": 0,
+        "locked_interrupts": 18,
+        "arithmetic_interrupts": 500,
+        "call_boundaries": 22,
+        "controller_read_boundaries": 205380,
+        "controller_nmi_events": 18428,
+        "model_fault": 0,
+        "recorded_cadence_supplied": true,
+        "runtime_schedule_prediction": false,
+        "scope": "One initial restoration then10270 consecutive completed original updates, spanning the first period from600 to0 on the game clock. Recorded cadence, raw controller reads/NMI samples,457 resource-call clocks with main/NMI classification,18 locked interrupts,500 arithmetic boundaries and22 fade/control-start/stream-request clocks are supplied. No gameplay, derived input, RNG, slot-state or stream-counter restoration after initialization. No predictive runtime schedule, deployed whole-match or hardware claim."
+      }
+    },
+    "model": {
+      "pc32-check.json": {
+        "passed": true,
+        "code_words": 70020,
+        "immediate_across_ffff": true,
+        "nested_far_calls": true,
+        "backwards_branch": true,
+        "legacy_abi": true,
+        "invalid_bindings_preserve_state": true,
+        "truncated_fetch_bounded": true
+      },
+      "pause-check.json": {
+        "pause_owner": true,
+        "idle_transfer": true,
+        "manual_goalie": true,
+        "defense_control": true,
+        "goalie_substitution_and_pull": true,
+        "timeout_count_and_energy": true,
+        "clock_and_rng_frozen": true,
+        "unmapped_accesses": 0
+      },
+      "vm-check.json": {
+        "passes": 21000,
+        "state_mismatches": 0,
+        "ui_independent": true,
+        "maximum_vm_steps": 65535,
+        "average_vm_steps": 64901,
+        "paused_passes": 105,
+        "goals": 3,
+        "penalties": 1,
+        "period_transitions": 3,
+        "flash_reads": 109762367,
+        "host_seconds": 49.748,
+        "code_bytes": 152506,
+        "data_bytes": 9664,
+        "vm_stack_minimum_sp": 8952,
+        "vm_stack_margin_bytes": 827,
+        "wide_fuel_steps_saturate": true
+      }
+    },
+    "profile": {
+      "lean-protocol-check.json": {
+        "passed": true,
+        "optional_profile": true,
+        "version_probe": true,
+        "arena_preserved_on_queries": true,
+        "deferred_result": true,
+        "bounded_flash_reads": true
+      },
+      "native-protocol-check.json": {
+        "passed": true,
+        "optional_profile": true,
+        "version_probe": true,
+        "arena_preserved_on_queries": true,
+        "deferred_result": true,
+        "bounded_flash_reads": true
+      },
+      "native-profile-check.json": {
+        "passes": 21000,
+        "state_mismatches": 0,
+        "ui_independent": true,
+        "maximum_vm_steps": 65535,
+        "average_vm_steps": 64901,
+        "paused_passes": 105,
+        "goals": 3,
+        "penalties": 1,
+        "period_transitions": 3,
+        "flash_reads": 112120166,
+        "host_seconds": 53.141,
+        "code_bytes": 152506,
+        "data_bytes": 9664,
+        "vm_stack_minimum_sp": 8952,
+        "vm_stack_margin_bytes": 827,
+        "native_arena_bytes": 8192,
+        "compiled_firmware_adapter": true,
+        "compact_and_full_snapshots": true,
+        "physical_performance_measured": false,
+        "icon_passing_enabled": false
+      }
+    },
+    "icons": {
+      "native-icons-profile-check.json": {
+        "passes": 21000,
+        "state_mismatches": 0,
+        "ui_independent": true,
+        "maximum_vm_steps": 65535,
+        "average_vm_steps": 64862,
+        "paused_passes": 105,
+        "goals": 3,
+        "penalties": 0,
+        "period_transitions": 3,
+        "flash_reads": 116113885,
+        "host_seconds": 53.93,
+        "code_bytes": 152506,
+        "data_bytes": 9664,
+        "vm_stack_minimum_sp": 8952,
+        "vm_stack_margin_bytes": 827,
+        "native_arena_bytes": 8192,
+        "compiled_firmware_adapter": true,
+        "compact_and_full_snapshots": true,
+        "physical_performance_measured": false,
+        "icon_passing_enabled": true
+      },
+      "lean-protocol-check.json": {
+        "passed": true,
+        "optional_profile": true,
+        "version_probe": true,
+        "arena_preserved_on_queries": true,
+        "deferred_result": true,
+        "bounded_flash_reads": true
+      },
+      "native-protocol-check.json": {
+        "passed": true,
+        "optional_profile": true,
+        "version_probe": true,
+        "arena_preserved_on_queries": true,
+        "deferred_result": true,
+        "bounded_flash_reads": true
+      }
+    }
+  },
+  "browser_uart": {
+    "passed": true,
+    "browser_uart_packets": 1000,
+    "failures": 0,
+    "native_compatibility": 220474701
+  },
+  "four_player_observation": {
+    "first_attempt_passed": false,
+    "first_failure": [
+      {
+        "state": {
+          "nhl_scene": 1,
+          "nhl_presented": 465,
+          "nhl_error": 0,
+          "nhl_net_error": 0,
+          "nhl_ready": 1,
+          "nhl_running": 1,
+          "nhl_fields": 2000,
+          "nhl_logic_ticks": 345,
+          "nhl_net_mask": 15,
+          "nhl_net_local": 2,
+          "nhl_net_checks": 2,
+          "nhl_uart_faults": 0,
+          "video_misses": 0,
+          "net_open": 1
+        },
+        "fault": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "state": {
+          "nhl_scene": 1,
+          "nhl_presented": 410,
+          "nhl_error": 0,
+          "nhl_net_error": 0,
+          "nhl_ready": 1,
+          "nhl_running": 1,
+          "nhl_fields": 1953,
+          "nhl_logic_ticks": 345,
+          "nhl_net_mask": 15,
+          "nhl_net_local": 4,
+          "nhl_net_checks": 2,
+          "nhl_uart_faults": 0,
+          "video_misses": 0,
+          "net_open": 1
+        },
+        "fault": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "state": {
+          "nhl_scene": 3,
+          "nhl_presented": 426,
+          "nhl_error": 24,
+          "nhl_net_error": 0,
+          "nhl_ready": 1,
+          "nhl_running": 1,
+          "nhl_fields": 2045,
+          "nhl_logic_ticks": 342,
+          "nhl_net_mask": 15,
+          "nhl_net_local": 1,
+          "nhl_net_checks": 2,
+          "nhl_uart_faults": 17,
+          "video_misses": 0,
+          "net_open": 1
+        },
+        "fault": [
+          82,
+          0,
+          107,
+          32,
+          82,
+          255,
+          0,
+          17,
+          29,
+          0,
+          51,
+          39
+        ]
+      },
+      {
+        "state": {
+          "nhl_scene": 1,
+          "nhl_presented": 483,
+          "nhl_error": 0,
+          "nhl_net_error": 0,
+          "nhl_ready": 1,
+          "nhl_running": 1,
+          "nhl_fields": 1831,
+          "nhl_logic_ticks": 345,
+          "nhl_net_mask": 15,
+          "nhl_net_local": 8,
+          "nhl_net_checks": 2,
+          "nhl_uart_faults": 0,
+          "video_misses": 0,
+          "net_open": 1
+        },
+        "fault": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "traced_retry_passed": true,
+    "root_cause_resolved": false,
+    "regression_against_build48_established": false,
+    "live_release_promoted": false,
+    "scope": "Private local four-AVR tests. First attempt had a UART receive fault and malformed reply at one peer after two matching checkpoints; traced retry passed four checkpoints. Neither a resolved transport defect nor reliable hardware behavior is claimed."
+  },
+  "physical_hardware_tested": false,
+  "whole_match_one_to_one_certified": false,
+  "live_promotion_blocker": "Intermittent four-player UART receive fault; first run failed, traced retry passed. Root cause unresolved.",
+  "scope": "Steady native cadence unchanged. Full Period 2 original replay supplies recorded scheduling; original variable slowdown and whole-match/intermission RNG continuity are not established.",
+  "display": {
+    "before": {
+      "nhl_fields": 756,
+      "nhl_logic_ticks": 243,
+      "nhl_presented": 170,
+      "nhl_late_draws": 133,
+      "nhl_error": 0,
+      "nhl_rpc_op": 91,
+      "nhl_uart_faults": 0,
+      "video_misses": 0
+    },
+    "after": {
+      "nhl_fields": 996,
+      "nhl_logic_ticks": 363,
+      "nhl_presented": 265,
+      "nhl_late_draws": 183,
+      "nhl_error": 0,
+      "nhl_rpc_op": 91,
+      "nhl_uart_faults": 0,
+      "video_misses": 0
+    },
+    "before_view_flags": 0,
+    "after_view_flags": 0,
+    "emulator_frames": 240,
+    "field_delta": 240,
+    "logic_delta": 120,
+    "presented_delta": 95,
+    "unthrottled_host_seconds": 8.436520692001068,
+    "avr_cycles": 114441600,
+    "samples": [
+      {
+        "frame": 1005,
+        "sampled_pixels": 140400,
+        "black_pixels": 33748,
+        "bright_pixels": 96132,
+        "colors": 15
+      },
+      {
+        "frame": 1006,
+        "sampled_pixels": 140400,
+        "black_pixels": 33748,
+        "bright_pixels": 96132,
+        "colors": 15
+      },
+      {
+        "frame": 1007,
+        "sampled_pixels": 1872,
+        "black_pixels": 51,
+        "bright_pixels": 1708,
+        "colors": 12
+      },
+      {
+        "frame": 1008,
+        "sampled_pixels": 1872,
+        "black_pixels": 51,
+        "bright_pixels": 1708,
+        "colors": 12
+      },
+      {
+        "frame": 1009,
+        "sampled_pixels": 1872,
+        "black_pixels": 46,
+        "bright_pixels": 1713,
+        "colors": 12
+      },
+      {
+        "frame": 1010,
+        "sampled_pixels": 1872,
+        "black_pixels": 46,
+        "bright_pixels": 1713,
+        "colors": 12
+      },
+      {
+        "frame": 1011,
+        "sampled_pixels": 1872,
+        "black_pixels": 46,
+        "bright_pixels": 1713,
+        "colors": 12
+      },
+      {
+        "frame": 1012,
+        "sampled_pixels": 1872,
+        "black_pixels": 46,
+        "bright_pixels": 1713,
+        "colors": 12
+      },
+      {
+        "frame": 1013,
+        "sampled_pixels": 1872,
+        "black_pixels": 46,
+        "bright_pixels": 1713,
+        "colors": 12
+      },
+      {
+        "frame": 1014,
+        "sampled_pixels": 1872,
+        "black_pixels": 46,
+        "bright_pixels": 1713,
+        "colors": 12
+      },
+      {
+        "frame": 1015,
+        "sampled_pixels": 1872,
+        "black_pixels": 46,
+        "bright_pixels": 1713,
+        "colors": 12
+      },
+      {
+        "frame": 1016,
+        "sampled_pixels": 1872,
+        "black_pixels": 46,
+        "bright_pixels": 1713,
+        "colors": 12
+      },
+      {
+        "frame": 1017,
+        "sampled_pixels": 1872,
+        "black_pixels": 46,
+        "bright_pixels": 1713,
+        "colors": 12
+      },
+      {
+        "frame": 1018,
+        "sampled_pixels": 1872,
+        "black_pixels": 46,
+        "bright_pixels": 1713,
+        "colors": 12
+      },
+      {
+        "frame": 1019,
+        "sampled_pixels": 1872,
+        "black_pixels": 46,
+        "bright_pixels": 1713,
+        "colors": 12
+      },
+      {
+        "frame": 1020,
+        "sampled_pixels": 1872,
+        "black_pixels": 46,
+        "bright_pixels": 1713,
+        "colors": 12
+      },
+      {
+        "frame": 1021,
+        "sampled_pixels": 1872,
+        "black_pixels": 46,
+        "bright_pixels": 1713,
+        "colors": 12
+      },
+      {
+        "frame": 1022,
+        "sampled_pixels": 1872,
+        "black_pixels": 46,
+        "bright_pixels": 1713,
+        "colors": 12
+      },
+      {
+        "frame": 1023,
+        "sampled_pixels": 1872,
+        "black_pixels": 60,
+        "bright_pixels": 1681,
+        "colors": 15
+      },
+      {
+        "frame": 1024,
+        "sampled_pixels": 1872,
+        "black_pixels": 60,
+        "bright_pixels": 1681,
+        "colors": 15
+      },
+      {
+        "frame": 1025,
+        "sampled_pixels": 1872,
+        "black_pixels": 60,
+        "bright_pixels": 1681,
+        "colors": 14
+      },
+      {
+        "frame": 1026,
+        "sampled_pixels": 1872,
+        "black_pixels": 60,
+        "bright_pixels": 1681,
+        "colors": 14
+      },
+      {
+        "frame": 1027,
+        "sampled_pixels": 1872,
+        "black_pixels": 46,
+        "bright_pixels": 1688,
+        "colors": 14
+      },
+      {
+        "frame": 1028,
+        "sampled_pixels": 1872,
+        "black_pixels": 46,
+        "bright_pixels": 1688,
+        "colors": 14
+      },
+      {
+        "frame": 1029,
+        "sampled_pixels": 1872,
+        "black_pixels": 65,
+        "bright_pixels": 1694,
+        "colors": 13
+      },
+      {
+        "frame": 1030,
+        "sampled_pixels": 1872,
+        "black_pixels": 65,
+        "bright_pixels": 1694,
+        "colors": 13
+      },
+      {
+        "frame": 1031,
+        "sampled_pixels": 1872,
+        "black_pixels": 69,
+        "bright_pixels": 1680,
+        "colors": 13
+      },
+      {
+        "frame": 1032,
+        "sampled_pixels": 1872,
+        "black_pixels": 69,
+        "bright_pixels": 1680,
+        "colors": 13
+      },
+      {
+        "frame": 1033,
+        "sampled_pixels": 1872,
+        "black_pixels": 69,
+        "bright_pixels": 1680,
+        "colors": 13
+      },
+      {
+        "frame": 1034,
+        "sampled_pixels": 1872,
+        "black_pixels": 70,
+        "bright_pixels": 1670,
+        "colors": 13
+      }
+    ],
+    "native_delay_us": 8000,
+    "black_frames": 0,
+    "passed": true
+  },
+  "period3_start": {
+    "passed": true,
+    "consecutive_updates": 1181,
+    "state_restorations": 1,
+    "compared_fields": 238,
+    "compared_bytes": 5242459,
+    "byte_mismatches": 0,
+    "locked_interrupts": 2,
+    "arithmetic_interrupts": 59,
+    "call_boundaries": 3,
+    "controller_read_boundaries": 23600,
+    "controller_nmi_events": 2237,
+    "model_fault": 0,
+    "recorded_cadence_supplied": true,
+    "runtime_schedule_prediction": false,
+    "sanitized": true,
+    "source_sha256": "1ff237be0e7a290dd3f6c841c4c02189b310258d9be18e20086e4a3170375c67",
+    "fixture_sha256": "a1ef322b40e0a87546cdbfbd687635af943759c673057dc1bc7281a2299045ba",
+    "scope": "One initial restoration at Period 3 start, then 1181 consecutive returning original gameplay updates across 238 retained fields. Recorded clocks and raw controller samples supplied; no subsequent gameplay/RNG/state restoration. Production retains steady cadence; no original variable scheduling or whole-match equivalence claim."
+  }
+}

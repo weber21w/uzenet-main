@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "consecutive_updates": 14233,
+  "state_restorations": 1,
+  "compared_fields": 238,
+  "compared_bytes": 63180287,
+  "byte_mismatches": 0,
+  "locked_interrupts": 18,
+  "arithmetic_interrupts": 584,
+  "call_boundaries": 68,
+  "controller_read_boundaries": 284640,
+  "controller_nmi_events": 23807,
+  "model_fault": 0,
+  "recorded_cadence_supplied": true,
+  "runtime_schedule_prediction": false,
+  "sanitized": true,
+  "source_sha256": "1ff237be0e7a290dd3f6c841c4c02189b310258d9be18e20086e4a3170375c67",
+  "fixture_sha256": "851916861b52353a6f739c5eaa61e33a9cda547452a5cd55a19b0aabf775decd",
+  "scope": "One initial restoration at Period 2 start, then 14233 consecutive returning original gameplay updates across238 retained fields. Recorded clocks and raw controller samples supplied; no subsequent gameplay/RNG/state restoration. Production retains steady cadence; no original variable scheduling or whole-match equivalence claim."
+}

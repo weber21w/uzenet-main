@@ -3,3 +3,6 @@
 !tests/fixtures/*.bin
 # Single padded release cartridge with its concatenated dependency payload.
 !/NHL94.UZE
+
+# Unpromoted single-file gameplay candidate; published root cartridge stays Build48.
+!/candidates/build49/NHL94.UZE

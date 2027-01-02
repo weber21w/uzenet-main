@@ -1,6 +1,25 @@
-# Gameplay parity handoff — Build48
+# Gameplay parity handoff — published Build48 / candidate Build49
 
-Start here when continuing gameplay work. Build48 is the current published native
+Start here when continuing gameplay work. The current source includes candidate
+Build49 corrections, described in [docs/CONTINUITY49.md](docs/CONTINUITY49.md),
+with machine-readable evidence in `tests/results/continuity49/`. They fix the
+missing `ScreenOn` fade reset, successive puck-contact context/RNG, and the
+native series table overrun/clinch lookup. The complete Period 2 replay now
+matches 14,233 returning updates / 63,180,287 bytes, including ASan/UBSan; all
+17 host gates and the 21,000-packet C/VM and firmware-adapter comparisons pass.
+The third-period startup replay also matches 1,181 updates under ASan/UBSan;
+the rest of Period 3 and overtime still need continuous captures. Production
+cadence is unchanged.
+
+**Candidate49 is not live.** The published cartridge/release metadata below
+remain Build48. A first private four-AVR test encountered UART error24 with
+17 receive faults at one peer; its traced retry passed four state checkpoints.
+The transport root cause is still open, so do not claim all integration runs
+were clean or promote the live release from this evidence alone. The candidate
+uses compatibility `220474701`; a matching rebuilt ESP profile/emulator is
+required. Its single padded UZE is pinned by `candidates/build49.json`.
+
+Build48 is the current published native
 Uzebox/ESP8266 development port at <https://uzenet.us/try/nhl94/>, **not certified
 1:1**. Its strongest continuous original-game comparisons supply recorded timing
 (10,270 Period 1 updates and 1,747 Period 2 updates). Deployed play intentionally
@@ -40,7 +59,9 @@ Separate predictive SNES timing research is preserved untouched in `experiments/
 [release.json](release.json) pins the cartridge. [validation.json](validation.json)
 contains all fresh Build48 checks plus explicitly archived Build46 historical
 reference items. [source-manifest.json](source-manifest.json) covers the frozen
-published Build48 source snapshot.
+published Build48 source snapshot. Current-source hashes for candidate49 are recorded separately in
+`candidates/source-manifest49.json`; the root manifest remains the published
+Build48 snapshot.
 
 ## Key Build48 additions (on top of Build47)
 

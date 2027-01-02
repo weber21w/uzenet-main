@@ -1,0 +1,50 @@
+{
+  "passed": true,
+  "baseline_commit": "89544aa",
+  "fixture_sha256": "851916861b52353a6f739c5eaa61e33a9cda547452a5cd55a19b0aabf775decd",
+  "controls": [
+    {
+      "name": "baseline48",
+      "rejected": true,
+      "source_sha256": "ade06942caf700543bf46195898660871f2d6efb279123cbb94d5b0baad78f5f",
+      "diagnostic": "missed call event frame26354 kind0; expected frame26020 kind1 vc4533 at13/68",
+      "result": {
+        "passed": false,
+        "exit_code": 3,
+        "recorded_cadence_supplied": true,
+        "runtime_schedule_prediction": false,
+        "sanitized": false,
+        "source_sha256": "ade06942caf700543bf46195898660871f2d6efb279123cbb94d5b0baad78f5f",
+        "fixture_sha256": "851916861b52353a6f739c5eaa61e33a9cda547452a5cd55a19b0aabf775decd",
+        "scope": "One initial restoration at Period 2 start, then 14233 consecutive returning original gameplay updates across238 retained fields. Recorded clocks and raw controller samples supplied; no subsequent gameplay/RNG/state restoration. Production retains steady cadence; no original variable scheduling or whole-match equivalence claim."
+      }
+    },
+    {
+      "name": "screenon-only",
+      "rejected": true,
+      "source_sha256": "162d230e9e22c1ded8944575972e0b4ce9b931159e4c9ca912ca03ddc573285a",
+      "diagnostic": "step11799 frame41339 seed+0 gotc4 want88\nstep11799 frame41339 seed+1 got1f want3f\nstep11799 frame41339 seed+2 gote1 want45\nstep11799 frame41339 seed+3 gotb2 want78\n  \"model_fault\": 1113116,",
+      "result": {
+        "passed": false,
+        "consecutive_updates": 11800,
+        "state_restorations": 1,
+        "compared_fields": 238,
+        "compared_bytes": 52380200,
+        "byte_mismatches": 4,
+        "locked_interrupts": 12,
+        "arithmetic_interrupts": 472,
+        "call_boundaries": 58,
+        "controller_read_boundaries": 235980,
+        "controller_nmi_events": 19822,
+        "model_fault": 1113116,
+        "recorded_cadence_supplied": true,
+        "runtime_schedule_prediction": false,
+        "sanitized": false,
+        "source_sha256": "162d230e9e22c1ded8944575972e0b4ce9b931159e4c9ca912ca03ddc573285a",
+        "fixture_sha256": "851916861b52353a6f739c5eaa61e33a9cda547452a5cd55a19b0aabf775decd",
+        "scope": "One initial restoration at Period 2 start, then 14233 consecutive returning original gameplay updates across238 retained fields. Recorded clocks and raw controller samples supplied; no subsequent gameplay/RNG/state restoration. Production retains steady cadence; no original variable scheduling or whole-match equivalence claim."
+      }
+    }
+  ],
+  "scope": "Historical source must fail at the missing ScreenOn fade boundary; restoring only ScreenOn must expose the later collision/RNG mismatch. Neither control is deployed."
+}

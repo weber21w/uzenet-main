@@ -1,0 +1,32 @@
+--- a/tools/capture_stream_reference.cpp
++++ b/tools/capture_stream_reference.cpp
+@@ -38,0 +39,5 @@
++
++static bool continuous_live;
++static FILE *period_rng;
++static unsigned period_rng_return,period_rng_calls,period_rng_frame;
++static unsigned char period_rng_before[0x3600];
+@@ -40,0 +46 @@
++
+@@ -41,0 +48,15 @@
++    if(pc==0x9f8625&&!rw(RAM_OFF_gmclock))continuous_live=true;
++    if(period_rng){
++      if(period_rng_return&&pc==0x808658)period_rng_calls++;
++      if(period_rng_return&&pc==period_rng_return){
++        unsigned h[]={period_rng_frame,frame,period_rng_calls,0};fwrite(h,4,4,period_rng);
++        fwrite(period_rng_before,1,sizeof(period_rng_before),period_rng);
++        fwrite(Memory.RAM,1,sizeof(period_rng_before),period_rng);period_rng_return=0;
++      }
++      if(pc==0x9f9712){
++        if(period_rng_return)exit(9);
++        unsigned sp=Registers.S.W;period_rng_return=(rw(sp+1)|(unsigned(Memory.RAM[sp+3])<<16))+1;
++        period_rng_calls=0;period_rng_frame=frame;memcpy(period_rng_before,Memory.RAM,sizeof(period_rng_before));
++      }
++    }
++
+@@ -199,0 +221,2 @@
++
++    if(continuous_live&&rw(0x1a10)&&frame%120<2&&id==RETRO_DEVICE_ID_JOYPAD_START)return 1;
+@@ -202,0 +226,2 @@
++    if(const char *p=getenv("NHL_PERIOD_RNG_TRACE")){period_rng=fopen(p,"wb");if(!period_rng)return 5;fwrite("NH94PR51",1,8,period_rng);}
++

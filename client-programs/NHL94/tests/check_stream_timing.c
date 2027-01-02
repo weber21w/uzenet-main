@@ -61,7 +61,7 @@ void nhl_replay_cost(unsigned tag){
 }
 void nhl_replay_boundary(unsigned kind){
  if(!active||used_calls==ncalls)return;
- if(calls[used_calls][0]<phase_frame){fprintf(stderr,"missed call event\n");exit(3);}
+ if(calls[used_calls][0]<phase_frame){fprintf(stderr,"missed call event frame%u kind%u; expected frame%u kind%u vc%u at%u/%u\n",phase_frame,kind,calls[used_calls][0],calls[used_calls][1],calls[used_calls][2],used_calls,ncalls);exit(3);}
  if(calls[used_calls][0]!=phase_frame||calls[used_calls][1]!=kind)return;
  tick_to(calls[used_calls++][2]);
 }

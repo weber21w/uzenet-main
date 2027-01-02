@@ -1,0 +1,72 @@
+{
+  "passed": true,
+  "menu": {
+    "nhl_scene": 0,
+    "nhl_error": 0,
+    "nhl_ready": 0,
+    "nhl_running": 0,
+    "nhl_fields": 194,
+    "nhl_logic_ticks": 0,
+    "nhl_vm_steps": 0,
+    "nhl_presented": 15,
+    "nhl_late_draws": 10,
+    "video_misses": 0,
+    "nhl_uart_faults": 0,
+    "nhl_net_error": 0
+  },
+  "started": {
+    "nhl_scene": 1,
+    "nhl_error": 0,
+    "nhl_ready": 1,
+    "nhl_running": 1,
+    "nhl_fields": 498,
+    "nhl_logic_ticks": 86,
+    "nhl_vm_steps": 0,
+    "nhl_presented": 61,
+    "nhl_late_draws": 52,
+    "video_misses": 0,
+    "nhl_uart_faults": 0,
+    "nhl_net_error": 0
+  },
+  "ended": {
+    "nhl_scene": 1,
+    "nhl_error": 0,
+    "nhl_ready": 1,
+    "nhl_running": 1,
+    "nhl_fields": 1342,
+    "nhl_logic_ticks": 508,
+    "nhl_vm_steps": 0,
+    "nhl_presented": 273,
+    "nhl_late_draws": 255,
+    "video_misses": 0,
+    "nhl_uart_faults": 0,
+    "nhl_net_error": 0
+  },
+  "physical_hardware_tested": false,
+  "raster": {
+    "physical_lines": 192,
+    "logical_pixels": 12288,
+    "cycles_per_scanline": 1820,
+    "cycles_per_pixel": 11,
+    "first_pixel_cycle": 315
+  },
+  "stack": {
+    "ok": 1,
+    "enabled": 1,
+    "minimum_sp": 4008,
+    "word_pc": 14981,
+    "cycle": 442744906,
+    "instructions": 504942428,
+    "sph_pairs": 70614,
+    "raw_minimum_sp": 3842,
+    "floor": 3502,
+    "floor_break": 1,
+    "floor_hits": 0,
+    "floor_first_sp": 0,
+    "floor_first_word_pc": 0,
+    "floor_first_cycle": 0,
+    "floor_lowest_sp": 0
+  },
+  "native_delay_assumption_us": 8000,
+  "scope": "Actual AVR local match and compiled C profile; explicit ESP computation delay assumption, online separately tested."
+}

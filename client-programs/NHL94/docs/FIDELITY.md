@@ -167,3 +167,42 @@ Remaining scope limits: whole-match 1:1 timing certification is not claimed (dep
   - Reproducible Style A `NHL94.UZE` (`469,688` B, SHA-256 `a410e5c7a95960f8c822f751b14b15ca7e80074b6f667ff7697db7ffb1cadfee`), Style B `NHL94.UZE` (`469,656` B, SHA-256 `06d85c3bab5ee678a565821400911117a87ec093be8203106d4876b1f44e260d`), reproducible Xtensa `libnhl94_native.a` (SHA-256 `2ac21c07d8d400bdfe6b3498395258e4be9c243e8562a6bca90de02786c1eff2`, `text=100,511`, `data=1,019`, `bss=1,368`, `999` DRAM lookup bytes), and isolated `esp-at.bin` (`896,400 / 917,504` B, `21,104` B free, SHA-256 `70ddcf159d160469a9984d5d48ad4c4449e1dbc93d438c9c615d5af77fa1fda4`; SDK/TLS/network untouched).
   - All 21 host reference, presentation, sanitizer (ASan+UBSan), 3.2M-call soak, VM (`vm_code=152,366`, `vm_data=9,660/9,928`, `vm_stack_margin_bytes=827`), and native-profile checks (`21,000` passes off & `--icon-passing`, `0` mismatches) passed.
   - Under `CU_NHL94_NATIVE_US=8000`, all CUzeBoxEX integration gates passed: `check_broadcast_and_playoff` (`512` B stack margin), `check_shootout_and_polish` (`508` B margin), `check_setup_and_audio` (`506` B margin), `check_emulator` Style A & B (`1,820` cycles/line, `first_pixel_cycle=315`, `0` compositor mismatches, `506` B margin), `check_presentation_display` (`294,912` pixels, `0` mismatches), `check_display` (**`95` presented pictures / `240` fields = `23.75` fps pure active play**, `before_view_flags=0`, `after_view_flags=0`, `0` black frames/errors), `check_local_seed`, `check_four` (`4` consoles, `4` matching checkpoints, `356–361` pictures), and `check_soak --frames 36000` (`36,516` fields, `18,123` ticks, `18,120` total / `18,024` delta pictures, `81.3` active-play pictures/240 fields, `0` errors/faults/misses). Physical hardware and whole-match 1:1 timing certification remain unverified.
+
+## Build49 continuous-contact and series corrections
+
+The complete second-period replay extends the earlier 1,747-update sample to
+14,233 consecutive returning gameplay updates, from 10:00 to 0:00. State is
+restored once at period start. The replay supplies the observed clocks, NMI
+samples and marked interrupt boundaries; it compares 238 fields and
+63,180,287 bytes without subsequent gameplay or RNG restoration. All bytes
+match, including under ASan/UBSan. This is a recorded-schedule logic check,
+not a prediction of original slowdown. Production keeps steady native cadence.
+
+This longer trace exposed two defects. `ScreenOn()` must call `FadeIn()` while
+brightness is below 15, including the original same-clock repeated call during
+a penalty sequence. Later, one collision pass let a second puck contact reuse
+an old animation pointer after a pickup. The original carries the updated team
+offset into that contact. The native pass now carries that local context
+explicitly through pickup/touch/fall helpers. The old broad zero-read exception
+for omitted display scratch was removed; unmapped reads remain faults. RNG,
+physics and goalie rating constants were not retuned. Historical Build48 fails
+at the missing fade boundary; fixing only that boundary exposes four seed-byte
+differences and an unmapped read at original phase frame 41339. The complete
+fix passes both stages. See [the reproduction record](CONTINUITY49.md).
+
+Build48's native two-team series also wrote a ninth element into an eight-word
+original table. That overwrote the adjacent game-orientation word. Native
+series now use their existing two-side counters to choose a clinching winner;
+a tie cannot trigger a clinch. Ten controlled sanitized cases cover both sides
+at zero through three prior wins, the fourth-win celebration, next-game reset,
+and tied regulation continuing into overtime. Full original playoff-tree
+progression remains outside this native two-team series mode.
+
+A scoreless no-input match alone is not evidence of an AI freeze: the original
+reference also produced a 0–0 final with 31 visiting shots in one observed
+match, while another observed match had a visiting goal. Numeric menu seeds
+are not directly comparable because the port omits original menu RNG work.
+No forced scoring or blanket goalie slowdown is added. Intermission's
+`UpdateScores()` background-game ticker remains omitted and can advance
+original RNG; the full-period test starts after that boundary and does not
+establish uninterrupted whole-match RNG equivalence.

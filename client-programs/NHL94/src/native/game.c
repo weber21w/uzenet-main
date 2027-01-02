@@ -129,7 +129,7 @@ static void native_reset(uint32_t seed){
     }else if(host_input[25]&NHL_FEATURE_PLAYOFF){
         if(native_series_w[0]>=4||native_series_w[1]>=4){native_series_w[0]=native_series_w[1]=0;}
         g.OptPlayMode=1;g.playoffRoundIdx=3;g.gamenum=0;g.gsflags[0]=0;
-        g.gspotwins[0]=native_series_w[0];g.gspotwins[8]=native_series_w[1];
+        g.gspotwins[0]=native_series_w[0];
         native_start_period();
     }else native_start_period();
     native_initialized=1;
@@ -630,6 +630,11 @@ uint8_t *ram_span(uint32_t off,unsigned length){
 
 
 /* Adapted unit: collide.c */
+/* Later contacts in one puck-collision pass see the team offset left by a
+ * pickup/touch. Keep that value in the caller's local context, rather than
+ * reusing the animation pointer that was present when the pass started.
+ * The pointer is restored before returning; no extra match state is retained. */
+static uint16_t *native_contact_a0;
 /* collide: collisions, checks and the players' energy (src/routines/collide). */
 #include "game.h"
 
@@ -1177,6 +1182,8 @@ void checkplcoll(int x, uint16_t d2, uint16_t d3, int a3)
 void checkpuckcoll(int x, int a3, uint16_t a0)
 {
     if (!((uint16_t)(g.puckz - 0x10) & 0x8000)) return;
+    uint16_t *previous = native_contact_a0;
+    native_contact_a0 = &a0;
     uint16_t d1, z;
     for (d1 = g.OOlistpos[14]; d1 != 0xF; d1++) {
         z = g.OOlist[d1 + 1];
@@ -1185,9 +1192,11 @@ void checkpuckcoll(int x, int a3, uint16_t a0)
     }
     for (d1 = g.OOlistpos[14]; d1; d1--) {
         z = g.OOlist[d1 - 1];
-        if (!((uint16_t)(g.pucky[0] - r16(RAM_OFF_Ylist + z) - 0x28) & 0x8000)) return;
+        if (!((uint16_t)(g.pucky[0] - r16(RAM_OFF_Ylist + z) - 0x28) & 0x8000)) goto done;
         checkpuckcoll_ccx(x, z >> 1, a3, a0);
     }
+done:
+    native_contact_a0 = previous;
 }
 
 /* The puck x against player y (a2): unless he carries it, is past the skaters, off the ice or not
@@ -1273,6 +1282,7 @@ uint16_t puckglue(int o, uint16_t a2)
     g.puckc = (int16_t)a2;
     int t = r16(RAM_OFF_pfteam + a2) != 0;
     int other = !t;
+    if (native_contact_a0) *native_contact_a0 = (uint16_t)(2 * other);
     g.tmtouch2[other] = 0xFFFF;
     g.tmtouch3[other] = 0xFFFF;
     g.tmflags[other] |= 4;
@@ -1306,7 +1316,8 @@ uint16_t puckglue(int o, uint16_t a2)
  * page's as it was where the original reads it unset: Stop4Pen's.) */
 uint16_t FallDown(int x, int y, int a3, uint16_t d4)
 {
-    uint16_t d0, d1, d2, d3, d5, d0h, d1h, d2h, a, a0 = r16(RAM_OFF_a0);
+    uint16_t d0, d1, d2, d3, d5, d0h, d1h, d2h, a;
+    uint16_t a0 = native_contact_a0 ? *native_contact_a0 : r16(RAM_OFF_a0);
     collide_excite(0xF);
     if (y >= 12) return d4;
     a = g.SPA[y];
@@ -2546,7 +2557,13 @@ void clockcont_0(void)
             x = a0;
             uint16_t d3 = r16(RAM_OFF_gsflags + x) & 1 ? 0x10 : 0;
             if ((uint16_t)(g.tmscore[0] - g.tmscore[1]) & 0x8000) d3 ^= 0x10;
-            won = r16(RAM_OFF_gspotwins + (uint16_t)(a0 + d3)) == 3;
+            /* The native two-team series keeps both sides in its own state.
+             * The compact gspotwins table has no ninth entry/opponent table. */
+            if (host_input[25] & NHL_FEATURE_PLAYOFF)
+                won = g.tmscore[0] != g.tmscore[1] &&
+                    native_series_w[g.tmscore[0] < g.tmscore[1]] == 3;
+            else
+                won = r16(RAM_OFF_gspotwins + (uint16_t)(a0 + d3)) == 3;
         }
         if (won && g.OptPlayMode) {
             p0 = 1;
@@ -4759,6 +4776,7 @@ int a2touchpuck(uint16_t a2, int a3, int x, uint16_t *d0p)
     w16(RAM_OFF_lty, r16(RAM_OFF_Ypos + y));
     g.ltplayer = y >> 1;
     uint16_t a0 = r16(RAM_OFF_pfteam + y) ? 2 : 0;
+    if (native_contact_a0) *native_contact_a0 = a0;
     uint16_t d0 = r16(RAM_OFF_pnum + y);
     int t = a0 >> 1;
     if (d0 != g.tmtouch1[t]) {
@@ -10874,7 +10892,10 @@ void BlankScreen(void)
 
 /* Full brightness (fading in unless already there), no forced blank */
 void ScreenOn(void)
-{}
+{
+    /* The original also resets fade-in timing when the screen is still dim. */
+    if (g.brightness != 15) FadeIn();
+}
 
 /* Reset the scroll, window and colour math registers and their copies */
 void ResetPPURegs(void)
@@ -11256,15 +11277,12 @@ void WaitFadeOut(void)
 /* Adapted unit: vm_hooks.c */
 #include "game.h"
 uint32_t model_fault;
-/* Omitted SNES display/OAM/tile-cache WRAM (0x2000..0x2b3f: HandleTable, FrameCache*, sprframetime)
- * can be read/written by the original puckstick stale-a0 double-contact path when two skaters touch
- * a loose puck in one checkpuckcoll loop; treat it as zeroed non-gameplay scratch instead of faulting. */
+/* A contact pass carries its touch/pickup context explicitly; unmapped reads
+ * remain faults instead of supplying zeros for a stale contact pointer. */
 uint8_t missing_read(uint32_t off){
-    if(off>=0x2000&&off<0x2b40)return 0;
     model_fault=off|0x100000;return 0;
 }
 void missing_write(uint32_t off,uint8_t value){
-    if(off>=0x2000&&off<0x2b40)return;
     if(off>=RAM_OFF_textmap&&off<RAM_OFF_textmap+2048)return;
     if(off>=RAM_OFF_palbuffer&&off<RAM_OFF_palbuffer+512)return;
     if(off>=RAM_OFF_Xpos&&off<RAM_OFF_Xpos+0x76e)return;

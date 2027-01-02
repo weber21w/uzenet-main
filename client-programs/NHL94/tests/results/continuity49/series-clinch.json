@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "controlled_cases": 10,
+  "both_winners_checked": true,
+  "normal_and_clinching_wins_checked": true,
+  "tied_regulation_continues_to_overtime": true,
+  "model_fault": 0,
+  "sanitized": true,
+  "source_sha256": "1ff237be0e7a290dd3f6c841c4c02189b310258d9be18e20086e4a3170375c67",
+  "scope": "Ten controlled native series cases: either winning side at0..3 previous wins, clinch assignment and pad release, win credit, next-game reset, and tied regulation continuing to overtime without a series winner. Original variable cadence, full playoff-tree simulation and hardware are outside this check."
+}
