@@ -1,7 +1,9 @@
 # Predictive timing experiment: strict rejection baseline
 
 This is an **unreleased experiment**, not Build47 certification or a replacement
-for Build46. The deployed cartridge, ESP profile, and browser runtime are unchanged.
+for Build46. This experiment does not modify the cartridge, ESP profile or browser runtime.
+The public site now separately reports Build47; see [HANDOFF.md](../../HANDOFF.md).
+That release has not been re-evaluated by this pinned rejection baseline.
 The candidate patch preserves an existing local timing draft for reproducible
 investigation without modifying `src/native/game.c`.
 

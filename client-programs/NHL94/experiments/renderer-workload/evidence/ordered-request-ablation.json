@@ -1,0 +1,131 @@
+{
+  "strict_state_parity_passed": false,
+  "candidate_source_sha256": "eb5c26d2e3779b94b607e66f3ff073594eac73edf74536f398ddc68b37b64db5",
+  "baseline_game_sha256": "20fdfa6299f09d19675fc71148262615e868b93ee2ea9f36aa0dc600ebba8593",
+  "initial_beam_cycles": {
+    "active": 179412,
+    "idle": 178772
+  },
+  "initial_cache_and_transfer_queue_observed": true,
+  "recorded_schedule_supplied_after_initialization": false,
+  "expected_state_injected_after_initialization": false,
+  "external_raw_controller_samples_supplied": true,
+  "exact_sprite_headers": true,
+  "cases": {
+    "active": {
+      "first_state_diff_step": 2,
+      "first_state_diff_frame": 2748,
+      "first_state_diff_detail": "Vcount:290/291;fadein+0:02/01;TempoAcc+0:08/48;VoiceAge+0:09/0a;VoiceAge+2:09/0a;VoiceAge+6:06/07;VoiceAge+8:06/07;VoiceAge+10:06/07",
+      "first_gameplay_diff_step": -1,
+      "first_gameplay_diff_frame": 0,
+      "first_gameplay_diff_detail": "",
+      "initialization_mismatches": 0,
+      "aggregate_timing_smoke_passed": false,
+      "period_completed": false,
+      "model_fault": 0,
+      "first_rng_diff_step": -1,
+      "first_live_field_beam": 0,
+      "first_live_field_orig": 194,
+      "beam_steps": 3,
+      "orig_steps": 10270,
+      "beam_total_fields": 4,
+      "orig_total_fields": 18428,
+      "live_d7_beam": [
+        0,
+        0,
+        0
+      ],
+      "live_d7_orig": [
+        608,
+        6262,
+        418
+      ],
+      "live_d7_mean_beam": 0.0,
+      "live_d7_mean_orig": 1.9739,
+      "stop_d7_beam": [
+        0,
+        1,
+        0
+      ],
+      "stop_d7_orig": [
+        2148,
+        822,
+        4
+      ],
+      "stop_d7_mean_beam": 2.0,
+      "stop_d7_mean_orig": 1.2791,
+      "fade_lengths_beam": [],
+      "fade_lengths_orig": [
+        34,
+        34,
+        33,
+        34,
+        34,
+        33,
+        34
+      ],
+      "reference_fixture_sha256": "fb1da9829a2ad694e414f830911e4c8d24a78507b3295c12105bf384e6c2635b"
+    },
+    "idle": {
+      "first_state_diff_step": 2,
+      "first_state_diff_frame": 2748,
+      "first_state_diff_detail": "Vcount:290/291;fadein+0:02/01;TempoAcc+0:08/48",
+      "first_gameplay_diff_step": -1,
+      "first_gameplay_diff_frame": 0,
+      "first_gameplay_diff_detail": "",
+      "initialization_mismatches": 0,
+      "aggregate_timing_smoke_passed": false,
+      "period_completed": false,
+      "model_fault": 0,
+      "first_rng_diff_step": -1,
+      "first_live_field_beam": 0,
+      "first_live_field_orig": 306,
+      "beam_steps": 3,
+      "orig_steps": 6805,
+      "beam_total_fields": 4,
+      "orig_total_fields": 11486,
+      "live_d7_beam": [
+        0,
+        0,
+        0
+      ],
+      "live_d7_orig": [
+        190,
+        3145,
+        233
+      ],
+      "live_d7_mean_beam": 0.0,
+      "live_d7_mean_orig": 2.0121,
+      "stop_d7_beam": [
+        0,
+        1,
+        0
+      ],
+      "stop_d7_orig": [
+        2423,
+        804,
+        1
+      ],
+      "stop_d7_mean_beam": 2.0,
+      "stop_d7_mean_orig": 1.2497,
+      "fade_lengths_beam": [],
+      "fade_lengths_orig": [
+        34,
+        35,
+        34,
+        34,
+        33,
+        34,
+        34,
+        33
+      ],
+      "reference_fixture_sha256": "c14e0d73d15787844650164c3a793f99d698de45c7ed262381a02ee8cdd19b69"
+    }
+  },
+  "continued_after_divergence": false,
+  "comparison_boundary": "Original DoGameFrame return, including omitted setvideo cost",
+  "scope": "Experimental predicted clock. Exact retained fields plus boundary Vcount are compared; mean cadence and RNG horizons are separate diagnostics. No deployed or hardware claim.",
+  "ablation_scope": "Generated ordered sprite requests and128-entry cache in the earlier approximate timing draft. This does not connect the full descriptor FIFO, allocation component or uncontended interrupt clock.",
+  "local_builder_sha256": "f702b862be1a6bb9e3bba2ce42a77b57029149892f81430ef9ab5b22c0c75ad4",
+  "initialization_fault_probe_excluded": true
+}

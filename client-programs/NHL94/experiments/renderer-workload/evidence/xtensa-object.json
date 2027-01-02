@@ -1,0 +1,54 @@
+{
+  "architecture": "xtensa-lx106",
+  "compiler": "xtensa-lx106-elf-gcc (crosstool-NG esp-2020r3-49-gd5524c1) 8.4.0",
+  "objects": [
+    {
+      "file": "sprite_workload.c",
+      "text_bytes": 1020,
+      "data_bytes": 0,
+      "bss_bytes": 0,
+      "compiler_stack_usage": [
+        "sprite_workload.c:46:5:nhl_sprite_age\t16\tstatic",
+        "sprite_workload.c:56:5:nhl_sprite_touch\t32\tstatic"
+      ],
+      "undefined_symbols": [
+        "         U memset"
+      ]
+    },
+    {
+      "file": "draw_requests.c",
+      "text_bytes": 1199,
+      "data_bytes": 0,
+      "bss_bytes": 0,
+      "compiler_stack_usage": [
+        "draw_requests.c:3:12:visible\t0\tstatic",
+        "draw_requests.c:12:12:add\t0\tstatic",
+        "draw_requests.c:20:5:nhl_draw_requests\t64\tstatic"
+      ],
+      "undefined_symbols": []
+    }
+  ],
+  "flags": [
+    "-std=c11",
+    "-Os",
+    "-fwrapv",
+    "-fno-common",
+    "-mlongcalls",
+    "-mtext-section-literals",
+    "-ffunction-sections",
+    "-fdata-sections",
+    "-fstack-usage"
+  ],
+  "source_sha256": {
+    "sprite_workload.c": "85dfb9277454923686fbfa0c7d5baf210ec19530126f038b965b4b3cf5e70fcb",
+    "sprite_workload.h": "d4cd5a5f9f820e48fb19299894c774e62e384adff08812a8f785bb3ecdee6a29",
+    "draw_requests.c": "569d2598d9dad80f7e602ae2a5d87ccd7524dac07fdced66ac3088b07a7230f8",
+    "draw_requests.h": "b6d1adaed50aa140b22c400b1a0870f1c68529abe3fb273be2e80b75200d4eb0"
+  },
+  "cache_storage_bytes": 1210,
+  "sprite_numeric_table_bytes": 7808,
+  "draw_numeric_table_bytes": 62,
+  "firmware_linked": false,
+  "hardware_tested": false,
+  "scope": "Object-only code and compiler local-stack reports. Tables, caller storage, external memset and total call stack excluded from object sizes. No execution-time or firmware-fit claim."
+}

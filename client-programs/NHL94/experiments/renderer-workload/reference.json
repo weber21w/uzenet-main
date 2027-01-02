@@ -1,0 +1,56 @@
+{
+  "fixtures": {
+    "active": {
+      "file": "active.zlib",
+      "sha256": "605e88ca56fc4f679e2d6a386b77696066fe6a09710a5c90dfe12585f2023746",
+      "uncompressed_sha256": "1665873ef0a8696e4def551a24fe309301bc684e33dce8ab0e867533e38de3db",
+      "renderer_updates": 4049,
+      "uncompressed_bytes": 90299900,
+      "compressed_bytes": 1346908,
+      "raw_renderer_trace_sha256": "f52ba06588f11bd956df78ed1dc69f7cbce319d005fdd8babc2f4318bcff5d40",
+      "gameplay_phase_trace_sha256": "3b4cba2ed821475719ceee5fa2370c17a5d18371a028d99db48bb460b0cd9499",
+      "gameplay_phase_trace_identical": true,
+      "capture_display_fields": 10000,
+      "first_live_display_field": 2745,
+      "cache_reseeds_after_initialization": 0,
+      "view_coverage": {
+        "horizontal": 0,
+        "faceoff": 610,
+        "bench": 956,
+        "intermission": 0,
+        "shootout": 0,
+        "hattrick": 0,
+        "mode4": 0
+      }
+    },
+    "idle": {
+      "file": "idle.zlib",
+      "sha256": "cc79319a30325f3bb60be995112fbb12c38d8bfc939ac10af9b042ec3af04dc4",
+      "uncompressed_sha256": "074ddf1c85420c396d89e0f65733f2c0718898638e1d853cb95a3e773e71d89c",
+      "renderer_updates": 4294,
+      "uncompressed_bytes": 104197484,
+      "compressed_bytes": 1312713,
+      "raw_renderer_trace_sha256": "8a46d504101f352d743ea03e19bdb7f9531591e0fd19fe49aea68bd41a277b3d",
+      "gameplay_phase_trace_sha256": "a6807f979b492d148ea0c8f40b774d8f832754d7a4e208ac09910a8aac7d31bd",
+      "gameplay_phase_trace_identical": true,
+      "capture_display_fields": 10000,
+      "first_live_display_field": 2745,
+      "cache_reseeds_after_initialization": 0,
+      "view_coverage": {
+        "horizontal": 0,
+        "faceoff": 1188,
+        "bench": 561,
+        "intermission": 0,
+        "shootout": 0,
+        "hattrick": 0,
+        "mode4": 0
+      }
+    }
+  },
+  "numeric_tables_sha256": "bcfeaf2e5a512b7a542e468e80bb3db6ca12cd29cebb083c4b785a93b268881a",
+  "normalized_user_rom_sha256": "5132e1c0d466963e6adc09e8a608ebd90619ab94f7fc908d626bbaf6a99dfa19",
+  "reference_observer_sha256": "7cf4eee7c4e62f3594a892974f644a21c4e27bd5398c58c638545aec9a323709",
+  "reference_observer_base_sha256": "6641f4c06d6cf5ef8f16dda750c82bbda1c2ada47ab43c9f6d13a64b7c1bd268",
+  "scope": "Live render events from first 10000 display fields of active and idle-seed1 reference runs. Cache state supplied only once per corpus; renderer views supplied each update for the independent request component. Final partial update omitted. Numeric state, frame IDs and row lengths only; no pixel, audio, source-address or guest-instruction stream.",
+  "tracked_baseline_build": 46
+}

@@ -1,0 +1,68 @@
+{
+  "passed": true,
+  "sanitized": false,
+  "leak_detection_enabled": null,
+  "cases": {
+    "active": {
+      "passed": true,
+      "events": 80553,
+      "renderer_updates": 4049,
+      "cache_ages": 4049,
+      "sprite_requests": 68405,
+      "cache_hits": 63338,
+      "cache_loads": 5067,
+      "allocation_failures": 0,
+      "queued_rows": 9606,
+      "chained_loads": 0,
+      "peak_cache_entries": 28,
+      "maximum_requests_per_update": 25,
+      "externally_supplied_requests_outside_renderer": 0,
+      "cache_reseeds_after_initialization": 0,
+      "request_mismatches": 0,
+      "cache_mismatches": 0,
+      "upload_mismatches": 0
+    },
+    "idle": {
+      "passed": true,
+      "events": 92294,
+      "renderer_updates": 4294,
+      "cache_ages": 4294,
+      "sprite_requests": 79411,
+      "cache_hits": 75821,
+      "cache_loads": 3590,
+      "allocation_failures": 0,
+      "queued_rows": 7047,
+      "chained_loads": 3,
+      "peak_cache_entries": 26,
+      "maximum_requests_per_update": 25,
+      "externally_supplied_requests_outside_renderer": 0,
+      "cache_reseeds_after_initialization": 0,
+      "request_mismatches": 0,
+      "cache_mismatches": 0,
+      "upload_mismatches": 0
+    }
+  },
+  "negative_controls": {
+    "omit-button-label": {
+      "rejected": true,
+      "diagnostic": "event22 display2747: ordered draw request differs"
+    },
+    "old-24-entry-limit": {
+      "rejected": true,
+      "diagnostic": "event15761 display4013: upload row count differs"
+    },
+    "merge-upload-rows": {
+      "rejected": true,
+      "diagnostic": "event1545 display2831: upload row count differs"
+    }
+  },
+  "source_sha256": {
+    "sprite_workload.c": "85dfb9277454923686fbfa0c7d5baf210ec19530126f038b965b4b3cf5e70fcb",
+    "sprite_workload.h": "d4cd5a5f9f820e48fb19299894c774e62e384adff08812a8f785bb3ecdee6a29",
+    "draw_requests.c": "569d2598d9dad80f7e602ae2a5d87ccd7524dac07fdced66ac3088b07a7230f8",
+    "draw_requests.h": "b6d1adaed50aa140b22c400b1a0870f1c68529abe3fb273be2e80b75200d4eb0",
+    "check_workload.c": "2eb0cc3ca83d5693bceb0f107515cef62d5523c0a59815b2f08b21f75ce81ef7"
+  },
+  "numeric_tables_sha256": "bcfeaf2e5a512b7a542e468e80bb3db6ca12cd29cebb083c4b785a93b268881a",
+  "scope": "Per-update original numeric renderer views supply request-generator inputs. The cache is initialized once per corpus and consumes those requests continuously; expected cache/rows are compared, never injected. No full gameplay-clock or hardware claim."
+}

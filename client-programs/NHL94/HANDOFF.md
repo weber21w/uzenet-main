@@ -1,23 +1,38 @@
-# Gameplay parity handoff — Build46
+# Gameplay parity handoff — tracked Build46 baseline
+
+**Publication status observed during the renderer-workload investigation:** the
+public [browser report](https://uzenet.us/try/nhl94/browser-release.json) now reports
+Build47, runtime `nhl94-build47-fe74e96a0a04`, cartridge SHA256
+`badbad4bba488959fc4f69b971fc21dc05a3bdc326cda9559d19eb02f56c5757`.
+That is a separate publication from this checkout, whose 279 frozen source hashes
+and cartridge still match Build46. The report says full gameplay parity certification
+and physical hardware verification remain false. This investigation did not
+publish or validate that runtime. Preserve it; do not downgrade it using this
+checkout. Deployment values below describe the historical Build46 baseline,
+not the newly observed public version. The pinned timing47 draft also differs
+from the current local Build47 source, so its rejection is not a fresh test of
+that public release. See [renderer-workload](experiments/renderer-workload/README.md).
 
 Start here when continuing gameplay work. Build46 is a native Uzebox/ESP8266
 development port, **not certified 1:1**. Its strongest continuous original-game
-comparison supplies recorded timing. The deployed model does not yet predict
+comparison supplies recorded timing. This baseline model does not yet predict
 that timing. This distinction is the main remaining engineering problem.
 
 This handoff describes the gameplay source in commit
 `5fa6303a4272a6f852b061c3b0a97ef5a82216ad`. Documentation added after that commit
-does not change the cartridge, compatibility checksum, or published source ZIP.
+does not change the cartridge, compatibility checksum, or corresponding Build46
+source ZIP.
 Earlier paragraphs in [docs/FIDELITY.md](docs/FIDELITY.md) describe historical
 investigations; read its Build44–46 sections and this document for current status.
 
 The next investigation is now preserved in
 [experiments/timing47](experiments/timing47/README.md). A local unpublished beam
 timing draft passes coarse mean-cadence checks but fails the new exact-state
-comparison at update2. It has not replaced Build46. That folder includes a pinned
+comparison at update2. It has not replaced this checkout's Build46 gameplay
+source. That folder includes a pinned
 candidate patch, strict reproduction command, exact sprite-header ablation,
-and new original CPU/raster measurements. Do not treat the older local
-`work/native-port` draft's Build47 prose as a published or parity-qualified release.
+and new original CPU/raster measurements. Its pinned snapshot differs from the
+newer `work/native-port` Build47 source; preserve and evaluate those separately.
 
 The next exact building block is now in
 [experiments/transfer-timing](experiments/transfer-timing/README.md): whole-entry
@@ -25,7 +40,19 @@ queue budgeting, deferred OAM, and phase-local master-cycle/refresh timing match
 20,406 independently initialized original observations with zero state or clock
 mismatches. This is not continuous gameplay evidence. It must be integrated with
 the virtual renderer's ordered workload and the remaining NMI work before it can
-replace the earlier aggregate approximation; production is still Build46.
+replace this checkout's earlier aggregate approximation.
+
+The ordered sprite part of that workload is now implemented in
+[experiments/renderer-workload](experiments/renderer-workload/README.md).
+Given original numeric renderer views, it generates 147,816 requests over 8,343
+updates and maintains the cache continuously from one initial state per corpus.
+Request order, cache/allocator state and 16,653 separate upload rows match with
+zero differences; normal and address/undefined sanitizer checks pass. Peak cache
+occupancy of 28/26 exceeds the old 24-entry limit. Renderer views are still supplied
+per update, so this is not a full predictive gameplay run. An ordered-request
+ablation of the old approximate clock still diverges at update2. Crowd, rink-row
+and dirty-text descriptors, plus the surrounding interrupt clock, remain to be
+connected before the strict timing gate can pass. These experiments do not replace the tracked gameplay source.
 
 ## User priorities and constraints
 
@@ -325,7 +352,7 @@ These paths are specific to the original machine and are **not all on GitHub**:
 
 ```text
 /home/datastream/Documents/Codex/2026-12-29/i-w/
-  work/native-port/                  active source used for Build46
+  work/native-port/                  separate evolving source, now local Build47
   work/PARITY_STATUS.md              current checkpoint then historical notes
   work/native-build46/               final gate results and generated build
   work/native-build46-b/             alternate sprite build

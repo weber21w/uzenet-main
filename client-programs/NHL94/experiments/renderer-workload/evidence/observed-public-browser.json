@@ -1,0 +1,26 @@
+{
+  "observation": "Public metadata HTTP GET only; not a browser gameplay, downloaded cartridge or hardware check. This turn did not publish this separate Build47 runtime.",
+  "tracked_gameplay_baseline": 46,
+  "public_report": {
+    "build": 47,
+    "room_rom_id": "NH94UZ02",
+    "catalog_id": 142,
+    "browser": "https://uzenet.us/try/nhl94/",
+    "download": "https://uzenet.us/api/roms/142/download",
+    "runtime": "nhl94-build47-fe74e96a0a04",
+    "cartridge_sha256": "badbad4bba488959fc4f69b971fc21dc05a3bdc326cda9559d19eb02f56c5757",
+    "native_compatibility": 230742304,
+    "browser_local_gameplay_verified": false,
+    "browser_skating_pause_verified": false,
+    "browser_match_setup_and_shootout_verified": false,
+    "browser_live_guest_lobby_and_match_verified": false,
+    "browser_four_players_tested": false,
+    "native_four_console_test_passed": true,
+    "browser_uart_model_packets": 1000,
+    "browser_baud_guard_and_batch_cap_tests_passed": true,
+    "display_budget_passed": true,
+    "physical_hardware_tested": false,
+    "one_to_one_gameplay_certified": false,
+    "scope": "Build47 cartridge, new matching isolated browser runtime, ESP native archive and corresponding source. Fresh browser verification pending. Native four-console synchronization, renderer performance budget, Period 1-to-2/Shootout/setup/audio gates and model/UART checks passed; whole-match timing certification and physical hardware remain unverified."
+  }
+}

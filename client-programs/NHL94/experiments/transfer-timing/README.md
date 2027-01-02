@@ -2,8 +2,8 @@
 
 This component models the original transfer queue and its clock work without
 executing guest instructions, copying graphics, or performing device I/O.
-It is an experimental building block for predictive timing. **Build46 remains
-the production cartridge/firmware/browser release.**
+It is an experimental building block for predictive timing. It targets the tracked Build46 baseline. For the separately observed public
+Build47 publication, see [HANDOFF.md](../../HANDOFF.md).
 
 The earlier timing draft treated all queued transfers as an aggregate byte
 count, took up to5,500 bytes per interrupt, and cleared OAM-ready first. The
