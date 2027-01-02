@@ -465,7 +465,8 @@ enum {
     COPROC_FB_PACK_RUN4      = 0x08, /* 16-color pixel runs, 1 B per run (see below) */
     COPROC_FB_PACK_DIRTY_RUN4 = 0x09, /* row-dirty bitmask + RUN4 changed rows */
     COPROC_FB_PACK_LZ4_8      = 0x0A, /* 256B-window 1B-offset LZ4 across lines (+READ_DELTA for XOR) */
-    COPROC_FB_PACK_DIRTY_LZ4_8 = 0x0B /* row-dirty bitmask + LZ4_8 across dirty rows (+READ_DELTA for XOR) */
+    COPROC_FB_PACK_DIRTY_LZ4_8 = 0x0B, /* row-dirty bitmask + LZ4_8 across dirty rows (+READ_DELTA for XOR) */
+    COPROC_FB_PACK_CCC_RUNS = 0x0C /* opt-in adaptive sparse/full/repeated CCC tiles */
 };
 
 /* LZ4-8 stream format (COPROC_FB_PACK_LZ4_8 / COPROC_FB_PACK_DIRTY_LZ4_8):
@@ -3546,6 +3547,10 @@ typedef struct {
 #ifdef COPROC_MODEL_CYCLES
     uint32_t            model_esp_cycles; /* accumulated 160 MHz ESP8266 cycles */
 #endif
+    /* Canonical CCC history; append to preserve existing assembly offsets. */
+    uint8_t *ccc_history;
+    uint32_t ccc_history_cap;
+    uint8_t ccc_history_rows[8];
 } coproc_ctx_t;
 
 /* =========================================================================
@@ -4319,201 +4324,4 @@ typedef struct COPROC_PACKED {
     uint16_t alive_count;
     uint16_t hit_count;
     /* Followed by updated coproc_phys_body_t[count] when RETURN_BODIES set */
-} coproc_rsp_phys_result_t;
-
-enum {
-    COPROC_PROC_FBM_NOISE = 0, /* p0=octaves (1..4), p1=freq shift (0..6) */
-    COPROC_PROC_VORONOI   = 1, /* p0=sites (2..32), p1=0(id)|1(dist) */
-    COPROC_PROC_CAVE_CA   = 2, /* p0=fill % (1..99), p1=iterations (1..8) */
-    COPROC_PROC_BSP_ROOMS = 3  /* p0=target rooms (1..16), p1=min size (>=4) */
-};
-
-typedef struct COPROC_PACKED {
-    uint8_t  dst_slot;    /* 0xFF => return via COPROC_RSP_DATA_BLOB */
-    uint8_t  mode;        /* COPROC_PROC_* */
-    uint8_t  width;
-    uint8_t  height;
-    uint8_t  param0;
-    uint8_t  param1;
-    uint16_t reserved;
-    uint32_t seed;
-} coproc_cmd_proc_gen_t;
-
-#define COPROC_LIGHT_PACK4      (1u << 0) /* 4-bit nibbles (2 tiles/byte) */
-#define COPROC_LIGHT_LIT_WALLS  (1u << 1) /* illuminate struck wall tile */
-#define COPROC_LIGHT_MAX_BLEND  (1u << 2) /* max() instead of additive */
-
-typedef struct COPROC_PACKED {
-    uint8_t  x, y;        /* light tile coords */
-    uint8_t  radius;      /* in tiles */
-    uint8_t  intensity;   /* 0..255 */
-} coproc_light_src_t;
-
-typedef struct COPROC_PACKED {
-    uint8_t  grid_slot;   /* 0xFF => open space (no wall occlusion) */
-    uint8_t  grid_w;
-    uint8_t  grid_h;
-    uint8_t  ambient;     /* 0..255 base level */
-    uint8_t  light_count; /* 0..32 */
-    uint8_t  flags;       /* COPROC_LIGHT_* */
-    uint16_t reserved;
-    /* Followed by coproc_light_src_t[light_count] */
-} coproc_cmd_lightmap_t;
-
-typedef struct COPROC_PACKED {
-    uint8_t  width;
-    uint8_t  height;
-    uint8_t  flags;       /* COPROC_LIGHT_* */
-    uint8_t  reserved;
-    /* Followed by w*h bytes (or (w*h+1)/2 when COPROC_LIGHT_PACK4) */
-} coproc_rsp_lightmap_t;
-
-/* =========================================================================
- * Generic Lockstep / Rollback Input Collector (0x1D -> 0x93)
- * Lazily allocated on ESP8266 (0 B when inactive); supports up to 8 seats,
- * 1..8 B input/seat, 32-frame ring, strict lockstep or rollback prediction,
- * mid-match active_mask updates (drop-in bots), and arena state snapshots.
- * ========================================================================= */
-#define COPROC_LS_MAX_SEATS    8u
-#define COPROC_LS_MAX_INPUT    8u
-#define COPROC_LS_RING_DEPTH   32u
-
-enum {
-    COPROC_LS_OP_CFG         = 0, /* arg0=num_seats(0=free), arg1=input_bytes, mask0=local, mask1=active, tick=delay|flags<<8 */
-    COPROC_LS_OP_PUSH_LOCAL  = 1, /* mask0=seat_mask (0=>local_mask), tick=0xFFFFFFFF=>auto, trailing inputs */
-    COPROC_LS_OP_PUSH_REMOTE = 2, /* arg0=seat_id, tick=target_tick, trailing input_bytes */
-    COPROC_LS_OP_POP_FRAME   = 3, /* pop play_tick frame (strict or predict); optional commit into VM slot */
-    COPROC_LS_OP_SET_ACTIVE  = 4, /* mask1=new active_mask (mid-match disconnect/bot takeover) */
-    COPROC_LS_OP_POLL        = 5, /* query ticks/masks without mutating */
-    COPROC_LS_OP_SNAPSHOT    = 6  /* arg0=0:save/1:restore, arg1=src_slot, mask0=snap_slot, tick=byte_len|(src_off<<16) */
-};
-
-#define COPROC_LS_FLAG_PREDICT    (1u << 0) /* POP_FRAME repeats last input if remote missing */
-#define COPROC_LS_FLAG_COMMIT_VM  (1u << 1) /* POP_FRAME copies assembled frame to vm_slot+vm_off */
-
-#define COPROC_LS_ST_OK           0u
-#define COPROC_LS_ST_WAIT         1u /* Strict POP_FRAME: missing active seats */
-#define COPROC_LS_ST_PREDICTED    2u /* Rollback POP_FRAME: filled missing seats with prediction */
-#define COPROC_LS_ST_MISPREDICT   3u /* PUSH_REMOTE contradicted an already-played predicted frame */
-#define COPROC_LS_ST_ERR          0xFFu
-
-typedef struct COPROC_PACKED {
-    uint8_t  op;           /* COPROC_LS_OP_* */
-    uint8_t  arg0;         /* num_seats / seat_id / snap_dir */
-    uint8_t  arg1;         /* input_bytes / src_slot */
-    uint8_t  flags;        /* COPROC_LS_FLAG_* */
-    uint8_t  mask0;        /* local_mask / seat_mask / snap_slot */
-    uint8_t  mask1;        /* active_mask / vm_slot */
-    uint16_t aux;          /* input_delay (CFG) or vm_off (CFG/POP) or snap_idx (SNAPSHOT) */
-    uint32_t tick;         /* target tick (0xFFFFFFFF = auto) or snap len|(src_off<<16) */
-    /* Trailing payload: input bytes for PUSH_LOCAL / PUSH_REMOTE */
-} coproc_cmd_lockstep_t;   /* 12 B */
-
-typedef struct COPROC_PACKED {
-    uint8_t  status;          /* COPROC_LS_ST_* */
-    uint8_t  active_mask;     /* current active seat bitmask */
-    uint8_t  present_mask;    /* seats present for returned/next play_tick */
-    uint8_t  predicted_mask;  /* seats predicted on POP_FRAME */
-    uint32_t confirmed_tick;  /* highest contiguous tick with all active seats confirmed (0xFFFFFFFF=none) */
-    uint32_t play_tick;       /* tick returned by POP_FRAME (or next tick to play) */
-    uint32_t mispredict_tick; /* earliest unacknowledged misprediction tick (0xFFFFFFFF=none) */
-    /* Trailing payload on POP_FRAME (OK/PREDICTED): num_seats * input_bytes */
-} coproc_rsp_lockstep_t;      /* 16 B */
-
-/* Streaming RX frame parser (zero dynamic allocation) */
-typedef struct {
-    uint8_t      buf[COPROC_MAX_FRAME_BYTES];
-    uint16_t     pos;
-    uint16_t     expected;
-    coproc_hdr_t hdr;
-} coproc_rx_t;
-
-/* Framing helpers */
-uint8_t  coproc_crc8_update(uint8_t crc, uint8_t byte);
-uint8_t  coproc_crc8(const uint8_t *data, size_t len);
-uint16_t coproc_encode_frame(uint8_t opcode, uint8_t seq, uint8_t flags,
-                             const void *payload, uint16_t len,
-                             uint8_t *out_buf, uint16_t out_cap);
-uint16_t coproc_encode_short(uint8_t opcode, const void *payload, uint8_t len,
-                             uint8_t *out_buf, uint16_t out_cap);
-void     coproc_rx_reset(coproc_rx_t *rx);
-/* Returns 1 when a complete CRC-valid packet is ready in rx->hdr and
- * rx->buf + COPROC_HDR_SIZE. Returns 0 otherwise. */
-int      coproc_rx_feed(coproc_rx_t *rx, uint8_t byte);
-/* Block-mode feeder: consumes up to len bytes, returning bytes consumed.
- * Sets *got_pkt=1 immediately upon completing a valid packet so caller can
- * dispatch before continuing with the remaining bytes in data. */
-size_t   coproc_rx_feed_buf(coproc_rx_t *rx, const uint8_t *data, size_t len, int *got_pkt);
-
-/* Context lifecycle */
-void     coproc_ctx_init(coproc_ctx_t *ctx, const coproc_platform_t *plat,
-                         uint8_t *arena_mem, uint32_t arena_bytes);
-void     coproc_ctx_free(coproc_ctx_t *ctx);
-void     coproc_ctx_reset_arena(coproc_ctx_t *ctx);
-uint32_t coproc_ctx_capabilities(const coproc_ctx_t *ctx);
-uint8_t  coproc_ctx_ext_capabilities(const coproc_ctx_t *ctx);
-int      coproc_lz4_decompress_block(const uint8_t *src, uint32_t src_len,
-                                     uint8_t *dst, uint32_t dst_cap);
-uint16_t coproc_lz4_8_encode_lines(const uint8_t *src, uint16_t stride,
-                                   uint16_t line_count,
-                                   uint8_t *dst, uint16_t cap,
-                                   uint16_t *out_lines_done);
-int      coproc_lz4_8_decode_block(const uint8_t *src, uint32_t src_len,
-                                   uint8_t *dst, uint32_t dst_cap);
-#ifndef CONFIG_ESPTOOLPY_FLASHSIZE_1MB
-/* Standalone UZFC upper-flash cache helpers (shared with Bootloader 6 host) */
-int      coproc_uzfc_find(const coproc_platform_t *plat, const uint8_t tag[8],
-                          uint32_t byte_len, uint32_t crc32, uint32_t *out_flash_off);
-int      coproc_uzfc_alloc(const coproc_platform_t *plat, uint32_t byte_len,
-                           uint32_t *out_flash_off, uint16_t *out_start_sec,
-                           uint16_t *out_sec_cnt);
-int      coproc_uzfc_commit(const coproc_platform_t *plat, const uint8_t tag[8],
-                            uint16_t start_sec, uint16_t sec_cnt,
-                            uint32_t byte_len, uint32_t crc32);
-#endif
-void     coproc_handle_packet(coproc_ctx_t *ctx, const coproc_hdr_t *hdr,
-                              const uint8_t *payload, coproc_send_fn_t send_fn);
-/* Programmable PA7/GPIO0 edge trigger (returns raw bytes sent). */
-uint16_t coproc_pa7_edge(coproc_ctx_t *ctx, int rising,
-                         void (*send_raw)(void *user, const uint8_t *data, uint16_t len));
-/* Extended PA7/GPIO0 edge trigger supporting COPROC_PA7_AUTO_EXEC via send_fn. */
-uint16_t coproc_pa7_edge_exec(coproc_ctx_t *ctx, int rising,
-                              void (*send_raw)(void *user, const uint8_t *data, uint16_t len),
-                              coproc_send_fn_t send_fn);
-/* Direct UMX1 audio packet ingest into active APU stream sink (returns 1 if consumed). */
-int      coproc_apu_umx_ingest(coproc_ctx_t *ctx, uint8_t stream_id,
-                               const uint8_t *payload, uint16_t len);
-int      coproc_lz4_decompress_block(const uint8_t *src, uint32_t src_len,
-                                     uint8_t *dst, uint32_t dst_cap);
-uint16_t coproc_lz4_8_encode_lines(const uint8_t *src, uint16_t stride,
-                                   uint16_t line_count,
-                                   uint8_t *dst, uint16_t cap,
-                                   uint16_t *out_lines_done);
-int      coproc_lz4_8_decode_block(const uint8_t *src, uint32_t src_len,
-                                   uint8_t *dst, uint32_t dst_cap);
-
-/* CPU backend helpers (uzenet_coproc_cpu.c) */
-void     coproc_6502_reset(coproc_6502_t *c, coproc_cpu_bus_t *bus,
-                           uint16_t init_pc, uint16_t init_sp);
-uint32_t coproc_6502_step(coproc_6502_t *c, coproc_cpu_bus_t *bus, uint32_t budget);
-void     coproc_z80_reset(coproc_z80_t *c, uint16_t init_pc, uint16_t init_sp);
-uint32_t coproc_z80_step(coproc_z80_t *c, coproc_cpu_bus_t *bus, uint32_t budget);
-#if COPROC_ENABLE_68K
-void     coproc_68k_reset(coproc_68k_t *c, coproc_cpu_bus_t *bus,
-                          uint32_t init_pc, uint32_t init_sp);
-uint32_t coproc_68k_step(coproc_68k_t *c, coproc_cpu_bus_t *bus, uint32_t budget);
-#endif
-void     coproc_cp1610_reset(coproc_cp1610_t *c, uint16_t init_pc, uint16_t init_sp);
-uint32_t coproc_cp1610_step(coproc_cp1610_t *c, coproc_cpu_bus_t *bus, uint32_t budget);
-void     coproc_6809_reset(coproc_6809_t *c, coproc_cpu_bus_t *bus,
-                           uint16_t init_pc, uint16_t init_sp);
-uint32_t coproc_6809_step(coproc_6809_t *c, coproc_cpu_bus_t *bus, uint32_t budget);
-uint8_t  coproc_cpu_bus_read(coproc_cpu_bus_t *bus, uint32_t addr);
-void     coproc_cpu_bus_write(coproc_cpu_bus_t *bus, uint32_t addr, uint8_t val, int bypass_ro);
-uint8_t  coproc_cpu_io_vm_invoke(coproc_cpu_ext_t *ext, uint32_t addr, uint8_t val, uint32_t op);
-
-#ifdef __cplusplus
-}
-#endif
-
-#endif /* UZENET_COPROC_H */
+} coproc_rsp_phys_res[Truncated]
