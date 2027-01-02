@@ -1,9 +1,14 @@
 src/*.o
+STOFRAGE.elf
+STOFRAGE.hex
 UZESOR3.elf
 UZESOR3.hex
+UZESOR3.UZE
 build/UZESOR3.bin
+build/STOFRAGE.bin
 !build/SOR3DATA.BIN
-!UZESOR3.UZE
+!build/icon_16x16.raw
+!STOFRAGE.UZE
 tools/__pycache__/
 out/
 stage_rom/

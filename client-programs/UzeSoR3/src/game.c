@@ -18,6 +18,7 @@
  */
 #include "game.h"
 #include "coproc_client.h"
+#include "uzenet_coop.h"
 #include "sor3_pack_meta.h"
 #include <avr/pgmspace.h>
 #include <string.h>
@@ -185,12 +186,17 @@ typedef struct {
 
 /* ---- Global Game State ---- */
 static uint8_t  g_screen = SCR_TITLE;
+static uint8_t  g_menu_mode = 0;   /* 0=1P SOLO, 1=2P LOCAL, 2=2P UZENET */
 static uint8_t  g_two_player = 0;
+static uint8_t  g_online_coop = 0;
 static uint8_t  g_p1_pick = HERO_AXEL;
 static uint8_t  g_p2_pick = HERO_BLAZE;
 static uint8_t  g_p1_ready = 0;
 static uint8_t  g_p2_ready = 0;
 static uint8_t  g_paused = 0;
+static uint16_t g_net_prev_p1 = 0;
+static uint16_t g_net_prev_p2 = 0;
+static uint16_t g_prev_hud_sig = 0xFFFFu;
 
 static Player   g_pl[2];
 static Enemy    g_en[MAX_ENEMIES];
@@ -330,24 +336,54 @@ static void start_stage1(void) {
     spawn_enemy(EN_GALSIA,  132, 68);
     spawn_enemy(EN_GALSIA,  150, 84);
 
-    /* Hot-load selected P1 + P2 Hero Sheets & Stage 1 Enemy Pack from ESP8266 Flash! */
-    cp_load_stage1_assets(g_p1_pick, g_two_player ? g_p2_pick : g_p1_pick, 0u);
+    /* Prepare 12 KiB online-safe Stage 1 arena + 10-slot Flash sprite cache! */
+    cp_load_stage1_assets();
     g_cur_pal = 1u; /* Burning Warehouse palette */
     cp_set_palette_idx(1u);
     cp_music_select(SONG_STAGE1, 1u);
+    g_prev_hud_sig = 0xFFFFu;
     g_screen = SCR_PLAY;
 }
 
 void game_init(void) {
     g_screen = SCR_TITLE;
+    g_menu_mode = 0;
     g_two_player = 0;
+    g_online_coop = 0;
     g_p1_pick = HERO_AXEL;
     g_p2_pick = HERO_BLAZE;
     g_p1_ready = 0;
     g_p2_ready = 0;
+    g_net_prev_p1 = 0;
+    g_net_prev_p2 = 0;
     g_tick = 0;
     g_cur_pal = 0u;
     g_hud_dirty = 1;
+    g_prev_hud_sig = 0xFFFFu;
+    g_rng = 0x5E31u;
+}
+
+uint8_t game_is_playing(void) {
+    return (g_screen == SCR_PLAY) ? 1u : 0u;
+}
+
+uint32_t game_state_hash(void) {
+    uint32_t h = 0x811C9DC5UL;
+    h = (h ^ (uint32_t)(uint16_t)g_cam_x) * 16777619UL;
+    h = (h ^ (uint32_t)g_rng) * 16777619UL;
+    h = (h ^ (uint32_t)g_wave ^ ((uint32_t)g_screen << 8)) * 16777619UL;
+    for (uint8_t i = 0u; i < 2u; i++) {
+        h = (h ^ (uint32_t)(uint16_t)g_pl[i].x) * 16777619UL;
+        h = (h ^ (uint32_t)(uint16_t)g_pl[i].y) * 16777619UL;
+        h = (h ^ ((uint32_t)g_pl[i].hp | ((uint32_t)g_pl[i].state << 8))) * 16777619UL;
+    }
+    for (uint8_t i = 0u; i < MAX_ENEMIES; i++) {
+        if (g_en[i].active) {
+            h = (h ^ (uint32_t)(uint16_t)g_en[i].x) * 16777619UL;
+            h = (h ^ (uint32_t)(uint16_t)g_en[i].hp) * 16777619UL;
+        }
+    }
+    return h;
 }
 
 /* ---- Stage 1 Wave Spawner & Section Transitions ---- */
@@ -390,10 +426,9 @@ static void update_waves_and_camera(void) {
             spawn_enemy(EN_DONOVAN, g_cam_x - 14,  74);
             spawn_enemy(EN_GALSIA,  g_cam_x + 158, 76);
         } else if (g_wave == 3u) {
-            /* Wave 4: STAGE 1 BOSS — SHIVA!! Hot-swap boss sprite sheet from ESP Flash! */
+            /* Wave 4: STAGE 1 BOSS — SHIVA!! Loaded on-demand from ESP Flash sprite cache! */
             if (!g_boss_loaded) {
                 g_boss_loaded = 1u;
-                cp_swap_boss_enemies(1u);
                 cp_music_select(SONG_BOSS, 1u);
                 cp_sfx_play(SFX_VOICE_YELL, 230u);
             }
@@ -1048,24 +1083,113 @@ static void update_enemies(void) {
 /* ---- Top-Level Game Tick (30.00 Hz) ---- */
 void game_step(uint16_t p1_held, uint16_t p1_press,
                uint16_t p2_held, uint16_t p2_press) {
-    g_tick++;
-
     if (g_screen == SCR_TITLE) {
-        if (p1_press & (BTN_UP | BTN_DOWN | BTN_LEFT | BTN_RIGHT | BTN_SELECT)) {
-            g_two_player ^= 1u;
+        g_tick++;
+        if (p1_press & (BTN_DOWN | BTN_RIGHT | BTN_SELECT)) {
+            g_menu_mode = (uint8_t)((g_menu_mode + 1u) % 3u);
+            cp_sfx_play(SFX_PICKUP_OK, 180u);
+            g_hud_dirty = 1u;
+        } else if (p1_press & (BTN_UP | BTN_LEFT)) {
+            g_menu_mode = (uint8_t)((g_menu_mode + 2u) % 3u);
             cp_sfx_play(SFX_PICKUP_OK, 180u);
             g_hud_dirty = 1u;
         }
-        if ((p1_press & (BTN_START | BTN_B | BTN_A)) || (p2_press & BTN_START)) {
-            if (p2_press & BTN_START) g_two_player = 1u;
+        if (p2_press & BTN_START) {
+            g_menu_mode = 1u;
+            g_two_player = 1u;
+            g_online_coop = 0u;
             g_screen = SCR_SELECT;
             g_p1_ready = 0u;
-            g_p2_ready = g_two_player ? 0u : 1u;
+            g_p2_ready = 0u;
             cp_sfx_play(SFX_PICKUP_OK, 220u);
             g_hud_dirty = 1u;
+            return;
+        }
+        if (p1_press & (BTN_START | BTN_B | BTN_A)) {
+            if (g_menu_mode == 2u) {
+                g_two_player = 1u;
+                g_online_coop = 1u;
+                g_screen = SCR_NET_LOBBY;
+                (void)unet_begin_match();
+                cp_sfx_play(SFX_PICKUP_OK, 220u);
+                g_hud_dirty = 1u;
+            } else {
+                g_two_player = (g_menu_mode == 1u) ? 1u : 0u;
+                g_online_coop = 0u;
+                g_screen = SCR_SELECT;
+                g_p1_ready = 0u;
+                g_p2_ready = g_two_player ? 0u : 1u;
+                cp_sfx_play(SFX_PICKUP_OK, 220u);
+                g_hud_dirty = 1u;
+            }
         }
         return;
     }
+
+    if (g_screen == SCR_NET_LOBBY) {
+        g_tick++;
+        unet_tick_lobby();
+        g_hud_dirty = 1u;
+        uint8_t nst = unet_state();
+        if (nst == UNET_ST_PLAYING) {
+            /* Matched on UzeNet Room! Seed RNG identically on both consoles -> synced Select! */
+            g_rng = (uint16_t)(unet_seed() ^ (unet_seed() >> 16));
+            if (g_rng == 0u) g_rng = 0x5E31u;
+            g_two_player = 1u;
+            g_online_coop = 1u;
+            g_p1_pick = HERO_AXEL;
+            g_p2_pick = HERO_BLAZE;
+            g_p1_ready = 0u;
+            g_p2_ready = 0u;
+            g_net_prev_p1 = 0u;
+            g_net_prev_p2 = 0u;
+            g_screen = SCR_SELECT;
+            cp_sfx_play(SFX_PICKUP_OK, 230u);
+            g_hud_dirty = 1u;
+            return;
+        }
+        if ((p1_press & BTN_SELECT) ||
+            (nst == UNET_ST_ERROR && (p1_press & (BTN_START | BTN_B | BTN_A)))) {
+            unet_end_match();
+            cp_load_title_assets();
+            g_cur_pal = 0u;
+            cp_set_palette_idx(0u);
+            cp_music_select(SONG_TITLE, 1u);
+            game_init();
+        }
+        return;
+    }
+
+    /* Online 2P UzeNet lockstep gate for SCR_SELECT and SCR_PLAY */
+    if (g_online_coop && (g_screen == SCR_SELECT || g_screen == SCR_PLAY)) {
+        if (unet_state() == UNET_ST_ERROR) {
+            cp_load_title_assets();
+            g_cur_pal = 0u;
+            cp_set_palette_idx(0u);
+            cp_music_select(SONG_TITLE, 1u);
+            g_screen = SCR_NET_LOBBY;
+            g_hud_dirty = 1u;
+            return;
+        }
+        uint16_t sp1 = 0u, sp2 = 0u;
+        if (!unet_exchange_step(p1_held, &sp1, &sp2)) {
+            /* Waiting for partner's lockstep frame: skip sim tick cleanly! */
+            return;
+        }
+        p1_held  = sp1;
+        p1_press = (uint16_t)(sp1 & ~g_net_prev_p1);
+        g_net_prev_p1 = sp1;
+        p2_held  = sp2;
+        p2_press = (uint16_t)(sp2 & ~g_net_prev_p2);
+        g_net_prev_p2 = sp2;
+
+        uint32_t sf = unet_sync_frame();
+        if (sf > 0UL && (sf & 63UL) == 0UL) {
+            unet_queue_check(sf, game_state_hash());
+        }
+    }
+
+    g_tick++;
 
     if (g_screen == SCR_SELECT) {
         if (!g_p1_ready) {
@@ -1100,6 +1224,7 @@ void game_step(uint16_t p1_held, uint16_t p1_press,
     if (g_screen == SCR_STAGE_CLEAR || g_screen == SCR_GAME_OVER) {
         if (g_state_timer > 0u) g_state_timer--;
         if (g_state_timer == 0u || (p1_press & (BTN_START | BTN_B))) {
+            if (g_online_coop) unet_end_match();
             cp_load_title_assets();
             g_cur_pal = 0u;
             cp_set_palette_idx(0u);
@@ -1110,15 +1235,15 @@ void game_step(uint16_t p1_held, uint16_t p1_press,
     }
 
     /* ---- SCR_PLAY ---- */
-    if (p1_press & BTN_START) {
+    if (!g_online_coop && (p1_press & BTN_START)) {
         g_paused ^= 1u;
         cp_sfx_play(SFX_PICKUP_OK, 180u);
         g_hud_dirty = 1u;
     }
     if (g_paused) return;
 
-    /* Drop-in 2P Co-op via P2 START! */
-    if (!g_pl[1].active && (p2_press & BTN_START)) {
+    /* Drop-in 2P Local Co-op via P2 START! */
+    if (!g_online_coop && !g_pl[1].active && (p2_press & BTN_START)) {
         g_two_player = 1u;
         init_player(1u, g_p2_pick, (int16_t)(g_cam_x + 28), 80);
         g_pl[1].invuln = 45u;
@@ -1167,22 +1292,59 @@ static void put_u16_dec(char *dst, uint16_t v, uint8_t digits) {
 }
 
 void game_sync_hud_text(void) {
+    if (g_screen == SCR_PLAY) {
+        uint16_t sig = (uint16_t)g_pl[0].hp ^ ((uint16_t)g_pl[0].special_ok << 3)
+                     ^ ((uint16_t)g_pl[1].hp << 5) ^ ((uint16_t)g_pl[1].special_ok << 8)
+                     ^ (uint16_t)g_last_en_hp ^ ((uint16_t)g_stage_timer << 4)
+                     ^ ((uint16_t)g_paused << 15);
+        if (sig != g_prev_hud_sig) {
+            g_prev_hud_sig = sig;
+            cp_mark_hud_dirty();
+        }
+    }
     if (!g_hud_dirty) return;
     g_hud_dirty = 0u;
 
     char row[32];
     if (g_screen == SCR_TITLE) {
         memset(row, ' ', 32);
-        memcpy_P(row + 1, PSTR("1P   2P COOP"), 12);
-        row[g_two_player ? 5 : 0] = '>';
+        memcpy_P(row + 1, PSTR("1P SOLO"), 7);
+        if (g_menu_mode == 0u) row[0] = '>';
         cp_update_hud_slot(0u, row);
 
         memset(row, ' ', 32);
-        memcpy_P(row + 0, PSTR("PRESS START"), 11);
+        memcpy_P(row + 1, PSTR("2P LOCAL"), 8);
+        if (g_menu_mode == 1u) row[0] = '>';
         cp_update_hud_slot(1u, row);
 
         memset(row, ' ', 32);
+        memcpy_P(row + 1, PSTR("2P UZENET"), 9);
+        if (g_menu_mode == 2u) row[0] = '>';
+        cp_update_hud_slot(2u, row);
+
+        memset(row, ' ', 32);
         memcpy_P(row + 0, PSTR("B:ATK A:JMP Y:SPC X:BCK"), 23);
+        cp_update_hud_slot(3u, row);
+        return;
+    }
+
+    if (g_screen == SCR_NET_LOBBY) {
+        memset(row, ' ', 32);
+        memcpy_P(row + 0, PSTR("UZENET 2P COOP"), 14);
+        cp_update_hud_slot(0u, row);
+
+        memset(row, ' ', 32);
+        const char *st = unet_status_line();
+        uint8_t slen = 0u;
+        while (st[slen] && slen < 22u) { row[slen] = st[slen]; slen++; }
+        cp_update_hud_slot(1u, row);
+
+        memset(row, ' ', 32);
+        if (unet_state() == UNET_ST_ERROR) {
+            memcpy_P(row + 0, PSTR("PRESS B TO RETURN"), 17);
+        } else {
+            memcpy_P(row + 0, PSTR("SELECT: CANCEL"), 14);
+        }
         cp_update_hud_slot(2u, row);
         return;
     }
@@ -1403,21 +1565,31 @@ uint16_t game_build_draw_list(uint8_t *buf, uint16_t cap) {
         p = emit_tm4(buf, p, TM4_TRANSPARENT | TM4_TILE0_SKIP, FG_MAP_OFF, FG_MAP_W, FG_MAP_H,
                      (int16_t)(384 + ((g_tick >> 1) & 127u)), 0, 16u, 80u);
         /* Center menu panel framed cleanly between Axel (left) and Blaze (right) */
-        p = emit_rect(buf, p, 26, 48, 76, 32, COL_BLACK);
-        p = emit_rect(buf, p, 27, 49, 74, 1, COL_RED);
-        p = emit_rect(buf, p, 27, 78, 74, 1, COL_RED);
+        p = emit_rect(buf, p, 28, 46, 72, 34, COL_BLACK);
+        p = emit_rect(buf, p, 29, 47, 70, 1, COL_RED);
+        p = emit_rect(buf, p, 29, 78, 70, 1, COL_RED);
         /* Full-width dark control legend strip cleanly inside bottom edge */
         p = emit_rect(buf, p, 0, 84, FB_W, 12, COL_BLACK);
         /* Title Logo (112x32 centered at x=8 in 128px frame!) */
-        p = emit_spr(buf, p, SLOT_P2_SPR, SPR_TRANSP_4BPP, 8, 8, TITLE_W, TITLE_H, 0u, TITLE_STRIDE);
+        p = emit_spr(buf, p, SLOT_TITLE_LOGO, SPR_TRANSP_4BPP, 8, 8, TITLE_W, TITLE_H, 0u, TITLE_STRIDE);
         /* Axel left & Blaze right standing cleanly outside the menu box */
-        p = emit_spr(buf, p, SLOT_P1_SPR, SPR_TRANSP_4BPP, 0, 48, SPR_W, SPR_H, 0u, SPR_STRIDE);
-        p = emit_spr(buf, p, SLOT_ENEMY_SPR, (uint8_t)(SPR_TRANSP_4BPP | SPR_FLIP_X), 100, 48, SPR_W, SPR_H, 0u, SPR_STRIDE);
-        p = emit_text(buf, p, 0u, 14u, 30, 55, COL_YELLOW, COL_BLACK, 0u);
-        if ((g_tick & 16u) == 0u) {
-            p = emit_text(buf, p, 1u, 11u, 37, 67, COL_WHITE, COL_BLACK, 0u);
-        }
-        p = emit_text(buf, p, 2u, 23u, 7, 87, COL_CYAN, COL_BLACK, 0u);
+        p = emit_spr(buf, p, SLOT_TITLE_AXEL, SPR_TRANSP_4BPP, 0, 48, SPR_W, SPR_H, 0u, SPR_STRIDE);
+        p = emit_spr(buf, p, SLOT_TITLE_BLAZ, (uint8_t)(SPR_TRANSP_4BPP | SPR_FLIP_X), 100, 48, SPR_W, SPR_H, 0u, SPR_STRIDE);
+        p = emit_text(buf, p, 0u, 11u, 36, 51, (g_menu_mode == 0u) ? COL_YELLOW : COL_WHITE, COL_BLACK, 0u);
+        p = emit_text(buf, p, 1u, 11u, 36, 60, (g_menu_mode == 1u) ? COL_YELLOW : COL_WHITE, COL_BLACK, 0u);
+        p = emit_text(buf, p, 2u, 11u, 36, 69, (g_menu_mode == 2u) ? COL_CYAN   : COL_WHITE, COL_BLACK, 0u);
+        p = emit_text(buf, p, 3u, 23u, 7,  87, COL_CYAN, COL_BLACK, 0u);
+        return p;
+    }
+
+    if (g_screen == SCR_NET_LOBBY) {
+        p = emit_rect(buf, p, 0, 0, FB_W, FB_H, COL_NAVY);
+        p = emit_rect(buf, p, 6, 14, 116, 68, COL_BLACK);
+        p = emit_rect(buf, p, 7, 15, 114, 2, COL_CYAN);
+        p = emit_rect(buf, p, 7, 79, 114, 2, COL_RED);
+        p = emit_text(buf, p, 0u, 14u, 29, 24, COL_YELLOW, COL_BLACK, 0u);
+        p = emit_text(buf, p, 1u, 21u, 12, 44, (unet_state() == UNET_ST_ERROR) ? COL_RED : COL_CYAN, COL_BLACK, 0u);
+        p = emit_text(buf, p, 2u, 17u, 22, 64, COL_WHITE, COL_BLACK, 0u);
         return p;
     }
 
@@ -1494,7 +1666,8 @@ uint16_t game_build_draw_list(uint8_t *buf, uint16_t cap) {
         items[j + 1] = key;
     }
 
-    /* ---- 3) Emit Y-Sorted Drop Shadows + Authentic 4bpp Sprites ---- */
+    /* ---- 3) Emit Y-Sorted Drop Shadows + Dynamic Flash-Cached 4bpp Sprites ---- */
+    cp_spr_begin_frame();
     for (uint8_t i = 0; i < n_items && p + 32u < cap; i++) {
         uint8_t kind = items[i].kind;
         uint8_t idx = items[i].idx;
@@ -1506,13 +1679,13 @@ uint16_t game_build_draw_list(uint8_t *buf, uint16_t cap) {
             int16_t sz = (int16_t)(pl->z >> 4);
             /* Ground drop shadow */
             p = emit_rect(buf, p, (int16_t)(sx - 7), (int16_t)(sy - 1), 14u, 3u, COL_BLACK);
-            uint8_t slot = (idx == 0u) ? SLOT_P1_SPR : SLOT_P2_SPR;
             uint8_t fl = (uint8_t)(SPR_TRANSP_4BPP | (pl->facing_left ? SPR_FLIP_X : 0u));
             uint8_t fid = player_frame_idx(pl);
+            uint8_t slot = cp_get_sprite_slot(pl->hero, fid);
             p = emit_spr(buf, p, slot, fl,
                          (int16_t)(sx - (int16_t)(SPR_W / 2u)),
                          (int16_t)(sy - (int16_t)SPR_H - sz),
-                         SPR_W, SPR_H, (uint16_t)fid * SPR_FRAME_BYTES, SPR_STRIDE);
+                         SPR_W, SPR_H, 0u, SPR_STRIDE);
             /* Draw held weapon near hand! */
             if (pl->weapon != WEP_NONE && pl->state <= PST_ATK3) {
                 uint8_t wp = (pl->weapon == WEP_PIPE) ? PROP_PIPE : PROP_KNIFE;
@@ -1530,10 +1703,11 @@ uint16_t game_build_draw_list(uint8_t *buf, uint16_t cap) {
             p = emit_rect(buf, p, (int16_t)(sx - 7), (int16_t)(sy - 1), 14u, 3u, COL_BLACK);
             uint8_t fl = (uint8_t)(SPR_TRANSP_4BPP | (e->facing_left ? SPR_FLIP_X : 0u));
             uint8_t fid = enemy_frame_idx(e);
-            p = emit_spr(buf, p, SLOT_ENEMY_SPR, fl,
+            uint8_t eslot = cp_get_sprite_slot(g_boss_loaded ? SHEET_BOSS : SHEET_ENEMY, fid);
+            p = emit_spr(buf, p, eslot, fl,
                          (int16_t)(sx - (int16_t)(SPR_W / 2u)),
                          (int16_t)(sy - (int16_t)SPR_H - sz),
-                         SPR_W, SPR_H, (uint16_t)fid * SPR_FRAME_BYTES, SPR_STRIDE);
+                         SPR_W, SPR_H, 0u, SPR_STRIDE);
         } else {
             const WorldObj *o = &g_obj[idx];
             int16_t sx = (int16_t)((o->x >> 4) - g_cam_x);

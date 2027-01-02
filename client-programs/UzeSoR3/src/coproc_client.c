@@ -1,18 +1,23 @@
 /*
- * coproc_client.c - UzeNet ESP8266 Coprocessor + 128 KiB SPI RAM + SD Packrom
- *                   Dependency -> ESP8266 FLASH_SLOT Cache + APU driver for UzeSoR3.
+ * coproc_client.c - UzeNet PA7 Online Mux + ESP8266 Coprocessor + 128 KiB SPI RAM
+ *                   + Packrom SD->Flash Cache + 10-Slot Sprite Cache + APU Driver.
  *
- * Boot flow (single-file UZESOR3.UZE with Packrom dependency=SOR3DATA.BIN):
- *   1. Open ESP8266 Coprocessor in offline max-DRAM mode (COPROC_OPEN_FLAG_OFFLINE_MAX_DRAM)
- *      at 3.58 Mbaud (falling back to 1.79 Mbaud) with a 27 KiB Arena.
+ * Online-Safe ESP8266 Memory Budget (fits strictly within 28 KiB PA7 online DRAM!):
+ *   - Context + RX buffer  :  2,816 B
+ *   - Online Arena         : 12,288 B (6,016 B static stage + 4,760 B 10-slot sprite cache)
+ *   - 128x96 4bpp FB       :  6,144 B (PACKED_4BPP, no KEEP_PREV -> 6 KiB saved!)
+ *   - 8-voice APU + UZM1   : ~4,800 B (4 music + 4 Flash PCM8 SFX voices)
+ *   - Total ESP8266 DRAM   : ~26.0 KiB < 28.0 KiB real ESP8266 PA7 online cap!
+ *
+ * Boot flow (single-file STOFRAGE.UZE with Packrom dependency=SOR3DATA.BIN):
+ *   1. Enter PA7 UzeNet session (50 ms PA7 low pulse -> 40 ms ACK -> UN_CAPS ->
+ *      UN_SET_BAUD 1,789,772 bps + LINK_START -> short 0xA6 PING auto-allocating 12 KiB
+ *      online arena). Falls back cleanly to standalone binary PING if PA7 is absent.
  *   2. Query COPROC_CMD_FLASH_SLOT OPEN("UZSOR301", SOR3_PACK_BYTES, SOR3_PACK_CRC32):
- *      - ST_HIT:  Pack already cached in 4 MiB ESP8266 Flash -> instant boot, 0 SD reads!
- *      - ST_MISS: Read sectors 121..121+SOR3_PACK_SECTORS-1 from UZESOR3.UZE on SD via
- *                 bootlib.s (reusing g_audio_ring[0..511] as sector buffer -> 0 B extra SRAM!),
- *                 stream to ESP8266 Flash via FLASH_WRITE, and verify CRC32 with COMMIT!
- *   3. Configure 144x96 PACKED_4BPP + KEEP_PREV framebuffer & 8-voice APU (4 UZM1 + 4 PCM8 SFX).
- *   4. Register all 8 authentic SoR3 PCM8 combat SFX directly in ESP8266 Flash (0 B Arena DRAM!)
- *      and mount the 4-song Genesis industrial-techno UZM1 soundtrack from Flash.
+ *      - ST_HIT:  Pack already cached in ESP8266 Flash -> instant boot, 0 SD reads!
+ *      - ST_MISS: Read 153 sectors from STOFRAGE.UZE (offset 61,952 / sector 121) on SD
+ *                 via bootlib.s, stream via FLASH_WRITE, verify CRC32 with COMMIT!
+ *   3. Configure 128x96 PACKED_4BPP FB + 8-voice ADPCM4_FAST16 APU + Flash SFX & UZM1.
  */
 #include "coproc_client.h"
 #include "sor3_pack_meta.h"
@@ -20,6 +25,7 @@
 #include <avr/io.h>
 #include <avr/interrupt.h>
 #include <avr/pgmspace.h>
+#include <util/delay.h>
 #include <string.h>
 #include "un_coproc_boot.h"
 
@@ -35,9 +41,12 @@
 #define UCP_FLAG_NO_ACK  0x01u
 #define UCP_FLAG_NO_CRC  0x04u
 
-#ifndef COPROC_OPEN_FLAG_OFFLINE_MAX_DRAM
-#define COPROC_OPEN_FLAG_OFFLINE_MAX_DRAM (1u << 4)
-#endif
+#define UN_DELIM         0x7Eu
+#define UN_ESCAPE        0x7Du
+#define UN_CAPS          0x01u
+#define UN_SET_BAUD      0x09u
+#define UN_SET_BAUD_REP  0x89u
+#define UN_SET_BAUD_FLAG_LINK_START 0x01u
 
 #define CMD_PING            0x01u
 #define CMD_ARENA_RESET     0x02u
@@ -61,8 +70,6 @@
 
 #define FB_FMT_4BPP         0x03u
 #define FB_PACK_RLE         0x01u
-#define FB_PACK_DIRTY_RLE   0x05u
-#define FB_FLAG_KEEP_PREV   (1u << 4)
 #define FB_FLAG_PACK4       (1u << 6)
 
 /* ---- Shared ISR globals (256B aligned tables for video_4bpp.S) ---- */
@@ -88,6 +95,7 @@ uint8_t g_audio_ring[AUDIO_RING_SIZE];
 
 uint8_t g_uart_rx_tail = 0;
 uint8_t g_boot_err = 0;
+uint8_t g_pa7_online = 0;
 
 extern uint8_t rle_decode_row_asm(uint8_t *dst_stride2, uint16_t *rem_ptr);
 extern uint8_t rle_decode_to_spiram_asm(uint8_t y, uint16_t *rem_ptr);
@@ -98,10 +106,80 @@ static uint8_t  g_adpcm_state = 0;
 static uint8_t  g_adpcm_accum = 128;
 static uint8_t  g_sfx_rr = 0;
 static uint8_t  g_fb_resync_frames = 2u;
-static uint8_t  g_prev_dirty[12] = {
-    0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu,
-    0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu
-};
+static uint8_t  g_hud_stream_frames = 2u;
+
+/* ---- 10-slot Flash-backed dynamic sprite frame cache (4,760 B in ESP Arena) ---- */
+static uint16_t g_spr_key[SPR_CACHE_SLOTS];
+static uint16_t g_spr_used_mask = 0u;
+static uint8_t  g_spr_rr = 0u;
+
+/* ---- Inline 0x7E UzeNet Room frame demuxer (coexists with 0xA5/0xA6 on UART) ---- */
+static uint8_t g_net_rx_buf[28];
+static uint8_t g_net_rx_count = 0u;
+static uint8_t g_net_rx_flags = 0u; /* bit0=in_frame, bit1=escaped, bit2=bad */
+
+static inline void cp_pa7_set_low(uint8_t low) {
+    if (low) {
+        PORTA &= (uint8_t)~_BV(PA7);
+        DDRA  |= (uint8_t)_BV(PA7);
+    } else {
+        /* Open-drain release without pull-up (NEVER drive 5V into 3.3V ESP GPIO0!) */
+        DDRA  &= (uint8_t)~_BV(PA7);
+        PORTA &= (uint8_t)~_BV(PA7);
+    }
+}
+
+static uint8_t un_crc8_byte(uint8_t crc, uint8_t b) {
+    crc ^= b;
+    for (uint8_t i = 0u; i < 8u; i++) {
+        crc = (crc & 0x80u) ? (uint8_t)((crc << 1) ^ 0x07u) : (uint8_t)(crc << 1);
+    }
+    return crc;
+}
+
+/* Feed one byte into the 0x7E HDLC-style frame parser; returns 1 if consumed by 0x7E. */
+static uint8_t cp_demux_7e_byte(uint8_t b, uint8_t dispatch) {
+    if (b == UN_DELIM) {
+        if ((g_net_rx_flags & 1u) && g_net_rx_count >= 2u && !(g_net_rx_flags & 6u)) {
+            uint8_t crc = 0u;
+            for (uint8_t i = 0u; i < g_net_rx_count; i++) {
+                crc = un_crc8_byte(crc, g_net_rx_buf[i]);
+            }
+            uint8_t flen = (uint8_t)(g_net_rx_count - 1u);
+            g_net_rx_flags = 0u;
+            g_net_rx_count = 0u;
+            if (crc == 0u && dispatch) {
+                uzenet_coop_on_frame(g_net_rx_buf, flen);
+            }
+            return 1u;
+        }
+        /* Start of new 0x7E frame (or closing a malformed/empty frame) */
+        if ((g_net_rx_flags & 1u) && g_net_rx_count > 0u) {
+            g_net_rx_flags = 0u;
+            g_net_rx_count = 0u;
+        } else {
+            g_net_rx_flags = 1u;
+            g_net_rx_count = 0u;
+        }
+        return 1u;
+    }
+    if (!(g_net_rx_flags & 1u)) return 0u;
+    if (g_net_rx_flags & 4u) return 1u;
+    if (g_net_rx_flags & 2u) {
+        g_net_rx_flags &= (uint8_t)~2u;
+        if (b != 0x5Eu && b != 0x5Du) { g_net_rx_flags |= 4u; return 1u; }
+        b ^= 0x20u;
+    } else if (b == UN_ESCAPE) {
+        g_net_rx_flags |= 2u;
+        return 1u;
+    }
+    if (g_net_rx_count < sizeof(g_net_rx_buf)) {
+        g_net_rx_buf[g_net_rx_count++] = b;
+    } else {
+        g_net_rx_flags |= 4u;
+    }
+    return 1u;
+}
 
 /* ---- ADPCM4_FAST16 zero-multiply SRAM LUT decoder ---- */
 static const uint8_t k_adpcm_mag_delta[128] = {
@@ -189,13 +267,14 @@ void cp_set_palette_idx(uint8_t pal_idx) {
 
 void cp_force_full_redraw(void) {
     g_fb_resync_frames = 2u;
-    memset(g_prev_dirty, 0xFFu, sizeof(g_prev_dirty));
+    g_hud_stream_frames = 2u;
 }
 
-/* ---- Lock-free VBlank checks (active scanlines 40..231) ----
- * - in_safe_vblank_now(): safe to start a direct SPI RAM row write (14-line margin before 40)
- * - in_any_blank_now():   any non-active line (232..261 or 0..38) where main() must drain UDR0!
- * - in_early_vblank_now(): enough VBlank left for a 512 B chunk without spilling into active! */
+void cp_mark_hud_dirty(void) {
+    g_hud_stream_frames = 2u;
+}
+
+/* ---- Lock-free VBlank checks (active scanlines 40..231) ---- */
 static inline uint8_t in_safe_vblank_now(void) {
     uint8_t hi = *((volatile uint8_t *)&g_scanline + 1);
     if (hi) return 1u;
@@ -221,12 +300,7 @@ static inline uint8_t in_early_vblank_now(void) {
     return (lo >= 232u && lo <= 252u);
 }
 
-static inline void tx_u8(uint8_t b) {
-    while (!(UCSR0A & (1 << UDRE0))) { }
-    UDR0 = b;
-}
-
-static inline void uart_drain_vblank_inline(void) {
+static inline void uart_drain_one_main(void) {
     if (UCSR0A & (1 << RXC0)) {
         uint8_t sreg = SREG;
         cli();
@@ -239,8 +313,16 @@ static inline void uart_drain_vblank_inline(void) {
     }
 }
 
+static inline void tx_u8(uint8_t b) {
+    while (!(UCSR0A & (1 << UDRE0))) {
+        if (g_video_enable) uart_drain_one_main();
+    }
+    if (g_video_enable) uart_drain_one_main();
+    UDR0 = b;
+}
+
 static inline uint8_t fast_rx_u8(uint8_t *out) {
-    uart_drain_vblank_inline();
+    uart_drain_one_main();
     uint8_t t = g_uart_rx_tail;
     if (t != g_uart_rx_head) {
         *out = g_uart_rx_buf[t];
@@ -303,6 +385,61 @@ static uint8_t rx_u8(uint8_t *out, uint16_t timeout_ticks) {
     return 0u;
 }
 
+/* ---- Unified 0x7E UzeNet Room TX/RX over the PA7 1.79 Mbaud link ---- */
+uint8_t cp_is_pa7_online(void) {
+    return g_pa7_online;
+}
+
+static void tx_7e_escaped(uint8_t b) {
+    if (b == UN_DELIM || b == UN_ESCAPE) {
+        tx_u8(UN_ESCAPE);
+        tx_u8((uint8_t)(b ^ 0x20u));
+    } else {
+        tx_u8(b);
+    }
+}
+
+void cp_net_send_7e(uint8_t type, const uint8_t *payload, uint8_t len) {
+    if (!g_pa7_online) return;
+    uint8_t crc = un_crc8_byte(0u, type);
+    tx_u8(UN_DELIM);
+    tx_7e_escaped(type);
+    for (uint8_t i = 0u; i < len; i++) {
+        uint8_t b = payload[i];
+        tx_7e_escaped(b);
+        crc = un_crc8_byte(crc, b);
+    }
+    tx_7e_escaped(crc);
+    tx_u8(UN_DELIM);
+}
+
+void cp_net_poll_rx(void) {
+    if (!g_pa7_online) return;
+    uint8_t budget = 64u;
+    while (budget--) {
+        uart_drain_one_main();
+        uint8_t t = g_uart_rx_tail;
+        if (t == g_uart_rx_head) break;
+        uint8_t b = g_uart_rx_buf[t];
+        /* Never eat the start of an unexpected Coprocessor reply if not inside 0x7E */
+        if (!(g_net_rx_flags & 1u) && (b == UCP_SYNC || b == UCP_SHORT)) break;
+        g_uart_rx_tail = (uint8_t)(t + 1u);
+        (void)cp_demux_7e_byte(b, 1u);
+    }
+}
+
+void cp_net_wait_reply(const volatile uint8_t *pending_flag, uint8_t max_ms) {
+    if (!g_pa7_online) return;
+    while (max_ms-- && *pending_flag) {
+        for (uint16_t k = 0u; k < 420u; k++) {
+            cp_net_poll_rx();
+            if (!(*pending_flag)) return;
+            __asm__ __volatile__ ("nop\n\t nop\n\t nop\n\t nop\n\t");
+        }
+    }
+}
+
+/* ---- Coprocessor TX/RX framing ---- */
 static void cp_send_short(uint8_t op, const uint8_t *payload, uint8_t len) {
     tx_u8(UCP_SHORT);
     tx_u8(op);
@@ -338,6 +475,7 @@ static uint8_t cp_recv_hdr(uint8_t *out_op, uint16_t *out_len, uint8_t *out_flag
     uint8_t b = 0;
     for (uint16_t tries = 0; tries < 512u; tries++) {
         if (!rx_u8(&b, timeout)) return 0u;
+        if (g_pa7_online && cp_demux_7e_byte(b, 1u)) continue;
         if (b == UCP_SYNC) {
             uint8_t op, seq, fl, lo, hi;
             if (!rx_u8(&op, timeout) || !rx_u8(&seq, timeout) || !rx_u8(&fl, timeout) ||
@@ -386,17 +524,154 @@ static uint8_t cp_wait_ack(uint16_t timeout) {
     return (op == RSP_ACK) ? 1u : 0u;
 }
 
+/* ---- Boot-time PA7 UzeNet Session Entry (cli() active, 9600 -> 1.79 Mbaud) ---- */
+static uint8_t boot_recv_7e(uint8_t *out, uint8_t cap, uint16_t timeout_ms) {
+    uint8_t started = 0u, esc = 0u, bad = 0u, n = 0u;
+    uint8_t b = 0u;
+    while (timeout_ms--) {
+        uint16_t spins = 1790u;
+        while (spins--) {
+            if (!(UCSR0A & _BV(RXC0))) continue;
+            b = UDR0;
+            if (b == UN_DELIM) {
+                if (started && n >= 2u && !bad) {
+                    uint8_t crc = 0u;
+                    for (uint8_t i = 0u; i < n; i++) crc = un_crc8_byte(crc, out[i]);
+                    if (crc == 0u) return (uint8_t)(n - 1u);
+                }
+                started = 1u; esc = 0u; bad = 0u; n = 0u;
+                continue;
+            }
+            if (!started || bad) continue;
+            if (esc) {
+                esc = 0u;
+                if (b != 0x5Eu && b != 0x5Du) { bad = 1u; continue; }
+                b ^= 0x20u;
+            } else if (b == UN_ESCAPE) {
+                esc = 1u;
+                continue;
+            }
+            if (n < cap) out[n++] = b;
+            else bad = 1u;
+        }
+    }
+    return 0u;
+}
+
+static void boot_send_7e(uint8_t type, const uint8_t *payload, uint8_t len) {
+    uint8_t crc = un_crc8_byte(0u, type);
+    tx_u8(UN_DELIM);
+    tx_7e_escaped(type);
+    for (uint8_t i = 0u; i < len; i++) {
+        tx_7e_escaped(payload[i]);
+        crc = un_crc8_byte(crc, payload[i]);
+    }
+    tx_7e_escaped(crc);
+    tx_u8(UN_DELIM);
+}
+
+static uint8_t cp_try_pa7_enter(void) {
+    /* 1. Reset ESP UART cleanly to 1x 9600 idle (even after warm MCU_RESET at 1.79M!) */
+    ucp_boot_release_pins();
+    UCSR0A = (uint8_t)_BV(U2X0);
+    UCSR0A = 0u;
+    ucp_boot_uart_break();
+    ucp_boot_set_uart(185u, 0u); /* 9600 baud */
+
+    /* 2. Hold PA7 released Hi-Z for 125 ms (> UN_LINK_ARM_MS=100ms), draining chatter */
+    cp_pa7_set_low(0u);
+    for (uint8_t ms = 0u; ms < 125u; ms++) {
+        _delay_ms(1);
+        while (UCSR0A & _BV(RXC0)) (void)UDR0;
+    }
+
+    /* 3. Standard 50 ms PA7 LOW pulse -> triggers UzeNet PA7 session (and wakes TLS!) */
+    cp_pa7_set_low(1u);
+    _delay_ms(50);
+    cp_pa7_set_low(0u);
+
+    /* 4. Wait up to 400 ms for ESP8266's 40 ms PA7 LOW ACK */
+    uint8_t saw_low = 0u;
+    uint8_t got_ack = 0u;
+    for (uint16_t ms = 0u; ms < 400u; ms++) {
+        _delay_ms(1);
+        while (UCSR0A & _BV(RXC0)) (void)UDR0;
+        uint8_t hi = (PINA & _BV(PA7)) ? 1u : 0u;
+        if (!hi) {
+            saw_low = 1u;
+        } else if (saw_low) {
+            got_ack = 1u;
+            break;
+        }
+    }
+    if (!got_ack) return 0u;
+
+    /* 5. Wait 4 ms (> 2 ms guard), then pull PA7 LOW (AVR READY) to receive replies */
+    _delay_ms(4);
+    cp_pa7_set_low(1u);
+
+    uint8_t rep[28];
+    /* Drain automatic UN_ENTERED (0x80) banner */
+    (void)boot_recv_7e(rep, sizeof(rep), 80u);
+
+    /* Verify UN_CAPS (0x01 -> 0x81) */
+    uint8_t caps_ok = 0u;
+    for (uint8_t t = 0u; t < 2u; t++) {
+        boot_send_7e(UN_CAPS, NULL, 0u);
+        uint8_t rn = boot_recv_7e(rep, sizeof(rep), 120u);
+        if (rn >= 2u && rep[0] == (uint8_t)(UN_CAPS | 0x80u)) {
+            caps_ok = 1u;
+            break;
+        }
+    }
+    if (!caps_ok) { cp_pa7_set_low(0u); return 0u; }
+
+    /* 6. Upgrade PA7 session to 1,789,772 bps + LINK_START warm-up! */
+    static const uint32_t k_baud = 1789772UL;
+    uint8_t breq[6] = {
+        (uint8_t)(k_baud & 0xFFu),
+        (uint8_t)((k_baud >> 8) & 0xFFu),
+        (uint8_t)((k_baud >> 16) & 0xFFu),
+        (uint8_t)((k_baud >> 24) & 0xFFu),
+        0u, /* max_batch = auto */
+        UN_SET_BAUD_FLAG_LINK_START
+    };
+    boot_send_7e(UN_SET_BAUD, breq, 6u);
+    uint8_t rn = boot_recv_7e(rep, sizeof(rep), 140u);
+    if (!(rn >= 2u && rep[0] == UN_SET_BAUD_REP)) {
+        /* Fallback to 4-byte UN_SET_BAUD payload on older firmware */
+        boot_send_7e(UN_SET_BAUD, breq, 4u);
+        rn = boot_recv_7e(rep, sizeof(rep), 140u);
+        if (!(rn >= 2u && rep[0] == UN_SET_BAUD_REP)) {
+            cp_pa7_set_low(0u);
+            return 0u;
+        }
+    }
+
+    /* Switch AVR UART to 1,789,772 bps (UBRR0=1, U2X0=1) after ESP drains TX */
+    _delay_ms(4);
+    ucp_boot_set_uart(1u, 1u);
+    _delay_ms(3);
+
+    /* 7. Trigger Coprocessor idle-boundary mux (auto-allocates 12,288 B online arena!) */
+    if (!ucp_boot_verify_pong_locked(NULL)) {
+        cp_pa7_set_low(0u);
+        return 0u;
+    }
+
+    g_pa7_online = 1u;
+    g_net_rx_flags = 0u;
+    g_net_rx_count = 0u;
+    return 1u;
+}
+
 /* ---- SD Card Packrom Dependency -> ESP8266 FLASH_SLOT Cache ---- */
 static uint8_t sd_open_pack_at_sector121(sdc_struct_t *sds) {
-    /* Hold SPI RAM CS HIGH so SD card owns SPI cleanly! */
     SPIRAM_CS_DDR  |= (1 << SPIRAM_CS_BIT);
     SPIRAM_CS_PORT |= (1 << SPIRAM_CS_BIT);
 
     memset(sds, 0, sizeof(*sds));
     sds->bufp = g_audio_ring; /* Reuse 512 B of audio ring during pre-audio boot! */
-    /* Pace CPU load (~75% ISR duty, matching active Uzebox kernel video) during FS_Init
-     * so resident Bootloader5 BL_SD_Init's 256-iter ACMD41 loop spans > 1,000 ms for
-     * FAST/NORMAL/SLOW SD cards while keeping SPI RAM completely untouched (g_video_enable=0)! */
     g_sd_pacing = 1u;
     sei();
     uint8_t rc = FS_Init(sds);
@@ -404,18 +679,17 @@ static uint8_t sd_open_pack_at_sector121(sdc_struct_t *sds) {
     g_sd_pacing = 0u;
     if (rc != 0u) return 1u;
 
-    /* 1. Try canonical 8.3 name UZESOR3.UZE first */
+    /* 1. Try canonical 8.3 name STOFRAGE.UZE first */
     uint32_t clus = FS_Find(sds,
-        ((uint16_t)'U' << 8) | 'Z',
-        ((uint16_t)'E' << 8) | 'S',
-        ((uint16_t)'O' << 8) | 'R',
-        ((uint16_t)'3' << 8) | ' ',
+        ((uint16_t)'S' << 8) | 'T',
+        ((uint16_t)'O' << 8) | 'F',
+        ((uint16_t)'R' << 8) | 'A',
+        ((uint16_t)'G' << 8) | 'E',
         ((uint16_t)'U' << 8) | 'Z',
         ((uint16_t)'E' << 8));
 
     if (clus != 0UL) {
         FS_Select_Cluster(sds, clus);
-        /* Seek to Packrom dependency offset: 512 + 61440 = 61,952 = sector 121! */
         for (uint8_t s = 0; s < 121u; s++) {
             if (FS_Next_Sector(sds) != 0u) { clus = 0UL; break; }
         }
@@ -430,7 +704,6 @@ static uint8_t sd_open_pack_at_sector121(sdc_struct_t *sds) {
     for (uint8_t sec = 0; sec < 32u; sec++) {
         if (sec > 0u && FS_Next_Sector(sds) != 0u) break;
         if (FS_Read_Sector(sds) != 0u) break;
-        /* Copy 512B dir sector into g_audio_ring+512 so we can probe candidate files */
         memcpy(g_audio_ring + 512u, sds->bufp, 512u);
         for (uint8_t i = 0; i < 16u; i++) {
             uint8_t *de = g_audio_ring + 512u + (uint16_t)i * 32u;
@@ -509,7 +782,6 @@ static uint32_t cp_ensure_flash_pack(void) {
                 return 0xFFFFFFFFUL;
             }
         }
-        /* Stream 512B sector in two 256B FLASH_WRITE packets */
         for (uint8_t half = 0; half < 2u; half++) {
             uint32_t waddr = foff + woff;
             uint8_t whdr[8] = {
@@ -517,7 +789,7 @@ static uint32_t cp_ensure_flash_pack(void) {
                 (uint8_t)((waddr >> 8) & 0xFFu),
                 (uint8_t)((waddr >> 16) & 0xFFu),
                 (uint8_t)((waddr >> 24) & 0xFFu),
-                0x00u, 0x01u, /* 256 bytes */
+                0x00u, 0x01u,
                 0u, 0u
             };
             cp_send_pkt2(CMD_FLASH_WRITE, 0, whdr, 8, sds.bufp + (uint16_t)half * 256u, 256u);
@@ -526,11 +798,9 @@ static uint32_t cp_ensure_flash_pack(void) {
         }
     }
 
-    /* Release SD CS and restore max SPI speed for SPI RAM! */
     SD_CS_PORT |= (1 << SD_CS_BIT);
     SPI_Set_Max();
 
-    /* COMMIT and verify CRC32 inside ESP8266 Flash */
     open_req[0] = 1u; /* COPROC_FSLOT_OP_COMMIT */
     cp_send_pkt(CMD_FLASH_SLOT, 0, open_req, 20);
     if (!cp_recv_hdr(&op, &len, &fl, 240u) || op != RSP_FLASH_SLOT || len < 16u) {
@@ -559,12 +829,14 @@ static void cp_flash_load_slot(uint8_t dst_slot, uint8_t buf_type,
     cp_send_pkt(CMD_FLASH_LOAD, UCP_FLAG_NO_ACK, req, 8);
 }
 
-static uint32_t hero_pack_off(uint8_t hero_id) {
-    switch (hero_id & 3u) {
-        case 0u: return PK_OFF_HERO_AXEL;
-        case 1u: return PK_OFF_HERO_BLAZE;
-        case 2u: return PK_OFF_HERO_SKATE;
-        default: return PK_OFF_HERO_ZAN;
+static uint32_t sheet_pack_off(uint8_t sheet_id) {
+    switch (sheet_id) {
+        case SHEET_AXEL:  return PK_OFF_HERO_AXEL;
+        case SHEET_BLAZE: return PK_OFF_HERO_BLAZE;
+        case SHEET_SKATE: return PK_OFF_HERO_SKATE;
+        case SHEET_ZAN:   return PK_OFF_HERO_ZAN;
+        case SHEET_ENEMY: return PK_OFF_ENEMIES_STG1;
+        default:          return PK_OFF_ENEMIES_BOSS;
     }
 }
 
@@ -579,6 +851,7 @@ void cp_update_hud_slot(uint8_t row_idx, const char *str32) {
     pkt[5] = 0u;
     memcpy(pkt + 6, str32, 32);
     cp_send_pkt(CMD_ARENA_LOAD, UCP_FLAG_NO_ACK, pkt, sizeof(pkt));
+    cp_mark_hud_dirty();
 }
 
 static void cp_init_hud_slot(void) {
@@ -587,70 +860,99 @@ static void cp_init_hud_slot(void) {
     for (uint8_t r = 0; r < 4u; r++) cp_update_hud_slot(r, (const char *)blank);
 }
 
+static void cp_spr_cache_reset(void) {
+    for (uint8_t i = 0u; i < SPR_CACHE_SLOTS; i++) g_spr_key[i] = 0xFFFFu;
+    g_spr_used_mask = 0u;
+    g_spr_rr = 0u;
+}
+
+void cp_spr_begin_frame(void) {
+    g_spr_used_mask = 0u;
+}
+
+uint8_t cp_get_sprite_slot(uint8_t sheet_id, uint8_t frame_idx) {
+    uint16_t key = ((uint16_t)sheet_id << 8) | frame_idx;
+    for (uint8_t i = 0u; i < SPR_CACHE_SLOTS; i++) {
+        if (g_spr_key[i] == key) {
+            g_spr_used_mask |= (uint16_t)(1u << i);
+            return (uint8_t)(SLOT_SPR_BASE + i);
+        }
+    }
+    /* Evict next slot not yet referenced in the current frame */
+    uint8_t pick = g_spr_rr;
+    for (uint8_t tries = 0u; tries < SPR_CACHE_SLOTS; tries++) {
+        uint8_t cand = (uint8_t)((g_spr_rr + tries) % SPR_CACHE_SLOTS);
+        if (!(g_spr_used_mask & (uint16_t)(1u << cand))) {
+            pick = cand;
+            break;
+        }
+    }
+    g_spr_rr = (uint8_t)((pick + 1u) % SPR_CACHE_SLOTS);
+    g_spr_key[pick] = key;
+    g_spr_used_mask |= (uint16_t)(1u << pick);
+
+    uint32_t foff = sheet_pack_off(sheet_id) + (uint32_t)frame_idx * SPR_FRAME_BYTES;
+    cp_flash_load_slot((uint8_t)(SLOT_SPR_BASE + pick), 0x06u, foff, SPR_FRAME_BYTES);
+    return (uint8_t)(SLOT_SPR_BASE + pick);
+}
+
 void cp_load_title_assets(void) {
     cp_service_audio();
     cp_send_pkt(CMD_ARENA_RESET, UCP_FLAG_NO_ACK, NULL, 0);
-    cp_flash_load_slot(SLOT_TILES,     0x06u, PK_OFF_TILES_STG1,  (uint16_t)PK_LEN_TILES_STG1);
-    cp_flash_load_slot(SLOT_MAPS,      0x07u, PK_OFF_MAPS_STG1,   (uint16_t)PK_LEN_MAPS_STG1);
-    cp_flash_load_slot(SLOT_FONT,      0x00u, PK_OFF_FONT_4X6,    (uint16_t)PK_LEN_FONT_4X6);
+    cp_flash_load_slot(SLOT_TILES,      0x06u, PK_OFF_TILES_STG1,  (uint16_t)PK_LEN_TILES_STG1);
+    cp_flash_load_slot(SLOT_MAPS,       0x07u, PK_OFF_MAPS_STG1,   (uint16_t)PK_LEN_MAPS_STG1);
+    cp_flash_load_slot(SLOT_FONT,       0x00u, PK_OFF_FONT_4X6,    (uint16_t)PK_LEN_FONT_4X6);
     cp_init_hud_slot();
-    cp_flash_load_slot(SLOT_PROPS,     0x06u, PK_OFF_PROPS_SHEET, (uint16_t)PK_LEN_PROPS_SHEET);
-    cp_flash_load_slot(SLOT_P1_SPR,    0x06u, PK_OFF_HERO_AXEL,   (uint16_t)PK_LEN_HERO_AXEL);
-    cp_flash_load_slot(SLOT_P2_SPR,    0x06u, PK_OFF_TITLE_LOGO,  (uint16_t)PK_LEN_TITLE_LOGO);
-    cp_flash_load_slot(SLOT_ENEMY_SPR, 0x06u, PK_OFF_HERO_BLAZE,  (uint16_t)PK_LEN_HERO_BLAZE);
+    cp_flash_load_slot(SLOT_PROPS,      0x06u, PK_OFF_PROPS_SHEET, (uint16_t)PK_LEN_PROPS_SHEET);
+    cp_flash_load_slot(SLOT_TITLE_LOGO, 0x06u, PK_OFF_TITLE_LOGO,  (uint16_t)PK_LEN_TITLE_LOGO);
+    cp_flash_load_slot(SLOT_TITLE_AXEL, 0x06u, PK_OFF_HERO_AXEL,   SPR_FRAME_BYTES);
+    cp_flash_load_slot(SLOT_TITLE_BLAZ, 0x06u, PK_OFF_HERO_BLAZE,  SPR_FRAME_BYTES);
+    cp_spr_cache_reset();
     cp_force_full_redraw();
     cp_service_audio();
 }
 
-void cp_load_stage1_assets(uint8_t p1_hero, uint8_t p2_hero, uint8_t boss_mode) {
+void cp_load_stage1_assets(void) {
     cp_service_audio();
     cp_send_pkt(CMD_ARENA_RESET, UCP_FLAG_NO_ACK, NULL, 0);
-    cp_flash_load_slot(SLOT_TILES,    0x06u, PK_OFF_TILES_STG1,  (uint16_t)PK_LEN_TILES_STG1);
-    cp_flash_load_slot(SLOT_MAPS,     0x07u, PK_OFF_MAPS_STG1,   (uint16_t)PK_LEN_MAPS_STG1);
-    cp_flash_load_slot(SLOT_FONT,     0x00u, PK_OFF_FONT_4X6,    (uint16_t)PK_LEN_FONT_4X6);
+    cp_flash_load_slot(SLOT_TILES, 0x06u, PK_OFF_TILES_STG1,  (uint16_t)PK_LEN_TILES_STG1);
+    cp_flash_load_slot(SLOT_MAPS,  0x07u, PK_OFF_MAPS_STG1,   (uint16_t)PK_LEN_MAPS_STG1);
+    cp_flash_load_slot(SLOT_FONT,  0x00u, PK_OFF_FONT_4X6,    (uint16_t)PK_LEN_FONT_4X6);
     cp_init_hud_slot();
-    cp_flash_load_slot(SLOT_PROPS,    0x06u, PK_OFF_PROPS_SHEET, (uint16_t)PK_LEN_PROPS_SHEET);
-    cp_flash_load_slot(SLOT_P1_SPR,   0x06u, hero_pack_off(p1_hero), (uint16_t)PK_LEN_HERO_AXEL);
-    cp_flash_load_slot(SLOT_P2_SPR,   0x06u, hero_pack_off(p2_hero), (uint16_t)PK_LEN_HERO_AXEL);
-    cp_flash_load_slot(SLOT_ENEMY_SPR, 0x06u,
-                       boss_mode ? PK_OFF_ENEMIES_BOSS : PK_OFF_ENEMIES_STG1,
-                       (uint16_t)PK_LEN_ENEMIES_STG1);
+    cp_flash_load_slot(SLOT_PROPS, 0x06u, PK_OFF_PROPS_SHEET, (uint16_t)PK_LEN_PROPS_SHEET);
+    /* Pre-allocate all 10 dynamic sprite frame cache slots (476 B each -> 0 fragmentation!) */
+    for (uint8_t i = 0u; i < SPR_CACHE_SLOTS; i++) {
+        cp_flash_load_slot((uint8_t)(SLOT_SPR_BASE + i), 0x06u, PK_OFF_HERO_AXEL, SPR_FRAME_BYTES);
+    }
+    cp_spr_cache_reset();
     cp_force_full_redraw();
-    cp_service_audio();
-}
-
-void cp_swap_boss_enemies(uint8_t boss_mode) {
-    cp_service_audio();
-    /* Re-load SLOT_ENEMY_SPR in-place (exact same 7,616 B size -> 0 arena fragmentation!) */
-    cp_flash_load_slot(SLOT_ENEMY_SPR, 0x06u,
-                       boss_mode ? PK_OFF_ENEMIES_BOSS : PK_OFF_ENEMIES_STG1,
-                       (uint16_t)PK_LEN_ENEMIES_STG1);
     cp_service_audio();
 }
 
 uint8_t cp_init_and_load_pack(void) {
-    /* 1. Open Coprocessor in Offline Max-DRAM mode (26.5 KiB arena = 27,136 B!)
-     *    1.79 Mbaud (160 cyc/byte -> 320-cycle AVR RX FIFO margin) guarantees ZERO
-     *    overruns across all 128px active scanlines while delivering locked 30.00 FPS! */
-    uint8_t br = ucp_boot_open_exact(UCP_BAUD_1790K, 27136u,
-                                     COPROC_OPEN_FLAG_OFFLINE_MAX_DRAM, NULL);
-    if (br != UCP_BOOT_OK) {
-        g_boot_err = br;
-        return 0u;
+    /* 1. Try unified PA7 online UzeNet + Coprocessor mux (12 KiB arena, 1.79 Mbaud).
+     *    If PA7 session is unavailable, fall back cleanly to standalone binary PING! */
+    g_pa7_online = 0u;
+    if (!cp_try_pa7_enter()) {
+        uint8_t br = ucp_boot_open_exact(UCP_BAUD_1790K, 12288u, 0u, NULL);
+        if (br != UCP_BOOT_OK) {
+            g_boot_err = br;
+            return 0u;
+        }
     }
 
     /* 2. Ensure SOR3DATA.BIN is cached in ESP8266 4 MiB FLASH_SLOT (streaming from SD on miss) */
     g_flash_base = cp_ensure_flash_pack();
     if (g_flash_base == 0xFFFFFFFFUL) return 0u;
 
-    /* 3. Configure internal 144x96 PACKED_4BPP + KEEP_PREV framebuffer (13,824 B on ESP!) */
+    /* 3. Configure 128x96 PACKED_4BPP framebuffer (6,144 B -> leaves ~7.4 KiB for APU in 28 KiB online cap!) */
     uint8_t fbcfg[20];
     memset(fbcfg, 0, sizeof(fbcfg));
     fbcfg[0] = (uint8_t)(FB_W & 0xFFu); fbcfg[1] = (uint8_t)(FB_W >> 8);
     fbcfg[2] = (uint8_t)(FB_H & 0xFFu); fbcfg[3] = (uint8_t)(FB_H >> 8);
     fbcfg[4] = FB_FMT_4BPP;
     fbcfg[5] = 0u;
-    fbcfg[6] = (uint8_t)(FB_FLAG_PACK4 | FB_FLAG_KEEP_PREV);
+    fbcfg[6] = FB_FLAG_PACK4;
     cp_send_pkt(CMD_FB_CONFIG, 0, fbcfg, sizeof(fbcfg));
     if (!cp_wait_ack(120u)) { g_boot_err = 50u; return 0u; }
 
@@ -678,7 +980,7 @@ uint8_t cp_init_and_load_pack(void) {
         uint8_t *e = smap + 2 + (uint16_t)i * 24u;
         uint32_t soff = g_flash_base + pgm_read_dword(&g_sfx_off[i]);
         uint16_t slen = pgm_read_word(&g_sfx_len[i]);
-        e[0] = i;               /* sample_id */
+        e[0] = i;
         e[1] = 5u;              /* COPROC_APU_SRC_PCM8 */
         e[2] = (uint8_t)(0x02u | 0x04u); /* UNSIGNED | FLASH */
         e[3] = 0u;
@@ -688,9 +990,9 @@ uint8_t cp_init_and_load_pack(void) {
         e[7] = (uint8_t)((soff >> 24) & 0xFFu);
         e[8] = (uint8_t)(slen & 0xFFu);
         e[9] = (uint8_t)(slen >> 8);
-        e[16] = (uint8_t)(slen & 0xFFu); /* loop_end = slen */
+        e[16] = (uint8_t)(slen & 0xFFu);
         e[17] = (uint8_t)(slen >> 8);
-        e[20] = (uint8_t)(7867u & 0xFFu); /* base_rate = 7867 Hz */
+        e[20] = (uint8_t)(7867u & 0xFFu);
         e[21] = (uint8_t)(7867u >> 8);
     }
     cp_send_pkt(CMD_APU_SAMPLE_MAP, UCP_FLAG_NO_ACK, smap, sizeof(smap));
@@ -713,7 +1015,7 @@ uint8_t cp_init_and_load_pack(void) {
     };
     cp_send_pkt(CMD_APU_WRITE, UCP_FLAG_NO_ACK, ml, sizeof(ml));
 
-    /* 7. Load initial Title Screen assets from ESP Flash -> Arena! */
+    /* 7. Load initial Title Screen assets from ESP Flash -> 12 KiB Arena! */
     cp_load_title_assets();
     cp_set_palette_idx(0u);
 
@@ -730,11 +1032,12 @@ uint8_t cp_init_and_load_pack(void) {
     return 1u;
 }
 
-/* ---- Fast header receiver for active 30 FPS streaming ---- */
+/* ---- Fast header receiver with seamless 0x7E UzeNet Room demux ---- */
 static uint8_t cp_recv_hdr_fast(uint8_t *out_op, uint16_t *out_len, uint8_t *out_flags) {
     uint8_t b = 0;
     for (uint16_t tries = 0; tries < 256u; tries++) {
         if (!fast_rx_u8(&b)) return 0u;
+        if (g_pa7_online && cp_demux_7e_byte(b, 1u)) continue;
         if (b == UCP_SYNC) {
             uint8_t op, seq, fl, lo, hi;
             if (!fast_rx_u8(&op) || !fast_rx_u8(&seq) || !fast_rx_u8(&fl) ||
@@ -783,8 +1086,6 @@ void cp_service_audio(void) {
     }
     uint16_t scount = (uint16_t)rhdr[0] | ((uint16_t)rhdr[1] << 8);
     uint16_t dbytes = (uint16_t)(len - 4u);
-    /* Receive raw ADPCM4 packet at full wire speed (~18 cyc/byte) BEFORE decoding
-     * so 2x adpcm4_step (~220 cyc/byte) NEVER causes UART RX overruns! */
     uint8_t raw[144];
     uint16_t take = (dbytes <= sizeof(raw)) ? dbytes : (uint16_t)sizeof(raw);
     uint16_t got = 0;
@@ -819,19 +1120,6 @@ void cp_service_audio(void) {
     g_audio_wpos = wp & AUDIO_RING_MASK;
 }
 
-static inline void uart_drain_one_main(void) {
-    if (UCSR0A & (1 << RXC0)) {
-        uint8_t sreg = SREG;
-        cli();
-        if (UCSR0A & (1 << RXC0)) {
-            uint8_t h = g_uart_rx_head;
-            g_uart_rx_buf[h] = UDR0;
-            g_uart_rx_head = (uint8_t)(h + 1u);
-        }
-        SREG = sreg;
-    }
-}
-
 static void spiram_write_row_direct(uint8_t y) {
     uint16_t off = (uint16_t)y * FB_ROW_BYTES;
     if (!g_fb_front_idx) off |= 0x2000u;
@@ -862,9 +1150,6 @@ static inline void decode_one_row_to_back(uint8_t y, uint16_t *rem) {
         }
         rle_decode_to_spiram_asm(y, rem);
     } else {
-        /* If in late-VBlank twilight zone (scanlines 27..39), drain UDR0 tightly until
-         * active scanline 40 takes over hardware 72-cycle UART catching (g_wr_row_ready
-         * cannot be written to SPI RAM until line 41 anyway -> 0 cost, 0 overruns!) */
         while (!in_safe_vblank_now() && in_any_blank_now()) {
             uart_drain_one_main();
         }
@@ -921,93 +1206,19 @@ static uint8_t stream_rle_span_to_back(uint8_t y_start, uint8_t y_end) {
     return 1u;
 }
 
-uint8_t cp_draw_and_stream_frame(const uint8_t *draw_ops, uint16_t draw_len) {
+uint8_t cp_draw_and_stream_frame(const uint8_t *draw_ops, uint16_t draw_len,
+                                 uint8_t gameplay_hud_skip) {
     cp_send_pkt(CMD_FB_DRAW, UCP_FLAG_NO_ACK, draw_ops, draw_len);
 
-    uint8_t curr_dirty[12];
-    memset(curr_dirty, 0, sizeof(curr_dirty));
+    uint8_t y0 = 0u;
+    if (gameplay_hud_skip && g_fb_resync_frames == 0u && g_hud_stream_frames == 0u) {
+        /* HUD rows 0..15 unchanged in both FB0 & FB1 -> stream only playfield 16..95! */
+        y0 = 16u;
+    }
+    if (!stream_rle_span_to_back(y0, FB_H)) return 0u;
 
-    uint8_t y = 0;
-    while (y < FB_H) {
-        uint8_t early = in_early_vblank_now();
-        uint8_t want = (uint8_t)(FB_H - y);
-        uint8_t maxw = early ? 10u : 4u;
-        if (want > maxw) want = maxw;
-        /* Keep every reply <= 256 B so g_uart_rx_buf[256] can NEVER wrap! */
-        uint8_t req[6] = { y, 0u, want, 0u, FB_PACK_DIRTY_RLE, 0x10u };
-        cp_send_short(CMD_FB_READ_LINES, req, 6);
-
-        uint8_t op = 0, fl = 0;
-        uint16_t len = 0;
-        if (!cp_recv_hdr_fast(&op, &len, &fl)) return 0u;
-        if (op != RSP_FB_LINES || len < 8u) {
-            cp_skip_bytes(len, fl);
-            return 0u;
-        }
-        uint8_t rhdr[8];
-        for (uint8_t i = 0; i < 8u; i++) {
-            if (!fast_rx_u8(&rhdr[i])) return 0u;
-        }
-        uint8_t lines_got = rhdr[2];
-        uint16_t rem = (uint16_t)(len - 8u);
-        uint8_t mask_bytes = (uint8_t)((want + 7u) >> 3);
-        uint8_t dmask[4] = { 0u, 0u, 0u, 0u };
-        for (uint8_t m = 0; m < mask_bytes && rem > 0u; m++) {
-            if (!fast_rx_u8(&dmask[m])) return 0u;
-            rem--;
-        }
-        for (uint8_t li = 0; li < lines_got && y < FB_H; li++) {
-            uart_drain_vblank_inline();
-            if (!(dmask[li >> 3] & (uint8_t)(1u << (li & 7u)))) {
-                y++;
-                continue;
-            }
-            curr_dirty[y >> 3] |= (uint8_t)(1u << (y & 7u));
-            decode_one_row_to_back(y, &rem);
-            y++;
-        }
-        if (rem || !(fl & UCP_FLAG_NO_CRC)) cp_skip_bytes(rem, fl);
-        if (lines_got == 0u) break;
-    }
-
-    /* Double-buffer coherence pass: refresh rows dirty in N-1 that are clean in N */
-    uint8_t fixup[12];
-    uint8_t any_fix = 0u;
-    for (uint8_t i = 0; i < 12u; i++) {
-        fixup[i] = (uint8_t)(g_prev_dirty[i] & (uint8_t)~curr_dirty[i]);
-        any_fix |= fixup[i];
-    }
-    if (any_fix) {
-        uint8_t fy = 0u;
-        while (fy < FB_H) {
-            if (!(fixup[fy >> 3] & (uint8_t)(1u << (fy & 7u)))) {
-                fy++;
-                continue;
-            }
-            uint8_t fstart = fy;
-            uint8_t flast = fy;
-            uint8_t gap = 0u;
-            while (fy < FB_H) {
-                if (fixup[fy >> 3] & (uint8_t)(1u << (fy & 7u))) {
-                    flast = fy;
-                    gap = 0u;
-                    fy++;
-                } else if (++gap <= 3u) {
-                    fy++;
-                } else {
-                    break;
-                }
-            }
-            uint8_t fend = (uint8_t)(flast + 1u);
-            if (!stream_rle_span_to_back(fstart, fend)) return 0u;
-        }
-    }
-    if (g_fb_resync_frames > 0u) {
-        g_fb_resync_frames--;
-        memset(g_prev_dirty, 0xFFu, sizeof(g_prev_dirty));
-    } else {
-        memcpy(g_prev_dirty, curr_dirty, sizeof(g_prev_dirty));
-    }
+    if (g_fb_resync_frames > 0u) g_fb_resync_frames--;
+    if (g_hud_stream_frames > 0u) g_hud_stream_frames--;
 
     /* Flush final queued row safely; caller flips g_fb_front_idx inside VBlank! */
     while (g_wr_row_ready) {
@@ -1039,9 +1250,6 @@ void cp_sfx_play(uint8_t sfx_id, uint8_t vol) {
     if (sfx_id >= NUM_SOR3_SFX) return;
     uint8_t v = (uint8_t)(4u + (g_sfx_rr & 3u));
     g_sfx_rr++;
-    /* coproc_apu_op_trigger_t (16 bytes): op, voice, src_mode, duty_shape, sample_id,
-     * interp, vol, pan, pitch_q16 (u32), flags, reserved[3] */
-    /* Play at 1.0x native 7,867 Hz -> pitch_q16 = (7867 << 16) / 15734 = 0x00008000 (0.5)! */
     uint8_t trig[16] = {
         0x01u,              /* COPROC_APU_W_TRIGGER */
         v,                  /* voice 4..7 */

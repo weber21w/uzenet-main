@@ -12,13 +12,14 @@
 #include <avr/interrupt.h>
 #include <avr/pgmspace.h>
 #include "coproc_client.h"
+#include "uzenet_coop.h"
 #include "game.h"
 
-/* Embedded 20-byte UzeNet ROM identity */
+/* Embedded 20-byte UzeNet ROM identity (UZROMID1 | UZSOR301 | build=2) */
 static const uint8_t k_uzesor3_rom_id[20] PROGMEM __attribute__((used)) = {
     'U','Z','R','O','M','I','D','1',
     'U','Z','S','O','R','3','0','1',
-    0x01u, 0x00u, 0x00u, 0x00u
+    0x02u, 0x00u, 0x00u, 0x00u
 };
 
 #define SYNC_PORT        PORTB
@@ -88,6 +89,17 @@ void isr_blank_line_c(void) {
 
     if (line == 232u) {
         g_vb_start_cnt++;
+    }
+
+    if (g_video_enable) {
+        /* Enable hardware RX interrupt ONLY during non-VSync VBlank (lines 9..37, 232..260)
+         * so full-duplex 0x7E UzeNet frames at 1.79 Mbaud never overrun while keeping
+         * VSync (0..8) and active video scanlines (40..231) 100% zero-jitter! */
+        if (line == 232u || line == 9u) {
+            UCSR0B |= (1 << RXCIE0);
+        } else if (line == 261u || line == 38u) {
+            UCSR0B &= (uint8_t)~(1 << RXCIE0);
+        }
     }
 
     if (g_sd_pacing && line >= 9u) {
@@ -200,6 +212,7 @@ int main(void) {
     /* 4. Re-ensure SPI RAM is in clean sequential mode after any SD transfer, then enable video! */
     spiram_hw_init();
     pad_poll_both(); /* Prime controller baseline before enabling interrupts */
+    unet_init();
     game_init();
     g_video_enable = 1u;
     sei();
@@ -207,24 +220,28 @@ int main(void) {
     /* 5. Align initial kick-off right to scanline 232 (start of 70-line VBlank) */
     uint8_t next_vb = (uint8_t)(g_vb_start_cnt + 1u);
     while ((int8_t)(g_vb_start_cnt - next_vb) < 0) {
+        cp_net_poll_rx();
         if (cp_in_safe_vblank()) cp_service_audio();
     }
     next_vb = (uint8_t)(g_vb_start_cnt + 2u);
 
     /* 6. Locked 30.00 FPS main loop (1 game frame = 2 NTSC fields = 33.37 ms) */
     for (;;) {
+        cp_net_poll_rx();
         pad_poll_both();
         game_step(g_p1_held, g_p1_press, g_p2_held, g_p2_press);
         game_sync_hud_text();
 
         uint16_t dlen = game_build_draw_list(g_draw_buf, sizeof(g_draw_buf));
-        cp_draw_and_stream_frame(g_draw_buf, dlen);
+        cp_draw_and_stream_frame(g_draw_buf, dlen, game_is_playing());
 
-        /* Pace cleanly to rock-solid 30.00 FPS and flip FB_front <-> FB_back ONLY inside VBlank! */
+        /* Pace cleanly to 30.00 FPS and flip FB_front <-> FB_back ONLY inside VBlank! */
         while ((int8_t)(g_vb_start_cnt - next_vb) < 0 || !cp_in_safe_vblank()) {
+            cp_net_poll_rx();
             if (cp_in_safe_vblank()) cp_service_audio();
         }
         g_fb_front_idx ^= 1u;
+        cp_net_poll_rx();
         if (cp_in_safe_vblank()) cp_service_audio();
 
         if ((int8_t)(g_vb_start_cnt - next_vb) >= 2) {

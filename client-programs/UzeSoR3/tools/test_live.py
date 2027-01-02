@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
 """
-End-to-end headless verification of UzeSoR3 in cuzebox-ex.
+End-to-end headless verification of STOFRAGE.UZE (UzeSoR3 Build 2) in cuzebox-ex.
 
 Verifies:
-  1. Realistic ESP8266 offline DRAM cap (EspEmulationModel="1", 50 KiB cap) + 128 KiB SPI RAM
-  2. Packrom single-file UZESOR3.UZE SD sector 121 -> ESP8266 FLASH_SLOT ST_MISS + CRC32 COMMIT
-  3. Warm reboot (MCU_RESET) -> ESP8266 FLASH_SLOT ST_HIT instant boot!
-  4. Title Screen, Character Select (1P & 2P Co-op), Stage 1 Burning Warehouse combat,
-     Harbor Docks, and Inferno Boss Room vs Boss Shiva (sheet hot-swap + boss music)
-  5. Live 60-frame audio PWM capture (UZM1 industrial techno + SoR3 DPCM SFX)
-  6. Zero UART overruns, healthy FPS, and clean video diagnostics
+  1. Realistic ESP8266 PA7 online DRAM cap (EspEmulationModel="1", 28 KiB cap, 12 KiB online arena) + 128 KiB SPI RAM
+  2. Embedded 16x16 RGB332 ROM icon (0x4E..0x14D) & UZROMID1 UZSOR301 build=2
+  3. Packrom single-file STOFRAGE.UZE SD sector 121 -> ESP8266 FLASH_SLOT ST_MISS + CRC32 COMMIT
+  4. Warm reboot (MCU_RESET) -> ESP8266 FLASH_SLOT ST_HIT instant boot!
+  5. Title Screen (1P / 2P Local / 2P UzeNet), Character Select, Stage 1 Burning Warehouse combat,
+     Harbor Docks, and Inferno Boss Room vs Boss Shiva (dynamic 10-slot sprite cache + boss music)
+  6. Live 60-frame audio PWM capture (UZM1 industrial techno + SoR3 DPCM SFX)
+  7. Zero UART overruns, healthy FPS, and clean video diagnostics
 """
 import math
 import os
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -27,8 +29,9 @@ sys.path.insert(0, os.path.join(CUZEBOX_DIR, "tools"))
 from cuzebox_api import CUzeboxEXApi
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROM = os.path.join(ROOT, "UZESOR3.UZE")
-ELF = os.path.join(ROOT, "UZESOR3.elf")
+ROM = os.path.join(ROOT, "STOFRAGE.UZE")
+ELF = os.path.join(ROOT, "STOFRAGE.elf")
+ICON = os.path.join(ROOT, "build", "icon_16x16.raw")
 CUZEBOX = os.environ.get("CUZEBOX_BIN", os.path.join(CUZEBOX_DIR, "cuzebox"))
 OUT = os.path.join(ROOT, "out")
 os.makedirs(OUT, exist_ok=True)
@@ -82,7 +85,7 @@ def press(api, player, mask, hold=6, wait=8):
 
 
 def launch_cuzebox(tmp, resident_bl=0):
-    rom_copy = os.path.join(tmp, "UZESOR3.UZE")
+    rom_copy = os.path.join(tmp, "STOFRAGE.UZE")
     shutil.copy2(ROM, rom_copy)
     cfg = os.path.join(tmp, "config.cfg")
     with open(cfg, "w") as f:
@@ -115,12 +118,30 @@ def launch_cuzebox(tmp, resident_bl=0):
     return proc, api
 
 
+def verify_rom_header_and_id():
+    blob = open(ROM, "rb").read()
+    icon = open(ICON, "rb").read()
+    assert blob[:6] == b"UZEBOX", "Missing UZEBOX magic"
+    assert len(icon) == 256, f"Bad icon size {len(icon)}"
+    assert blob[0x4E:0x14E] == icon, "16x16 icon mismatch at header 0x4E..0x14D"
+    assert any(b != 0 for b in blob[0x4E:0x14E]), "Icon is all zeros"
+    idx = blob.find(b"UZROMID1")
+    assert idx != -1, "Missing UZROMID1 marker in STOFRAGE.UZE"
+    rom_id = blob[idx + 8:idx + 16].decode("ascii")
+    build_no = struct.unpack_from("<I", blob, idx + 16)[0]
+    print(f"[ROM_HDR] size={len(blob)}B icon=256B OK room_rom_id={rom_id} build={build_no}")
+    assert rom_id == "UZSOR301", f"Unexpected room_rom_id: {rom_id}"
+    assert build_no == 2, f"Expected build=2, got {build_no}"
+
+
 def main():
+    verify_rom_header_and_id()
     syms = load_elf_sram_syms()
-    print(f"[SYMS] g_boot_err=0x{syms['g_boot_err']:04x} g_frame_counter=0x{syms['g_frame_counter']:04x} "
+    print(f"[SYMS] g_boot_err=0x{syms['g_boot_err']:04x} g_pa7_online=0x{syms.get('g_pa7_online', 0):04x} "
+          f"g_frame_counter=0x{syms['g_frame_counter']:04x} "
           f"g_screen=0x{syms.get('g_screen', 0):04x} g_cam_x=0x{syms.get('g_cam_x', 0):04x}")
 
-    with tempfile.TemporaryDirectory(prefix="uzesor3-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="stofrage-") as tmp:
         proc, api = launch_cuzebox(tmp, resident_bl=0)
         try:
             api.command("DIAGNOSTICS ENABLE")
@@ -128,15 +149,17 @@ def main():
             # 1. Cold boot (SD sector 121 -> ESP8266 FLASH_SLOT ST_MISS + COMMIT)
             run_frames(api, 240)
             boot_err = read_u8(api, syms["g_boot_err"])
+            pa7_on = read_u8(api, syms["g_pa7_online"]) if "g_pa7_online" in syms else -1
             fc1 = read_u16(api, syms["g_frame_counter"])
             esp = api.command("ESP_STATUS")
             diag = api.command("DIAGNOSTICS READ")
             sd = api.command("SD_STATUS")
-            print(f"[BOOT1] g_boot_err={boot_err} g_frame_counter={fc1} baud={esp.get('baud_rate')} "
+            print(f"[BOOT1] g_boot_err={boot_err} g_pa7_online={pa7_on} g_frame_counter={fc1} baud={esp.get('baud_rate')} "
                   f"overrun={esp.get('uart_overrun')}")
             print(f"[SD] {sd}")
             print(f"[DIAG] {diag}")
             assert boot_err == 0, f"Cold boot failed with g_boot_err={boot_err}!"
+            assert pa7_on == 1, f"Expected PA7 online mux active (g_pa7_online=1), got {pa7_on}"
             assert fc1 > 5, f"Frames not advancing! fc1={fc1}"
 
             shot_title = os.path.join(OUT, "live_title.png")
@@ -284,14 +307,16 @@ def main():
                 proc.kill()
 
     # 6. Quick ResidentBootloader=1 compatibility check
-    with tempfile.TemporaryDirectory(prefix="uzesor3-bl1-") as tmp2:
+    with tempfile.TemporaryDirectory(prefix="stofrage-bl1-") as tmp2:
         proc2, api2 = launch_cuzebox(tmp2, resident_bl=1)
         try:
             run_frames(api2, 240)
             be = read_u8(api2, syms["g_boot_err"])
+            pa7_b = read_u8(api2, syms["g_pa7_online"]) if "g_pa7_online" in syms else -1
             fc = read_u16(api2, syms["g_frame_counter"])
-            print(f"[BL1_CHECK] g_boot_err={be} g_frame_counter={fc}")
+            print(f"[BL1_CHECK] g_boot_err={be} g_pa7_online={pa7_b} g_frame_counter={fc}")
             assert be == 0 and fc > 5, f"ResidentBootloader=1 failed: err={be} fc={fc}"
+            assert pa7_b == 1, f"ResidentBootloader=1 expected PA7 online mux active, got {pa7_b}"
         finally:
             proc2.terminate()
             try:
@@ -299,7 +324,7 @@ def main():
             except Exception:
                 proc2.kill()
 
-    print("\nALL UZESOR3 LIVE EMULATOR TESTS PASSED!")
+    print("\nALL STOFRAGE.UZE LIVE EMULATOR TESTS PASSED!")
 
 
 if __name__ == "__main__":

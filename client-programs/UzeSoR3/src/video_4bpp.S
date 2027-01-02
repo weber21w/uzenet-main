@@ -876,3 +876,27 @@ rle_decode_to_spiram_asm:
     pop  r29
     pop  r28
     ret
+
+/* ============================================================================
+ * Ultra-Fast VBlank-Only USART0_RX_vect (enabled ONLY on lines 9..37 & 232..260)
+ * Captures async 0x7E UzeNet Room replies at 1.79 Mbaud with ZERO video/vsync jitter!
+ * ============================================================================ */
+.global USART0_RX_vect
+USART0_RX_vect:
+    push r16
+    in   r16, _SFR_IO_ADDR(SREG)
+    push r16
+    push r30
+    push r31
+    lds  r16, UDR0
+    lds  r30, g_uart_rx_head
+    ldi  r31, hi8(g_uart_rx_buf)
+    st   Z, r16
+    inc  r30
+    sts  g_uart_rx_head, r30
+    pop  r31
+    pop  r30
+    pop  r16
+    out  _SFR_IO_ADDR(SREG), r16
+    pop  r16
+    reti

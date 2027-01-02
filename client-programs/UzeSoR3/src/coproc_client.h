@@ -3,25 +3,48 @@
 
 #include <stdint.h>
 
+/* 128x96 packed 4bpp (scanline-doubled 128x192 NTSC, exact 9.000 cyc/px)
+ * Fits inside 12,288 B online ESP8266 Arena + 28 KiB PA7 online DRAM cap! */
 #define FB_W            128u
 #define FB_H            96u
-#define FB_ROW_BYTES    64u   /* 128 / 2 (packed 4bpp) */
+#define FB_ROW_BYTES    64u   /* 128 px * 4bpp / 8 */
 
-/* ESP8266 27 KiB Offline Arena Slots (hot-loaded from ESP8266 Flash via FLASH_LOAD!) */
-#define SLOT_TILES      0u    /* 2,048 B: 64 x 8x8 4bpp Stage 1 tiles */
-#define SLOT_MAPS       1u    /* 1,408 B: 32x4 parallax + 128x10 Stage 1 fg map */
-#define SLOT_FONT       2u    /*   384 B: 4x6 1bpp HUD font */
-#define SLOT_HUD_TEXT   3u    /*   128 B: 4 rows x 32 chars HUD/UI text scratch */
-#define SLOT_PROPS      4u    /* 2,048 B: 16 x 16x16 portraits, props, weapons, pickups, spark */
-#define SLOT_P1_SPR     5u    /* 6,664 B: Active P1 Hero (14 frames x 28x34 4bpp) */
-#define SLOT_P2_SPR     6u    /* 6,664 B: Active P2 Hero (or Title Logo on Title screen!) */
-#define SLOT_ENEMY_SPR  7u    /* 7,616 B: Active Stage 1 Enemies OR Boss Shiva + Galsia! */
-
-/* Audio ring buffer (1024 B power-of-2, fed at 15,734.26 Hz by video_4bpp.S ISR) */
+/* Audio ring buffer (1024 B power-of-2, ~65 ms @ 15,734 Hz) */
 #define AUDIO_RING_SIZE 1024u
-#define AUDIO_RING_MASK 1023u
+#define AUDIO_RING_MASK 0x03FFu
 
-/* Authentic extracted SoR3 SFX IDs (mapped directly in ESP8266 Flash via APU_SAMPLE_MAP!) */
+/* 12 KiB Online-Safe Arena Slot IDs (COPROC_MAX_ARENA_SLOTS = 16) */
+#define SLOT_TILES      0u    /* 2,048 B: 64 Stage 1 8x8 4bpp tiles */
+#define SLOT_MAPS       1u    /* 1,408 B: BG parallax (32x4) + FG stage (128x10) */
+#define SLOT_FONT       2u    /*   384 B: 4x6 monochrome HUD font (64 glyphs) */
+#define SLOT_HUD_TEXT   3u    /*   128 B: 4 x 32-char dynamic text rows */
+#define SLOT_PROPS      4u    /* 2,048 B: portraits, drums, crates, pickups, weapons */
+
+/* Title Screen slots (total = 8,760 B < 12,288 B) */
+#define SLOT_TITLE_LOGO 5u    /* 1,792 B: 112x32 chrome flame title logo */
+#define SLOT_TITLE_AXEL 6u    /*   476 B: Axel idle pose */
+#define SLOT_TITLE_BLAZ 7u    /*   476 B: Blaze idle pose */
+
+/* Stage 1 Dynamic Flash-Backed Sprite Frame Cache (10 x 476 B = 4,760 B)
+ * Static slots 0..4 (6,016 B) + 10 sprite slots (4,760 B) = 10,776 B < 12,288 B! */
+#define SLOT_SPR_BASE   5u
+#define SPR_CACHE_SLOTS 10u
+
+/* Sprite sheet IDs in ESP8266 Flash pack */
+#define SHEET_AXEL      0u
+#define SHEET_BLAZE     1u
+#define SHEET_SKATE     2u
+#define SHEET_ZAN       3u
+#define SHEET_ENEMY     4u
+#define SHEET_BOSS      5u
+
+/* UZM1 song IDs */
+#define SONG_TITLE      0u
+#define SONG_STAGE1     1u
+#define SONG_BOSS       2u
+#define SONG_CLEAR      3u
+
+/* Authentic SoR3 DPCM SFX IDs (played directly from ESP8266 Flash!) */
 #define SFX_PUNCH_HIT   0u
 #define SFX_HEAVY_SMASH 1u
 #define SFX_WHOOSH      2u
@@ -31,13 +54,7 @@
 #define SFX_ENEMY_KO    6u
 #define SFX_PICKUP_OK   7u
 
-/* UZM1 Songs */
-#define SONG_TITLE      0u
-#define SONG_STAGE1     1u
-#define SONG_BOSS       2u
-#define SONG_CLEAR      3u
-
-/* Shared with video_4bpp.S */
+/* Shared ISR state (defined in coproc_client.c, read by video_4bpp.S & main.c) */
 extern volatile uint16_t g_scanline;
 extern volatile uint8_t  g_video_enable;
 extern volatile uint8_t  g_audio_enable;
@@ -53,37 +70,38 @@ extern volatile uint8_t  g_vblank_flag;
 extern volatile uint8_t  g_vb_start_cnt;
 extern volatile uint16_t g_frame_counter;
 
-extern uint8_t g_pal_hi[256];
+extern uint8_t g_pal_hi[256]      __attribute__((aligned(256)));
+extern uint8_t g_uart_rx_buf[256] __attribute__((aligned(256)));
 extern uint8_t g_row_io[128];
-extern uint8_t g_uart_rx_buf[256];
 extern uint8_t g_audio_ring[AUDIO_RING_SIZE];
-
-/* Boot error diagnostics (0 = OK) */
+extern uint8_t g_uart_rx_tail;
 extern uint8_t g_boot_err;
+extern uint8_t g_pa7_online;
 
-/* Low-level SPI RAM init */
-void     spiram_hw_init(void);
+void    spiram_hw_init(void);
+uint8_t cp_init_and_load_pack(void);
+void    cp_set_palette_idx(uint8_t pal_idx);
+void    cp_load_title_assets(void);
+void    cp_load_stage1_assets(void);
+void    cp_spr_begin_frame(void);
+uint8_t cp_get_sprite_slot(uint8_t sheet_id, uint8_t frame_idx);
+void    cp_update_hud_slot(uint8_t row_idx, const char *str32);
+void    cp_force_full_redraw(void);
+void    cp_mark_hud_dirty(void);
+uint8_t cp_draw_and_stream_frame(const uint8_t *draw_ops, uint16_t draw_len,
+                                 uint8_t gameplay_hud_skip);
+void    cp_service_audio(void);
+void    cp_music_select(uint8_t song_idx, uint8_t loop);
+void    cp_sfx_play(uint8_t sfx_id, uint8_t vol);
+uint8_t cp_in_safe_vblank(void);
 
-/* Coprocessor + Packrom SD -> ESP8266 FLASH_SLOT init */
-uint8_t  cp_init_and_load_pack(void);
-void     cp_set_palette_idx(uint8_t pal_idx);
-void     cp_force_full_redraw(void);
+/* Unified PA7 0x7E UzeNet Room framing over the same 1.79 Mbaud UART */
+uint8_t cp_is_pa7_online(void);
+void    cp_net_send_7e(uint8_t type, const uint8_t *payload, uint8_t len);
+void    cp_net_poll_rx(void);
+void    cp_net_wait_reply(const volatile uint8_t *pending_flag, uint8_t max_ms);
 
-/* Zero-UART-data hot swaps from ESP8266 Flash -> Arena slots (<1 ms!) */
-void     cp_load_title_assets(void);
-void     cp_load_stage1_assets(uint8_t p1_hero, uint8_t p2_hero, uint8_t boss_mode);
-void     cp_swap_boss_enemies(uint8_t boss_mode);
-
-/* HUD text slot update (up to 4 lines x 32 chars in SLOT_HUD_TEXT) */
-void     cp_update_hud_slot(uint8_t row_idx, const char *str32);
-
-/* Render frame & stream DIRTY_RLE rows into SPI RAM back buffer */
-uint8_t  cp_draw_and_stream_frame(const uint8_t *draw_ops, uint16_t draw_len);
-uint8_t  cp_in_safe_vblank(void);
-void     cp_service_audio(void);
-
-/* Audio controls (UZM1 music on voices 0..3 + authentic SoR3 PCM8 SFX on voices 4..7!) */
-void     cp_music_select(uint8_t song_idx, uint8_t loop);
-void     cp_sfx_play(uint8_t sfx_id, uint8_t vol);
+/* Callback implemented by uzenet_coop.c for every CRC-verified 0x7E frame */
+extern void uzenet_coop_on_frame(const uint8_t *data, uint8_t len);
 
 #endif
