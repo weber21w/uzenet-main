@@ -173,9 +173,57 @@
   'use strict';
 
   const params = new URLSearchParams(location.search);
-  const rawSlug = (params.get('game') || params.get('rom') || '').trim();
-  const slug = /^[A-Za-z0-9_-]{1,48}$/.test(rawSlug) ? rawSlug : '';
+  const rawUrlParam = (params.get('url') || '').trim();
+  const rawGameParam = (params.get('game') || params.get('rom') || '').trim();
+  const rawIdParam = (params.get('id') || '').trim();
   const autoStart = params.get('autoplay') === '1';
+
+  const MAX_ROM_BYTES = 128 * 1024 * 1024;
+  const DEFAULT_CONTROLS = 'Arrows: Move · Q/A/W/S: Y/B/X/A · Enter: Start · Tab: Select · Gamepad supported';
+
+  function clampText(val, maxLen) {
+    const s = (val || '').replace(/[\x00-\x1f\x7f]/g, ' ').trim();
+    return s.length > maxLen ? s.slice(0, maxLen) : s;
+  }
+
+  function formatSize(bytes) {
+    const n = Number(bytes) || 0;
+    if (n <= 0) return '';
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+
+  function validateRomPath(raw) {
+    if (!raw || raw.includes('..') || raw.includes('//') || raw.includes('\\')) return '';
+    if (/^\/(?:downloads|try\/roms)\/[A-Za-z0-9_./-]{1,200}\.(?:uze|hex)$/i.test(raw)) return raw;
+    if (/^\/api\/roms\/[0-9]{1,8}\/download$/.test(raw)) return raw;
+    return '';
+  }
+
+  function validatePosterPath(raw, allowManifestRelative) {
+    if (!raw || raw.includes('..') || raw.includes('//') || raw.includes('\\')) return '';
+    if (/^\/(?:try\/posters|downloads)\/[A-Za-z0-9_./-]{1,200}\.(?:png|jpe?g|webp|gif)$/i.test(raw)) return raw;
+    if (allowManifestRelative && /^posters\/[A-Za-z0-9_./-]{1,120}\.(?:png|jpe?g|webp|gif)$/i.test(raw)) return raw;
+    return '';
+  }
+
+  function validateSafeLink(raw) {
+    if (!raw) return '';
+    if (raw.startsWith('/') && !raw.startsWith('//')) return raw;
+    try {
+      const u = new URL(raw);
+      if (u.protocol === 'https:') return u.href;
+    } catch (_) {}
+    return '';
+  }
+
+  function titleFromFilename(name) {
+    return (name || 'Uzebox ROM')
+      .replace(/\.(?:uze|hex)$/i, '')
+      .replace(/[_-]+/g, ' ')
+      .trim() || 'Uzebox ROM';
+  }
 
   const $ = id => document.getElementById(id);
   const stage = $('stage');
@@ -337,8 +385,10 @@
     const resp = await fetch(url, { credentials: 'same-origin' });
     if (!resp.ok) throw new Error('ROM download failed (HTTP ' + resp.status + ').');
     const total = Number(resp.headers.get('content-length')) || 0;
+    if (total > MAX_ROM_BYTES) throw new Error('ROM exceeds browser size limit.');
     if (!resp.body || !resp.body.getReader) {
       const buf = new Uint8Array(await resp.arrayBuffer());
+      if (buf.length > MAX_ROM_BYTES) throw new Error('ROM exceeds browser size limit.');
       setProgress(100, 'Downloaded ' + label + '.');
       return buf;
     }
@@ -348,16 +398,20 @@
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      chunks.push(value);
       received += value.length;
+      if (received > MAX_ROM_BYTES) {
+        try { await reader.cancel(); } catch (_) {}
+        throw new Error('ROM exceeds browser size limit.');
+      }
+      chunks.push(value);
       if (total > 0) {
         const pct = Math.min(99, Math.floor(received * 100 / total));
         if (pct !== lastPct) {
           lastPct = pct;
-          setProgress(pct, 'Downloading ' + label + ': ' + pct + '% (' + (total / 1048576).toFixed(1) + ' MB)');
+          setProgress(pct, 'Downloading ' + label + ': ' + pct + '% (' + formatSize(total) + ')');
         }
       } else {
-        setProgress(50, 'Downloading ' + label + ': ' + (received / 1048576).toFixed(1) + ' MB…');
+        setProgress(50, 'Downloading ' + label + ': ' + formatSize(received) + '…');
       }
     }
     const out = new Uint8Array(received);
@@ -435,6 +489,9 @@
 
       const ok = M.ccall('mainui_load_rom_file', 'number', ['string'], [romFsPath]);
       if (!ok) throw new Error('CUzeboxEX rejected ' + safeName + '.');
+      if ((game.room_rom_id === 'UNOS0002' || game.room_rom_id === 'UZTUBE01' || game.room_rom_id === 'UZWB0001') && M._web_uart_unmux) {
+        M._web_uart_unmux(1);
+      }
 
       running = true;
       splash.classList.add('hidden');
@@ -454,55 +511,197 @@
     }
   }
 
+  function romRecordToGame(rec) {
+    if (!rec || !rec.download_url || !/\.(?:uze|hex)$/i.test(rec.file_name || '')) return null;
+    const subParts = [];
+    if (rec.version) subParts.push(rec.version);
+    else if (rec.build) subParts.push('Build ' + rec.build);
+    if (rec.room_rom_id) subParts.push('UzeNet ' + rec.room_rom_id);
+    return {
+      title: rec.title || titleFromFilename(rec.file_name),
+      subtitle: subParts.join(' · ') || 'Uzebox Official ROM',
+      rom: rec.download_url,
+      filename: rec.file_name,
+      size: formatSize(rec.file_size),
+      sha256: rec.sha256 || '',
+      room_rom_id: rec.room_rom_id || '',
+      download: rec.download_url
+    };
+  }
+
+  async function resolveOfficialRom(query, numericId) {
+    if (!numericId && query.length === 8 && /^[\x21-\x7e]{8}$/.test(query)) {
+      const hex = Array.from(query.toUpperCase(), ch => ch.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+      try {
+        const resp = await fetch('/api/roms/by-id/' + hex, { cache: 'no-cache', credentials: 'same-origin' });
+        if (resp.ok) {
+          const data = await resp.json();
+          const g = romRecordToGame(data && data.rom);
+          if (g) return g;
+        }
+      } catch (_) {}
+    }
+    try {
+      const resp = await fetch('/api/roms', { cache: 'no-cache', credentials: 'same-origin' });
+      if (!resp.ok) return null;
+      const data = await resp.json();
+      const roms = (data && data.roms) || [];
+      const upper = query.toUpperCase();
+      const hit = roms.find(r => {
+        if (numericId && String(r.id) === numericId) return true;
+        if (!upper) return false;
+        if (String(r.id) === query) return true;
+        if (String(r.room_rom_id || '').toUpperCase() === upper) return true;
+        const fn = String(r.file_name || '').toUpperCase();
+        return fn === upper || fn.replace(/\.(?:UZE|HEX)$/, '') === upper;
+      });
+      return romRecordToGame(hit);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function resolveSameOriginRom(romPath) {
+    const apiMatch = romPath.match(/^\/api\/roms\/([0-9]{1,8})\/download$/);
+    if (apiMatch) {
+      const official = await resolveOfficialRom('', apiMatch[1]);
+      if (official) return official;
+      return {
+        title: 'Uzebox ROM #' + apiMatch[1],
+        subtitle: 'UzeNet Official ROM',
+        rom: romPath,
+        filename: 'ROM_' + apiMatch[1] + '.UZE',
+        download: romPath
+      };
+    }
+    const filename = romPath.split('/').pop() || 'GAME.UZE';
+    let size = '';
+    try {
+      const head = await fetch(romPath, { method: 'HEAD', cache: 'no-cache', credentials: 'same-origin' });
+      if (!head.ok) return { error: 'ROM not found at ' + romPath + ' (HTTP ' + head.status + ').' };
+      const len = Number(head.headers.get('content-length')) || 0;
+      if (len > MAX_ROM_BYTES) return { error: 'ROM exceeds browser size limit.' };
+      if (len > 0) size = formatSize(len);
+    } catch (_) {
+      return { error: 'Could not reach ' + romPath + '.' };
+    }
+    return {
+      title: titleFromFilename(filename),
+      subtitle: 'Uzebox Web Emulator',
+      rom: romPath,
+      filename: filename,
+      size: size,
+      download: romPath
+    };
+  }
+
+  function showGameReady(resolved) {
+    game = Object.assign({}, resolved);
+    const titleOverride = clampText(params.get('title'), 100);
+    const subOverride = clampText(params.get('subtitle'), 140);
+    const controlsOverride = clampText(params.get('controls'), 240);
+    const posterOverride = validatePosterPath((params.get('poster') || '').trim(), false);
+    if (titleOverride) game.title = titleOverride;
+    if (subOverride) game.subtitle = subOverride;
+    if (controlsOverride) game.controls = controlsOverride;
+    if (posterOverride) game.poster = posterOverride;
+    else game.poster = validatePosterPath(game.poster || '', true);
+
+    document.title = game.title + ' — CUzeboxEX';
+    barTitle.textContent = game.title;
+    gameTitle.textContent = game.title;
+    gameSub.textContent = game.subtitle || 'Uzebox Web Emulator';
+    if (game.poster) posterBg.style.backgroundImage = 'url("' + game.poster + '")';
+    playBtn.hidden = false;
+    playBtn.textContent = '▶ Play in Browser' + (game.size ? ' (' + game.size + ')' : '');
+    playBtn.disabled = false;
+    playBtn.onclick = startGame;
+
+    const hint = game.controls || DEFAULT_CONTROLS;
+    controlsHint.textContent = hint;
+    helpBanner.textContent = hint;
+
+    const popParams = new URLSearchParams(location.search);
+    popParams.set('autoplay', '1');
+    const popUrl = 'embed.html?' + popParams.toString();
+    popBtn.href = popUrl;
+
+    splashLinks.replaceChildren();
+    const linkItems = [];
+    if (window.self !== window.top) linkItems.push({ href: popUrl, text: 'Open in new tab \u2197' });
+    const dlHref = validateSafeLink(game.download);
+    if (dlHref) linkItems.push({ href: dlHref, text: 'Download .UZE' });
+    const repoHref = validateSafeLink(game.repo);
+    if (repoHref) linkItems.push({ href: repoHref, text: 'Source' });
+    linkItems.forEach((item, idx) => {
+      if (idx > 0) splashLinks.appendChild(document.createTextNode(' \u00b7 '));
+      const a = document.createElement('a');
+      a.href = item.href;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = item.text;
+      splashLinks.appendChild(a);
+    });
+
+    if (autoStart) startGame();
+  }
+
   async function init() {
     try {
       const resp = await fetch('games.json', { cache: 'no-cache' });
-      if (!resp.ok) throw new Error('Could not load games.json (HTTP ' + resp.status + ').');
-      manifest = await resp.json();
-    } catch (err) {
-      gameTitle.textContent = 'Emulator Unavailable';
-      gameSub.textContent = err.message;
-      playBtn.hidden = true;
+      if (resp.ok) manifest = await resp.json();
+    } catch (_) {}
+    if (!manifest) {
+      manifest = { emulator: 'auto', fallbackEmulator: 'cuzebox-coproc-20261223c.js?v=1', games: {} };
+    }
+    const games = manifest.games || {};
+
+    // Mode 3: Direct same-origin ROM path (?url=/downloads/... or ?game=/downloads/...)
+    const directCandidate = rawUrlParam || (rawGameParam.startsWith('/') ? rawGameParam : '');
+    if (directCandidate) {
+      const validPath = validateRomPath(directCandidate);
+      if (!validPath) {
+        gameTitle.textContent = 'Invalid ROM Path';
+        gameSub.textContent = 'Only same-origin /downloads/*.uze, /try/roms/*.uze, or /api/roms/<id>/download paths are allowed.';
+        playBtn.hidden = true;
+        return;
+      }
+      const res = await resolveSameOriginRom(validPath);
+      if (res.error) {
+        gameTitle.textContent = 'ROM Unavailable';
+        gameSub.textContent = res.error;
+        playBtn.hidden = true;
+        return;
+      }
+      showGameReady(res);
       return;
     }
 
-    const games = (manifest && manifest.games) || {};
-    if (slug && Object.prototype.hasOwnProperty.call(games, slug)) {
-      game = games[slug];
-      document.title = game.title + ' — CUzeboxEX';
-      barTitle.textContent = game.title;
-      gameTitle.textContent = game.title;
-      gameSub.textContent = game.subtitle || 'Uzebox Web Emulator';
-      if (game.poster) posterBg.style.backgroundImage = 'url("' + game.poster.replace(/"/g, '%22') + '")';
-      playBtn.textContent = '▶ Play in Browser' + (game.size ? ' (' + game.size + ')' : '');
-      playBtn.disabled = false;
-      playBtn.onclick = startGame;
-
-      const hint = game.controls || 'Arrows: Move · Q/A/W/S: Y/B/X/A · Enter: Start · Tab: Select · Gamepad supported';
-      controlsHint.textContent = hint;
-      helpBanner.textContent = hint;
-
-      const popUrl = 'embed.html?game=' + encodeURIComponent(slug) + '&autoplay=1';
-      popBtn.href = popUrl;
-
-      const links = [];
-      if (window.self !== window.top) {
-        links.push('<a href="' + popUrl + '" target="_blank" rel="noopener">Open in new tab &#x2197;</a>');
+    // Mode 1: Curated games.json slug (?game=punchout)
+    const slug = /^[A-Za-z0-9_.-]{1,48}$/.test(rawGameParam) ? rawGameParam : '';
+    const numericId = /^[0-9]{1,8}$/.test(rawIdParam) ? rawIdParam : '';
+    if (slug) {
+      const directHit = Object.prototype.hasOwnProperty.call(games, slug) ? games[slug]
+        : Object.prototype.hasOwnProperty.call(games, slug.toLowerCase()) ? games[slug.toLowerCase()]
+        : null;
+      if (directHit) {
+        showGameReady(directHit);
+        return;
       }
-      if (game.download) {
-        links.push('<a href="' + game.download + '" target="_blank" rel="noopener">Download .UZE</a>');
-      }
-      if (game.repo) {
-        links.push('<a href="' + game.repo + '" target="_blank" rel="noopener">Source</a>');
-      }
-      splashLinks.innerHTML = links.join(' · ');
-
-      if (autoStart) startGame();
-      return;
     }
 
-    // No matching ?game= slug: display picker of available games.
-    gameTitle.textContent = slug ? ('Unknown game "' + slug + '"') : 'Play Uzebox in Browser';
+    // Mode 2: Official UzeNet ROM catalog (?game=3DBILLRD, ?rom=ASTROEX1, ?id=45)
+    if (slug || numericId) {
+      const official = await resolveOfficialRom(slug, numericId);
+      if (official) {
+        showGameReady(official);
+        return;
+      }
+    }
+
+    // No matching game/ROM: display picker of curated games.
+    const unknownLabel = slug || numericId || rawGameParam;
+    gameTitle.textContent = unknownLabel ? ('Unknown game "' + clampText(unknownLabel, 48) + '"') : 'Play Uzebox in Browser';
     gameSub.textContent = 'Choose a game to load on demand:';
     playBtn.hidden = true;
     const keys = Object.keys(games);
