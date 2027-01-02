@@ -26,10 +26,12 @@ def main():
     '-DJNB_NET_LIBRARY','-I'+str(GAME/'tests/stubs'),'-I'+str(GAME),
     '-I'+str(R/'client'),'-I'+str(R/'include'),GAME/'tests/net_harness.c',
     R/'client/un_minimal.c',R/'src/un_wire.c','-o',d/'game.so')
+  # The server answers a player with an error if this is missing.
+  build('make','-C',R.parent/'uzenet-jnb-arena','all')
   games=[]
   for i in range(4):
    shutil.copy(d/'game.so',d/f'game{i}.so');games.append(C.CDLL(str(d/f'game{i}.so')))
-  lib=C.CDLL(str(d/'module.so'));buf=C.create_string_buffer;tls={};udp={};tags=[0]*4;now=100;controls=[0]*4;tickets={};server_ticks={};nonces=[0]*4
+  lib=C.CDLL(str(d/'module.so'));lib.probe_server_tick.restype=C.c_uint32;buf=C.create_string_buffer;tls={};udp={};tags=[0]*4;now=100;controls=[0]*4;tickets={};server_ticks={};nonces=[0]*4
   def connect(i):
    ctx=ssl.create_default_context(cafile=str(servercert));ctx.check_hostname=False;ctx.load_cert_chain(*map(str,devices[i]))
    return ctx.wrap_socket(socket.create_connection(('127.0.0.1',port),timeout=2),server_hostname='localhost')
@@ -56,15 +58,14 @@ def main():
       now+=5
       for i,u in list(udp.items()):
        for _ in range(16):
-        try:p=u.recv(100)
+        try:p=u.recv(256)
         except BlockingIOError:break
-        if p[4]==0x90:server_ticks[i]=max(server_ticks[i],struct.unpack_from("<I",p,18)[0])
         lib.probe_receive(i,p,len(p),now)
+       server_ticks[i]=max(server_ticks[i],lib.probe_server_tick(i))
        lib.probe_tick(i,now)
-       p=buf(72)
-       if lib.probe_next(i,now,p):u.send(p.raw[:48+8*(p.raw[23]>>6)])
-       dst=buf(6)
-       if lib.probe_oob_next(i,now,p,dst):u.send(p.raw[:48+8*(p.raw[23]>>6)])
+       p=buf(256);dst=buf(6) # UV3_PACKET_MAX; both return the packet's length
+       if n:=lib.probe_next(i,now,p):u.send(p.raw[:n])
+       if n:=lib.probe_oob_next(i,now,p,dst):u.send(p.raw[:n])
        assert lib.probe_state(i)!=5,(i,lib.probe_error(i))
       for i in active:
        q=buf(26);game=games[i]

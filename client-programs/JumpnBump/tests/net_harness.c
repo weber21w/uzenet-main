@@ -32,7 +32,10 @@ static unsigned transmitted;
 static UnRx transmitted_rx;
 static u8 written[4][UN_BODY_MAX], written_length[4], written_count, written_read;
 u16 JnbNetTime(void){return clock_ms;}
-s16 JnbNetRead(void){return -1;}
+/* Bytes on the wire from the module, when a test sends any. */
+static u8 wire[256];
+static u8 wire_head,wire_tail;
+s16 JnbNetRead(void){return wire_tail==wire_head?-1:wire[wire_tail++];}
 u8 JnbNetFree(void){return 31;}
 void JnbNetBegin(void){}
 void um_drive(u8 v){(void)v;}
@@ -47,7 +50,7 @@ u8 um_write(u8 v){
     }
     return 1;
 }
-void un_put(u8 v){(void)v;}
+void un_put(u8 v){wire[wire_head++]=v;}
 /* The TLS harness forwards CRC-decoded UART records from the game scheduler
  * to the real ESP endpoint, including full-duplex snapshot traffic. */
 void game_begin(void){
@@ -87,6 +90,59 @@ unsigned game_pad(unsigned i){return player[i].pad;}
 #ifndef JNB_NET_LIBRARY
 static void reset(u8 local,u8 mask){
     game_begin();jnb_un_local_mask=local;roster(mask,2,7);net.started=1;
+}
+/* One console in a running match, from the stream request onwards. Every byte
+ * from the module is framed and decoded as on the console. `beat` and `bytes`
+ * are what it sends, in milliseconds between roster reports (0: none) and noise
+ * bytes per field. Returns how long the match lasted, up to `limit`. */
+static u32 quiet_match(u16 start,u8 phase,u8 answer,u16 beat,u8 noise,u32 limit){
+    u8 out[4],q[26],n,asked=0;u16 next=beat;
+    reset(1,1);roster(1,phase,7);net.sent=clock_ms=start;wire_head=wire_tail=0;
+    for(u32 t=0;t<limit;t+=17){
+        game_service((u16)(start+t),t&BTN_RIGHT);
+        if(jnb_un_stage==JNB_NET_ERROR){
+            assert(jnb_un_error==1 && !jnb_un_active && !run && net.serial.phase==UM_FAULT);
+            return t;
+        }
+        assert(jnb_un_stage==(phase==2?JNB_NET_PLAY:JNB_NET_SYNC));
+        while((n=(u8)game_request(q))!=0)if(q[0]==UM_REQUEST){
+            assert(n==4 && q[2]==UM_SNAPSHOT_STREAM && q[3]==1);
+            if(answer && !asked){u8 ok[3]={q[1],UM_OK,0};un_send(UM_REPLY,ok,2);asked=1;}
+        }
+        if(beat && t>=next){
+            u8 v[13]={7,0,255,1,0,phase,0};un_send(UN_SNAPSHOT_FRAME,v,13);next=(u16)(next+beat);
+        }
+        for(u8 i=0;i<noise;i++)un_put((u8)(t*7u+i*29u));
+        (void)JnbUzeNet_Field(0,out);
+    }
+    assert(net.stream);
+    return limit;
+}
+/* The module reports at least once a second while a stream runs. Like the
+ * console with its menu open, this build makes no chat requests, so nothing
+ * but the stream itself can show that the module is gone. */
+static void silent_module(void){
+    static const u16 starts[3]={0,40000u,63000u}; /* the clock wraps at 65,536 */
+    for(u8 i=0;i<3;i++)for(u8 phase=1;phase<=2;phase++){
+        u32 t=quiet_match(starts[i],phase,1,0,0,20000);
+        assert(t>5000 && t<5100);                       /* silent from the start */
+        t=quiet_match(starts[i],phase,1,0,9,20000);
+        assert(t>5000 && t<5100);                       /* only line noise */
+        t=quiet_match(starts[i],phase,0,0,0,20000);
+        assert(t>5000 && t<5100);                       /* request never answered */
+        assert(quiet_match(starts[i],phase,1,1000,0,60000)==60000); /* nobody moves */
+        assert(quiet_match(starts[i],phase,1,4000,0,60000)==60000); /* and reports get lost */
+    }
+    /* It can go quiet later, too, and START connects from scratch. */
+    (void)quiet_match(0,2,1,1000,0,30000);
+    u32 t=30000;u8 q[26];
+    while(jnb_un_stage==JNB_NET_PLAY && t<50000){
+        t+=17;game_service((u16)t,0);
+        while(game_request(q)){}
+    }
+    assert(jnb_un_stage==JNB_NET_ERROR && t>33900 && t<35100);
+    game_service((u16)(t+17),BTN_START);
+    assert(jnb_un_stage==JNB_NET_CONNECT && jnb_un_active && !net.stream && net.serial.phase!=UM_READY);
 }
 int main(void){
     u8 out[4],record[11],state[8];
@@ -192,11 +248,12 @@ int main(void){
     net.slot=UM_LOW_ACK;net.serial.phase=UM_FAULT;
     game_service(11000,0);
     assert(jnb_un_stage==JNB_NET_ERROR && !jnb_un_active);
+    silent_module();
     /* Local play keeps bot physics; title selection never starts UART. */
     JnbUzeNet_Title();JnbUzeNet_Service(BTN_START);
     assert(!jnb_un_active && jnb_un_stage==JNB_NET_PLAY && JnbStepGame());
     assert(bot_enabled==14);
-    puts("PASS equal authority, UN_SET_BAUD(cap 12), UM_LOW_ACK retry, UM_STATUS_TEXT v2, reuse, local fallback");
+    puts("PASS equal authority, UN_SET_BAUD(cap 12), UM_LOW_ACK retry, UM_STATUS_TEXT v2, reuse, silent module, local fallback");
     return 0;
 }
 #endif
