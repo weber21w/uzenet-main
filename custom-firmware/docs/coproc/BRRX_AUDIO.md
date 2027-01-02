@@ -3,7 +3,7 @@
 **Bit Rate Reduction X (`BRRX`)** generalizes the Super NES SPC700 **BRR** block-adaptive predictive audio architecture across **1, 2, 3, and 4 bits per sample** (`BRR1`, `BRR2`, `BRR3`, `BRR4`) for the ATmega644 Uzebox console and the UzeNet ESP8266/ESP32-C3 Coprocessor.
 
 > [!IMPORTANT]
-> **Implementation Status**: **`BRR4` ships in production today** across three formats — SNES 16-bit `COPROC_APU_SRC_BRR4 (10)`, native 8-bit Q6 `COPROC_APU_OUT_MONO_BRR4_8 (7)` (used by *Adventures of Lolo* at `31.468 kHz`), and zero-LUT no-clamp `COPROC_APU_OUT_MONO_BRR4 (8)` / `BRR4-f01` (used by *Toorum's Quest* and *Uzesweeper* at `31.468 kHz`), plus buffered SNES `BRR4` in *Bad Apple* (`BA5H`). **`BRR1`, `BRR2`, `BRR3`, and the 6-bit-step `BRR4-8` refinement are design specifications and developer proposals** documented here to guide upcoming firmware, AVR mixer, UzeNet Radio, and UzeMic work.
+> **Implementation Status**: **`BRR4` ships in production in the APU** across SNES 16-bit `COPROC_APU_SRC_BRR4 (10)`, native 8-bit Q6 `COPROC_APU_OUT_MONO_BRR4_8 (7)` (*Adventures of Lolo* at `31.468 kHz`), and zero-LUT no-clamp `COPROC_APU_OUT_MONO_BRR4 (8)` / `BRR4-f01` (*Toorum's Quest* and *Uzesweeper* at `31.468 kHz`), plus buffered SNES `BRR4` in *Bad Apple* (`BA5H`). **`BRR2`, `BRR3`, and `BRR2_F01` now ship in UzeMic and the UzeNet Voice Coprocessor** (`UN_VOICE_CODEC_BRR2 = 5`, `UN_VOICE_CODEC_BRR3 = 6`, `UN_VOICE_CODEC_BRR2_F01 = 7` in `un_voice_core.c`/`h`, `UZEMIC_CFG_BRR2 = 0x40` / `UZEMIC_FLAG_BRR2 = 0x80` in `uzemic_protocol.h`, `cu_mic.c`, and `uzemic_attiny85.c`, plus `uvc_fill_game_open_brr()` / `uvc_rx_byte_brr()` in `uzenet_voice_client.h`). **`BRR1`, APU `BRR2`/`BRR3` output & sample-bank codecs, UzeNet Radio `BRRX`, and the 6-bit-step `BRR4-8` refinement remain design proposals.**
 
 ---
 
@@ -36,10 +36,10 @@ Every standard `BRRX` block encodes **16 samples** into `1 + 2X` bytes. Two opti
 | Format | Bits / Sample (`X`) | Samples / Block | Bytes / Block | Effective `bps` | Ratio vs PCM8 | `15,734 Hz` Rate | `15.7 kHz` B / Field (avg / burst) | `31.4 kHz` B / Field (avg / burst) | `128 KiB` SPI RAM (`15.7 kHz`) | `4 MiB` ESP Flash (`15.7 kHz`) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | **`PCM8` (raw)** | `8` | `1` | `1` | `8.00` | `1.00:1` | `15.37 KiB/s` | `262` / `262` | `524` / `524` | `8.3 s` | `4.4 min` |
-| **`BRR4`** *(shipped)* | `4` | `16` | `9` | `4.50` | `1.78:1` | `8.64 KiB/s` | `147.4` / `153` | `294.8` / `297` | `14.8 s` | `7.9 min` |
-| **`BRR3`** *(proposed)* | `3` | `16` | `7` | `3.50` | `2.29:1` | `6.72 KiB/s` | `114.6` / `119` | `229.3` / `231` | `19.0 s` | `10.2 min` |
+| **`BRR4`** *(shipped: APU)* | `4` | `16` | `9` | `4.50` | `1.78:1` | `8.64 KiB/s` | `147.4` / `153` | `294.8` / `297` | `14.8 s` | `7.9 min` |
+| **`BRR3`** *(shipped: Voice; proposed: APU)* | `3` | `16` | `7` | `3.50` | `2.29:1` | `6.72 KiB/s` | `114.6` / `119` | `229.3` / `231` | `19.0 s` | `10.2 min` |
 | **`BRR3-8`** *(opt. pow2)* | `3` | `8` | `4` | `4.00` | `2.00:1` | `7.68 KiB/s` | `131.0` / `132` | `262.0` / `264` | `16.7 s` | `8.9 min` |
-| **`BRR2`** *(proposed)* | `2` | `16` | `5` | `2.50` | `3.20:1` | `4.80 KiB/s` | `81.9` / `85` | `163.8` / `165` | `26.7 s` | `14.2 min` |
+| **`BRR2`** *(shipped: UzeMic & Voice; proposed: APU)* | `2` | `16` | `5` | `2.50` | `3.20:1` | `4.80 KiB/s` | `81.9` / `85` | `163.8` / `165` | `26.7 s` | `14.2 min` |
 | **`BRR1`** *(proposed)* | `1` | `16` | `3` | `1.50` | `5.33:1` | `2.88 KiB/s` | `49.1` / `51` | `98.3` / `99` | `44.4 s` | `23.7 min` |
 | **`BRR1-32`** *(opt. dense)* | `1` | `32` | `5` | `1.25` | `6.40:1` | `2.40 KiB/s` | `40.9` / `45` | `81.9` / `85` | `53.3 s` | `28.4 min` |
 
@@ -93,20 +93,20 @@ At **1, 2, and 3 bits**, `6 dB` jumps are far more damaging because there are on
 In framed streams (coprocessor UART, `BA5H`, UzeNet Radio, UzeMic) where container framing handles loops and end-of-stream, the `2` SNES flag bits can be reclaimed for the scale field:
 
 ```text
-Proposed BRRX-8 Header Byte (1 B):     [ S5 S4 S3 S2 S1 S0 | F1 F0 ]
+Shipped Voice/UzeMic BRR2/BRR3 Header: [ S5 S4 S3 S2 S1 S0 | F1 F0 ]
   bits 7..2 : 6-bit linear step (0..63); step == 0 => exact silence / pure IIR ring-down
-  bits 1..0 : filter index (0..3 => f0, f1, f2, f3)
+  bits 1..0 : filter index (0..3 => f0, f1, f2, f3; BRR2_F01 & UzeMic restrict to 0..1)
 
-Proposed BRRX-f01 Header Byte (1 B):   [ S5 S4 S3 S2 S1 S0 | F0 | R ]
+Proposed Standalone BRRX-f01 Header:   [ S5 S4 S3 S2 S1 S0 | F0 | R ]
   bits 7..2 : 6-bit linear step (0..63); step == 0 => exact silence / pure IIR ring-down
   bit  1    : filter select (0 => f0 raw, 1 => f1 15/16 leaky integrator)
   bit  0    : reserved / optional loop or end marker (0 in streams)
 
-Shipped BRR4-f01 Header (format 8):    [ S4 S3 S2 S1 S0 | 0 | F0 | 0 ]
+Shipped APU BRR4-f01 Header (fmt 8):   [ S4 S3 S2 S1 S0 | 0 | F0 | 0 ]
   bits 7..3 : 5-bit step_q1 (1..31, step = step_q1 / 2)
   bit  1    : filter select (0 => f0, 1 => f1)
 
-Shipped BRR4-8 Header (format 7):      [ 0 | step4 (0x04..0x40) | F1 F0 ]
+Shipped APU BRR4-8 Header (fmt 7):     [ 0 | step4 (0x04..0x40) | F1 F0 ]
   bits 6..2 : one-hot power-of-2 step4 in {0x04,0x08,0x10,0x20,0x40} (step = 1..16)
   bits 1..0 : filter index (0..3)
 ```
@@ -333,15 +333,19 @@ For SPI RAM or SD-streaming games where HSYNC must never touch the SPI bus (for 
 
 ## 5. UzeNet Coprocessor Uses & Protocol Roadmap
 
-### What Ships Today in the Coprocessor (`custom-firmware/`)
+### What Ships Today in the Coprocessor & UzeMic (`custom-firmware/` & `cuzebox-ex`)
 
-See [COPROC_AUDIO.md](COPROC_AUDIO.md) and [uzenet_coproc.h](../../include/uzenet_coproc.h) for full opcode structs. Currently deployed `BRR4` support:
+See [COPROC_AUDIO.md](COPROC_AUDIO.md), [uzenet_coproc.h](../../include/uzenet_coproc.h), and [un_voice_core.h](../../include/un_voice_core.h) for full opcode structs. Currently deployed `BRRX` support:
 
-| Role | Enum / Constant | Details | ESP8266 Silicon Cost (`160 MHz`) |
+| Role | Enum / Constant | Details | Cost / Footprint |
 |---|---|---|---|
-| **Voice Sample Input** | `COPROC_APU_SRC_BRR4 = 10` | SNES 16-bit `9 B / 16 sm` blocks from arena or `4 MiB` ESP Flash with Gaussian interpolation, ADSR, echo | `192 cy/sm` (`COPROC_CYC_APU_V_BRR4_G4_SM`) |
-| **APU Stream Output (4-Filter Q6)** | `COPROC_APU_OUT_MONO_BRR4_8 = 7` | Native 8-bit Q6 `9 B / 16 sm` stream; Xtensa LX106 asm `un_asm_apu_enc_brr4_8_block` (zero flash traps, `mul16s`) | `360 cy/sm` (`~1.18 ms` / `524` sm @ `31.4 kHz`) |
-| **APU Stream Output (Zero-LUT f01)** | `COPROC_APU_OUT_MONO_BRR4 = 8` | Overflow-free 2-filter `9 B / 16 sm` stream; Xtensa LX106 asm `un_asm_apu_enc_brr4_f01_block` (zero div, reciprocal LUT) | `380 cy/sm` (`~1.24 ms` / `524` sm @ `31.4 kHz`) |
+| **APU Voice Sample Input** | `COPROC_APU_SRC_BRR4 = 10` | SNES 16-bit `9 B / 16 sm` blocks from arena or `4 MiB` ESP Flash with Gaussian interpolation, ADSR, echo | `192 cy/sm` ESP8266 (`COPROC_CYC_APU_V_BRR4_G4_SM`) |
+| **APU Stream Output (4-Filter Q6)** | `COPROC_APU_OUT_MONO_BRR4_8 = 7` | Native 8-bit Q6 `9 B / 16 sm` stream; Xtensa LX106 asm `un_asm_apu_enc_brr4_8_block` (zero flash traps, `mul16s`) | `360 cy/sm` ESP8266 (`~1.18 ms` / `524` sm @ `31.4 kHz`) |
+| **APU Stream Output (Zero-LUT f01)** | `COPROC_APU_OUT_MONO_BRR4 = 8` | Overflow-free 2-filter `9 B / 16 sm` stream; Xtensa LX106 asm `un_asm_apu_enc_brr4_f01_block` (zero div, reciprocal LUT) | `380 cy/sm` ESP8266 (`~1.24 ms` / `524` sm @ `31.4 kHz`) |
+| **Voice Core `BRR2` (4-Filter Q6)** | `UN_VOICE_CODEC_BRR2 = 5` | `5 B / 16 sm` (`2.50 bps`) selectable on UART UL, UART DL, UDP/UV3, and `VOICE_CLIP`; wire-compatible with UzeMic `BRR2-f01` | `310 / 42 cy/sm` ESP enc / dec (`COPROC_CYC_UV_BRR2_*`) |
+| **Voice Core `BRR3` (4-Filter Q6)** | `UN_VOICE_CODEC_BRR3 = 6` | `7 B / 16 sm` (`3.50 bps`, 2+1 bitplane split) selectable on UART UL, UART DL, UDP/UV3, and `VOICE_CLIP` | `410 / 48 cy/sm` ESP enc / dec (`COPROC_CYC_UV_BRR3_*`) |
+| **Voice Core `BRR2-f01` (No-Clamp)** | `UN_VOICE_CODEC_BRR2_F01 = 7` | `5 B / 16 sm` (`2.50 bps`, `f0`/`f1`, encoder-guaranteed zero int8 overflow for zero-clamp AVR downlink decode) | `310 / 42 cy/sm` ESP enc / dec; `0 B` AVR LUT |
+| **UzeMic ATtiny85 & CUzeboxEX `BRR2`** | `UZEMIC_CFG_BRR2 = 0x40` / `UZEMIC_FLAG_BRR2 = 0x80` | Selectable UzeBus mic codec (`5 B / 16 sm`, `<= 70 B` = `14` whole blocks/read) via `uzemic_brr2_encode_block_f01()` | ATtiny85 total: `2,982 B` Flash (`36.4%`), `315 B` SRAM (`61.5%`) |
 
 ---
 
@@ -394,12 +398,21 @@ This is a classic asymmetric hardware trade-off across the **three hops** of Uze
 2. **At `7,867 Hz`, `BRR2-8` is a game-changer for ESP8266 UDP & UART downlink**: Look across the table — **`7,867 Hz` `BRR2-8` (`19.7 kbps`, `40–45 B/fr`, `20.33 dB` SNR)** delivers **double the acoustic bandwidth** (clear `"s"`, `"f"`, `"t"`, `"sh"` consonants) and **`+6.0 dB` higher SNR** than `3,933 Hz` `IMA4` (`15.7 kbps`, `33 B/fr`, `14.33 dB`) for nearly the same network bitrate — and shrinks `7.8 kHz` UART downlink by **`3.3×`** compared to raw `PCM8` (`131 B/fr`).
 3. **ATtiny85 UzeMic hardware constraint (uplink hop)**: The ATtiny85 has **no hardware `MUL`**, `512 B` SRAM, and `8 KiB` Flash. Full 4-filter closed-loop `BRR2-8` search is too heavy for an 8 MHz ATtiny85, and naive power-of-2 shift-only `BRR2-f01` drops to `12.82 dB` at `7.8 kHz` (`-9.5 dB` below `IMA4`). However, `IMA4` runs in a tiny zero-`MUL`, zero-lookahead ADC ISR (`66 B/fr` @ `7.8 kHz` — still under `72 B`). If an ATtiny85 BRR2 mode is added later, use a **compact 16-entry quarter-octave step LUT** (`3*step = step + (step<<1)`, zero `MUL`, `16 B` ring buffer = `2.0 ms` lookahead at `7.8 kHz`) to recover the fine-step SNR while cutting VBlank UzeBus bit-bang time by `~39%` (`40 B` vs `66 B`).
 
-#### Recommended Voice Codec Palette (`UN_VOICE_UART_CODEC(ul, dl)` + `net_codec`)
+#### Implemented UzeMic & Voice Coprocessor `BRR2` / `BRR3` Specification
 
-- **Uplink (`ATtiny85 → AVR → ESP8266`)**: Keep **`IMA4`** as the default (zero lookahead, universal compatibility, `22.4 dB` @ `7.8 kHz`), with optional **`BRR2-f01` (fine-step)** when VBlank UzeBus bit-bang cycles are tight at `7.8 kHz` (or experimental `15.7 kHz` voice).
-- **Network UDP (`ESP8266 ↔ Room/Peer`)**: Default **`BRR2-8` @ `7,867 Hz`** (`19.7 kbps`, `20.3 dB` SNR, clean per-block resync on packet loss) or **`BRR3-8` @ `7,867 Hz`** (`27.5 kbps`, `27.2 dB` high-clarity mode), keeping **`IMA4`** and **`ULAW8`** for legacy peers and SIP/WebRTC gateways.
-- **Downlink (`ESP8266 → AVR`) — Zero-AVR-Decode Option**: Select **`PCM8`** when the game has free UART budget and wants zero AVR decode cycles (`uvc_state_t` in `uzenet_voice_client.h`), or **`COPROC_VA_FLAG_PREMIX` (`0x7E`)** when the game already streams APU `BRR4`/`BRRX` (ESP8266 mixes remote talkers into the APU bus *before* encoding for `0` extra UART bytes and `0` extra AVR cycles).
-- **Downlink (`ESP8266 → AVR`) — Compact `7.8 kHz` Option**: Select **`BRR2-f01` / `BRR2-8`** (`40 B/fr` @ `7.8 kHz`) or **`BRR3-f01`** (`56 B/fr` @ `7.8 kHz`) when a native-AVR-sound game wants crisp `7.8 kHz` voice over a tight UART budget (decoding only once every 2nd scanline in HSYNC or in `< 2` scanlines of VBlank).
+UzeMic and the UzeNet Voice Coprocessor now implement selectable asymmetric codecs across all three hops (`UN_VOICE_UART_CODEC(ul, dl)` and `net_codec` in `un_voice_core.h`, plus `UZEMIC_CMD_CONFIG` in `uzemic_protocol.h`):
+
+- **Unified Block Wire Format (`un_voice_brrx_enc_block` / `un_voice_brrx_dec_block` & `uzemic_protocol.h`)**: Header byte `[ step_6bit (bits 7..2) | filt_2bit (bits 1..0) ]` with `step ∈ 0..63` (`0` = silence / pure IIR ring-down) and exact integer floor predictors `f0 = 0`, `f1 = s1 - floor(s1/16)`, `f2 = floor((122*s1 - 60*s2)/64)`, `f3 = floor((115*s1 - 52*s2)/64)`.
+- **Symmetric Mid-Riser Deltas**: `BRR2` (`5 B / 16 sm`, `2.50 bps`) computes `d1 = (step + 1) >> 1` and `d3 = step + d1` (zero `MUL`), mapping codes `0..3` to `{-d3, -d1, +d1, +d3}` packed `4` samples/byte LSB-first in bytes `1..4`. `BRR3` (`7 B / 16 sm`, `3.50 bps`) computes `d(m) = (m*step + 2) >> 2` for `m ∈ {1, 3, 5, 7}`, mapping codes `0..7` to `{-d7..-d1, +d1..+d7}` with the 2+1 bitplane split (bytes `1..4` = low 2 bits LSB-first, bytes `5..6` = MSB bit 2 LSB-first).
+- **UzeMic ATtiny85 & CUzeboxEX (`UZEMIC_CFG_BRR2 = 0x40`, `UZEMIC_FLAG_BRR2 = 0x80`)**: Configuring `UZEMIC_CMD_CONFIG` with `UZEMIC_CFG_BRR2` switches the microphone peripheral to `uzemic_brr2_encode_block_f01()` (zero-`MUL`, zero-divide L1 block search over `f0`/`f1` and a `16`-entry quarter-octave `PROGMEM` LUT `{0,1,2,3,4,5,7,9,12,16,21,27,35,45,55,63}`). On ATtiny85 (`2,982 B` Flash / `315 B` SRAM), `ADC_vect` double-buffers `16`-sample blocks for foreground encoding while `PCINT0_vect` + `USI_OVF_vect` service UzeBus transactions in hardware interrupts (`~2 µs`), emitting strictly whole `5`-byte blocks up to `UZEMIC_BRR2_MAX_BURST = 70 B` (`14` blocks) and dropping whole `5`-byte blocks on overflow.
+- **Voice Core Transport & UV3 Compatibility (`un_voice_core.c`)**: UDP `'UV'` and piggybacked `UV3` voice records carry `codec ∈ {5, 6, 7}` in `meta & 0x07`, seed initial `(s1, s2)` in `pkt[10]` and `pkt[11]` (`pkt[12] = 0`), and keep 2-frame bundles (`80 B` `BRR2`, `112 B` `BRR3` at `7,867 Hz`) well inside `UV3_VOICE_MAX_AUDIO = 144 B` with zero relay changes. Uplink UART decoding buffers partial splits across ticks (`ul_brr_frag[7]`), `UN_VOICE_TX_HAS_STATE` accepts `{s1, s2, 0}`, `UN_VOICE_RX_AUTO` tracks exact fractional block remainder (`dl_brr_frac` — `491` blocks / `7,856` sm over `60` frames at `131` sm/fr with zero drift), and `COPROC_CMD_VOICE_CLIP` supports looping `BRR2`/`BRR3` ESP Flash clips.
+- **AVR Client Helpers (`uzenet_voice_client.h`)**: Games opting into compressed `BRR2`, `BRR2_F01`, or `BRR3` downlink can call `uvc_fill_game_open_brr()` to configure any `(ul_codec, dl_codec, net_codec, sample_div)` combination and `uvc_rx_byte_brr()` (with `11`-byte `uvc_brr_rx_t` state, `0 B` if unused) to decode incoming `0xA6` `VOICE_TICK` blocks straight into `uvc_state_t.ring[]`.
+
+#### Recommended Voice Codec Profiles (`UN_VOICE_UART_CODEC(ul, dl)` + `net_codec`)
+
+- **Default Low-RAM `3.9 kHz` (`uvc_fill_game_open`)**: `IMA4` UL (`33 B/fr`) + `IMA4` UDP + `PCM8` DL (`66 B/fr`, zero AVR decode). Keeps `IMA4` at `3,933 Hz` where `BRR2` loses SNR due to low sample correlation.
+- **Balanced `7.8 kHz` Clear Voice (Recommended)**: `IMA4` UL (`66 B/fr`, zero lookahead, `22.4 dB`) or `BRR2` UL (`40 B/fr`, `~39%` less UzeBus time) + **`BRR2` UDP (`19.7 kbps`, `20.3 dB`)** + **`PCM8` DL** (zero AVR decode) or **`BRR2_F01` DL (`40 B/fr`, zero-LUT/zero-clamp AVR decode)** — or `COPROC_VA_FLAG_PREMIX (0x7E)` when streaming APU audio.
+- **High-Clarity `7.8 kHz` Voice**: `IMA4` or `BRR2` UL + **`BRR3` UDP (`27.5 kbps`, `27.2 dB`)** + `PCM8` or **`BRR3` DL (`56 B/fr`)**, keeping `IMA4` and `ULAW8` available for legacy peers and SIP/WebRTC gateways.
 
 ---
 
