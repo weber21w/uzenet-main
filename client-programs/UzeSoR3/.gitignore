@@ -1,0 +1,9 @@
+src/*.o
+UZESOR3.elf
+UZESOR3.hex
+build/UZESOR3.bin
+!build/SOR3DATA.BIN
+!UZESOR3.UZE
+tools/__pycache__/
+out/
+stage_rom/

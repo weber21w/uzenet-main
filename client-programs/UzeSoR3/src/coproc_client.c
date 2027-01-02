@@ -1,0 +1,1059 @@
+/*
+ * coproc_client.c - UzeNet ESP8266 Coprocessor + 128 KiB SPI RAM + SD Packrom
+ *                   Dependency -> ESP8266 FLASH_SLOT Cache + APU driver for UzeSoR3.
+ *
+ * Boot flow (single-file UZESOR3.UZE with Packrom dependency=SOR3DATA.BIN):
+ *   1. Open ESP8266 Coprocessor in offline max-DRAM mode (COPROC_OPEN_FLAG_OFFLINE_MAX_DRAM)
+ *      at 3.58 Mbaud (falling back to 1.79 Mbaud) with a 27 KiB Arena.
+ *   2. Query COPROC_CMD_FLASH_SLOT OPEN("UZSOR301", SOR3_PACK_BYTES, SOR3_PACK_CRC32):
+ *      - ST_HIT:  Pack already cached in 4 MiB ESP8266 Flash -> instant boot, 0 SD reads!
+ *      - ST_MISS: Read sectors 121..121+SOR3_PACK_SECTORS-1 from UZESOR3.UZE on SD via
+ *                 bootlib.s (reusing g_audio_ring[0..511] as sector buffer -> 0 B extra SRAM!),
+ *                 stream to ESP8266 Flash via FLASH_WRITE, and verify CRC32 with COMMIT!
+ *   3. Configure 144x96 PACKED_4BPP + KEEP_PREV framebuffer & 8-voice APU (4 UZM1 + 4 PCM8 SFX).
+ *   4. Register all 8 authentic SoR3 PCM8 combat SFX directly in ESP8266 Flash (0 B Arena DRAM!)
+ *      and mount the 4-song Genesis industrial-techno UZM1 soundtrack from Flash.
+ */
+#include "coproc_client.h"
+#include "sor3_pack_meta.h"
+#include "bootlib.h"
+#include <avr/io.h>
+#include <avr/interrupt.h>
+#include <avr/pgmspace.h>
+#include <string.h>
+#include "un_coproc_boot.h"
+
+#define SPIRAM_CS_PORT   PORTA
+#define SPIRAM_CS_DDR    DDRA
+#define SPIRAM_CS_BIT    4
+#define SD_CS_PORT       PORTD
+#define SD_CS_DDR        DDRD
+#define SD_CS_BIT        6
+
+#define UCP_SYNC         0xA5u
+#define UCP_SHORT        0xA6u
+#define UCP_FLAG_NO_ACK  0x01u
+#define UCP_FLAG_NO_CRC  0x04u
+
+#ifndef COPROC_OPEN_FLAG_OFFLINE_MAX_DRAM
+#define COPROC_OPEN_FLAG_OFFLINE_MAX_DRAM (1u << 4)
+#endif
+
+#define CMD_PING            0x01u
+#define CMD_ARENA_RESET     0x02u
+#define CMD_ARENA_LOAD      0x03u
+#define CMD_FB_CONFIG       0x20u
+#define CMD_FB_DRAW         0x21u
+#define CMD_FB_READ_LINES   0x22u
+#define CMD_FLASH_WRITE     0x51u
+#define CMD_FLASH_LOAD      0x52u
+#define CMD_FLASH_SLOT      0x53u
+#define CMD_APU_CONFIG      0x78u
+#define CMD_APU_WRITE       0x79u
+#define CMD_APU_RENDER      0x7Au
+#define CMD_APU_SAMPLE_MAP  0x7Bu
+
+#define RSP_PONG            0x81u
+#define RSP_ACK             0x82u
+#define RSP_FB_LINES        0xA0u
+#define RSP_FLASH_SLOT      0xD1u
+#define RSP_APU_PCM         0xF0u
+
+#define FB_FMT_4BPP         0x03u
+#define FB_PACK_RLE         0x01u
+#define FB_PACK_DIRTY_RLE   0x05u
+#define FB_FLAG_KEEP_PREV   (1u << 4)
+#define FB_FLAG_PACK4       (1u << 6)
+
+/* ---- Shared ISR globals (256B aligned tables for video_4bpp.S) ---- */
+volatile uint16_t g_scanline = 0;
+volatile uint8_t  g_video_enable = 0;
+volatile uint8_t  g_audio_enable = 0;
+volatile uint8_t  g_sd_pacing = 0;
+uint8_t           g_jitter_base = 255;
+volatile uint8_t  g_fb_front_idx = 0;
+volatile uint8_t  g_wr_row_ready = 0;
+volatile uint8_t  g_wr_row_y = 0;
+volatile uint8_t  g_uart_rx_head = 0;
+volatile uint16_t g_audio_rpos = 0;
+volatile uint16_t g_audio_wpos = 0;
+volatile uint8_t  g_vblank_flag = 0;
+volatile uint8_t  g_vb_start_cnt = 0;
+volatile uint16_t g_frame_counter = 0;
+
+uint8_t g_pal_hi[256]      __attribute__((aligned(256)));
+uint8_t g_uart_rx_buf[256] __attribute__((aligned(256)));
+uint8_t g_row_io[128];
+uint8_t g_audio_ring[AUDIO_RING_SIZE];
+
+uint8_t g_uart_rx_tail = 0;
+uint8_t g_boot_err = 0;
+
+extern uint8_t rle_decode_row_asm(uint8_t *dst_stride2, uint16_t *rem_ptr);
+extern uint8_t rle_decode_to_spiram_asm(uint8_t y, uint16_t *rem_ptr);
+
+static uint8_t  g_seq = 1;
+static uint32_t g_flash_base = 0xFFFFFFFFUL;
+static uint8_t  g_adpcm_state = 0;
+static uint8_t  g_adpcm_accum = 128;
+static uint8_t  g_sfx_rr = 0;
+static uint8_t  g_fb_resync_frames = 2u;
+static uint8_t  g_prev_dirty[12] = {
+    0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu,
+    0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu
+};
+
+/* ---- ADPCM4_FAST16 zero-multiply SRAM LUT decoder ---- */
+static const uint8_t k_adpcm_mag_delta[128] = {
+      1,  1,  1,  1,  1,  1,  2,  2,
+      1,  1,  1,  2,  2,  3,  3,  4,
+      1,  1,  2,  3,  3,  4,  5,  6,
+      1,  2,  3,  4,  5,  6,  7,  8,
+      1,  2,  4,  5,  7,  8, 10, 11,
+      1,  3,  6,  8, 10, 12, 15, 17,
+      2,  5,  8, 11, 15, 18, 21, 24,
+      2,  7, 11, 16, 20, 25, 29, 34,
+      3,  9, 16, 22, 28, 34, 41, 47,
+      4, 13, 22, 31, 39, 48, 57, 66,
+      6, 18, 31, 43, 55, 67, 80, 92,
+      9, 26, 43, 60, 77, 94,111,127,
+     11, 33, 55, 77, 99,121,127,127,
+     13, 40, 66, 93,119,127,127,127,
+     15, 45, 75,105,127,127,127,127,
+     16, 48, 79,111,127,127,127,127,
+};
+static const int8_t k_adpcm_adj[8] = { -1, -1, -1, 0, 1, 2, 3, 4 };
+
+static inline uint8_t adpcm4_step(uint8_t code, uint8_t *st, uint8_t *acc) {
+    uint8_t mag = code & 7u;
+    uint8_t d = k_adpcm_mag_delta[((*st) << 3) | mag];
+    uint8_t a = *acc;
+    if (code & 8u) {
+        a = (a > d) ? (uint8_t)(a - d) : 0u;
+    } else {
+        uint8_t sum = (uint8_t)(a + d);
+        a = (sum < a) ? 255u : sum;
+    }
+    int8_t ns = (int8_t)(*st) + k_adpcm_adj[mag];
+    if (ns < 0) ns = 0;
+    else if (ns > 15) ns = 15;
+    *st = (uint8_t)ns;
+    *acc = a;
+    return a;
+}
+
+static inline uint8_t spi_xfer(uint8_t b) {
+    SPDR = b;
+    while (!(SPSR & (1 << SPIF))) { }
+    return SPDR;
+}
+
+void spiram_hw_init(void) {
+    SD_CS_DDR  |= (1 << SD_CS_BIT);
+    SD_CS_PORT |= (1 << SD_CS_BIT);
+
+    SPIRAM_CS_DDR  |= (1 << SPIRAM_CS_BIT);
+    SPIRAM_CS_PORT |= (1 << SPIRAM_CS_BIT);
+
+    DDRB  |= (1 << PB4) | (1 << PB5) | (1 << PB7);
+    DDRB  &= ~(1 << PB6);
+    PORTB |= (1 << PB4);
+
+    SPCR = (1 << SPE) | (1 << MSTR);
+    SPSR = (1 << SPI2X);
+
+    /* Sequential mode */
+    SPIRAM_CS_PORT &= ~(1 << SPIRAM_CS_BIT);
+    spi_xfer(0x01u);
+    spi_xfer(0x40u);
+    SPIRAM_CS_PORT |= (1 << SPIRAM_CS_BIT);
+
+    /* Clear both 8 KiB SPI RAM framebuffers (0x0000..0x3FFF) */
+    SPIRAM_CS_PORT &= ~(1 << SPIRAM_CS_BIT);
+    spi_xfer(0x02u);
+    spi_xfer(0x00u);
+    spi_xfer(0x00u);
+    spi_xfer(0x00u);
+    for (uint16_t i = 0; i < 16384u; i++) {
+        spi_xfer(0x00u);
+    }
+    SPIRAM_CS_PORT |= (1 << SPIRAM_CS_BIT);
+}
+
+void cp_set_palette_idx(uint8_t pal_idx) {
+    const uint8_t *src = g_sor3_palettes + (uint16_t)(pal_idx & 3u) * 16u;
+    uint8_t pal[16];
+    for (uint8_t i = 0; i < 16u; i++) pal[i] = pgm_read_byte(src + i);
+    for (uint16_t i = 0; i < 256u; i++) g_pal_hi[i] = pal[i >> 4];
+}
+
+void cp_force_full_redraw(void) {
+    g_fb_resync_frames = 2u;
+    memset(g_prev_dirty, 0xFFu, sizeof(g_prev_dirty));
+}
+
+/* ---- Lock-free VBlank checks (active scanlines 40..231) ----
+ * - in_safe_vblank_now(): safe to start a direct SPI RAM row write (14-line margin before 40)
+ * - in_any_blank_now():   any non-active line (232..261 or 0..38) where main() must drain UDR0!
+ * - in_early_vblank_now(): enough VBlank left for a 512 B chunk without spilling into active! */
+static inline uint8_t in_safe_vblank_now(void) {
+    uint8_t hi = *((volatile uint8_t *)&g_scanline + 1);
+    if (hi) return 1u;
+    uint8_t lo = *((volatile uint8_t *)&g_scanline);
+    return (lo >= 232u || lo <= 26u);
+}
+
+static inline uint8_t in_any_blank_now(void) {
+    uint8_t hi = *((volatile uint8_t *)&g_scanline + 1);
+    if (hi) return 1u;
+    uint8_t lo = *((volatile uint8_t *)&g_scanline);
+    return (lo >= 232u || lo < 40u);
+}
+
+uint8_t cp_in_safe_vblank(void) {
+    return in_safe_vblank_now();
+}
+
+static inline uint8_t in_early_vblank_now(void) {
+    uint8_t hi = *((volatile uint8_t *)&g_scanline + 1);
+    if (hi) return 0u;
+    uint8_t lo = *((volatile uint8_t *)&g_scanline);
+    return (lo >= 232u && lo <= 252u);
+}
+
+static inline void tx_u8(uint8_t b) {
+    while (!(UCSR0A & (1 << UDRE0))) { }
+    UDR0 = b;
+}
+
+static inline void uart_drain_vblank_inline(void) {
+    if (UCSR0A & (1 << RXC0)) {
+        uint8_t sreg = SREG;
+        cli();
+        if (UCSR0A & (1 << RXC0)) {
+            uint8_t h = g_uart_rx_head;
+            g_uart_rx_buf[h] = UDR0;
+            g_uart_rx_head = (uint8_t)(h + 1u);
+        }
+        SREG = sreg;
+    }
+}
+
+static inline uint8_t fast_rx_u8(uint8_t *out) {
+    uart_drain_vblank_inline();
+    uint8_t t = g_uart_rx_tail;
+    if (t != g_uart_rx_head) {
+        *out = g_uart_rx_buf[t];
+        g_uart_rx_tail = (uint8_t)(t + 1u);
+        return 1u;
+    }
+    uint16_t guard = 28000u;
+    while (t == g_uart_rx_head) {
+        if (UCSR0A & (1 << RXC0)) {
+            uint8_t sreg = SREG;
+            cli();
+            if (t != g_uart_rx_head) {
+                *out = g_uart_rx_buf[t];
+                g_uart_rx_tail = (uint8_t)(t + 1u);
+                SREG = sreg;
+                return 1u;
+            }
+            if (UCSR0A & (1 << RXC0)) {
+                *out = UDR0;
+                SREG = sreg;
+                return 1u;
+            }
+            SREG = sreg;
+        }
+        if (--guard == 0u) return 0u;
+    }
+    *out = g_uart_rx_buf[t];
+    g_uart_rx_tail = (uint8_t)(t + 1u);
+    return 1u;
+}
+
+static uint8_t rx_u8(uint8_t *out, uint16_t timeout_ticks) {
+    while (timeout_ticks--) {
+        uint16_t inner = 260u;
+        while (inner--) {
+            uint8_t t = g_uart_rx_tail;
+            if (t != g_uart_rx_head) {
+                *out = g_uart_rx_buf[t];
+                g_uart_rx_tail = (uint8_t)(t + 1u);
+                return 1u;
+            }
+            if (UCSR0A & (1 << RXC0)) {
+                uint8_t sreg = SREG;
+                cli();
+                if (t != g_uart_rx_head) {
+                    *out = g_uart_rx_buf[t];
+                    g_uart_rx_tail = (uint8_t)(t + 1u);
+                    SREG = sreg;
+                    return 1u;
+                }
+                if (UCSR0A & (1 << RXC0)) {
+                    *out = UDR0;
+                    SREG = sreg;
+                    return 1u;
+                }
+                SREG = sreg;
+            }
+        }
+    }
+    return 0u;
+}
+
+static void cp_send_short(uint8_t op, const uint8_t *payload, uint8_t len) {
+    tx_u8(UCP_SHORT);
+    tx_u8(op);
+    tx_u8(len);
+    for (uint8_t i = 0; i < len; i++) tx_u8(payload[i]);
+}
+
+static void cp_send_pkt(uint8_t op, uint8_t flags, const uint8_t *payload, uint16_t len) {
+    tx_u8(UCP_SYNC);
+    tx_u8(op);
+    tx_u8(g_seq++);
+    tx_u8((uint8_t)(flags | UCP_FLAG_NO_CRC));
+    tx_u8((uint8_t)(len & 0xFFu));
+    tx_u8((uint8_t)(len >> 8));
+    for (uint16_t i = 0; i < len; i++) tx_u8(payload[i]);
+}
+
+static void cp_send_pkt2(uint8_t op, uint8_t flags,
+                         const uint8_t *h, uint8_t hlen,
+                         const uint8_t *d, uint16_t dlen) {
+    uint16_t total = (uint16_t)hlen + dlen;
+    tx_u8(UCP_SYNC);
+    tx_u8(op);
+    tx_u8(g_seq++);
+    tx_u8((uint8_t)(flags | UCP_FLAG_NO_CRC));
+    tx_u8((uint8_t)(total & 0xFFu));
+    tx_u8((uint8_t)(total >> 8));
+    for (uint8_t i = 0; i < hlen; i++) tx_u8(h[i]);
+    for (uint16_t i = 0; i < dlen; i++) tx_u8(d[i]);
+}
+
+static uint8_t cp_recv_hdr(uint8_t *out_op, uint16_t *out_len, uint8_t *out_flags, uint16_t timeout) {
+    uint8_t b = 0;
+    for (uint16_t tries = 0; tries < 512u; tries++) {
+        if (!rx_u8(&b, timeout)) return 0u;
+        if (b == UCP_SYNC) {
+            uint8_t op, seq, fl, lo, hi;
+            if (!rx_u8(&op, timeout) || !rx_u8(&seq, timeout) || !rx_u8(&fl, timeout) ||
+                !rx_u8(&lo, timeout) || !rx_u8(&hi, timeout)) return 0u;
+            *out_op = op;
+            *out_flags = fl;
+            *out_len = (uint16_t)lo | ((uint16_t)hi << 8);
+            return 1u;
+        }
+        if (b == UCP_SHORT) {
+            uint8_t op, len8;
+            if (!rx_u8(&op, timeout) || !rx_u8(&len8, timeout)) return 0u;
+            *out_op = op;
+            *out_flags = UCP_FLAG_NO_CRC;
+            *out_len = len8;
+            return 1u;
+        }
+    }
+    return 0u;
+}
+
+static void cp_skip_bytes(uint16_t n, uint8_t flags) {
+    uint8_t b;
+    if (!(flags & UCP_FLAG_NO_CRC)) n++;
+    while (n--) {
+        if (!rx_u8(&b, 40u)) break;
+    }
+}
+
+static uint8_t cp_recv_exact(uint8_t *dst, uint16_t n, uint8_t flags) {
+    for (uint16_t i = 0; i < n; i++) {
+        if (!rx_u8(&dst[i], 100u)) return 0u;
+    }
+    if (!(flags & UCP_FLAG_NO_CRC)) {
+        uint8_t crc;
+        (void)rx_u8(&crc, 40u);
+    }
+    return 1u;
+}
+
+static uint8_t cp_wait_ack(uint16_t timeout) {
+    uint8_t op = 0, fl = 0;
+    uint16_t len = 0;
+    if (!cp_recv_hdr(&op, &len, &fl, timeout)) return 0u;
+    cp_skip_bytes(len, fl);
+    return (op == RSP_ACK) ? 1u : 0u;
+}
+
+/* ---- SD Card Packrom Dependency -> ESP8266 FLASH_SLOT Cache ---- */
+static uint8_t sd_open_pack_at_sector121(sdc_struct_t *sds) {
+    /* Hold SPI RAM CS HIGH so SD card owns SPI cleanly! */
+    SPIRAM_CS_DDR  |= (1 << SPIRAM_CS_BIT);
+    SPIRAM_CS_PORT |= (1 << SPIRAM_CS_BIT);
+
+    memset(sds, 0, sizeof(*sds));
+    sds->bufp = g_audio_ring; /* Reuse 512 B of audio ring during pre-audio boot! */
+    /* Pace CPU load (~75% ISR duty, matching active Uzebox kernel video) during FS_Init
+     * so resident Bootloader5 BL_SD_Init's 256-iter ACMD41 loop spans > 1,000 ms for
+     * FAST/NORMAL/SLOW SD cards while keeping SPI RAM completely untouched (g_video_enable=0)! */
+    g_sd_pacing = 1u;
+    sei();
+    uint8_t rc = FS_Init(sds);
+    cli();
+    g_sd_pacing = 0u;
+    if (rc != 0u) return 1u;
+
+    /* 1. Try canonical 8.3 name UZESOR3.UZE first */
+    uint32_t clus = FS_Find(sds,
+        ((uint16_t)'U' << 8) | 'Z',
+        ((uint16_t)'E' << 8) | 'S',
+        ((uint16_t)'O' << 8) | 'R',
+        ((uint16_t)'3' << 8) | ' ',
+        ((uint16_t)'U' << 8) | 'Z',
+        ((uint16_t)'E' << 8));
+
+    if (clus != 0UL) {
+        FS_Select_Cluster(sds, clus);
+        /* Seek to Packrom dependency offset: 512 + 61440 = 61,952 = sector 121! */
+        for (uint8_t s = 0; s < 121u; s++) {
+            if (FS_Next_Sector(sds) != 0u) { clus = 0UL; break; }
+        }
+        if (clus != 0UL && FS_Read_Sector(sds) == 0u &&
+            memcmp_P(sds->bufp, PSTR("SOR3PK01"), 8) == 0) {
+            return 0u;
+        }
+    }
+
+    /* 2. Fallback: scan root directory for ANY .UZE file carrying SOR3PK01 at sector 121! */
+    FS_Select_Root(sds);
+    for (uint8_t sec = 0; sec < 32u; sec++) {
+        if (sec > 0u && FS_Next_Sector(sds) != 0u) break;
+        if (FS_Read_Sector(sds) != 0u) break;
+        /* Copy 512B dir sector into g_audio_ring+512 so we can probe candidate files */
+        memcpy(g_audio_ring + 512u, sds->bufp, 512u);
+        for (uint8_t i = 0; i < 16u; i++) {
+            uint8_t *de = g_audio_ring + 512u + (uint16_t)i * 32u;
+            if (de[0] == 0x00u) return 2u;
+            if (de[0] == 0xE5u || (de[11] & 0x18u)) continue;
+            if (de[8] != 'U' || de[9] != 'Z' || de[10] != 'E') continue;
+            uint32_t c2 = FS_Get_File_Cluster(sds, de);
+            if (!c2) continue;
+            sdc_struct_t probe = *sds;
+            FS_Select_Cluster(&probe, c2);
+            uint8_t ok = 1u;
+            for (uint8_t s = 0; s < 121u; s++) {
+                if (FS_Next_Sector(&probe) != 0u) { ok = 0u; break; }
+            }
+            if (ok && FS_Read_Sector(&probe) == 0u &&
+                memcmp_P(probe.bufp, PSTR("SOR3PK01"), 8) == 0) {
+                *sds = probe;
+                return 0u;
+            }
+        }
+    }
+    return 3u;
+}
+
+static uint32_t cp_ensure_flash_pack(void) {
+    uint8_t open_req[20];
+    memset(open_req, 0, sizeof(open_req));
+    open_req[0] = 0u; /* COPROC_FSLOT_OP_OPEN */
+    memcpy_P(open_req + 4, PSTR("UZSOR301"), 8);
+    uint32_t plen = SOR3_PACK_BYTES;
+    uint32_t crc  = SOR3_PACK_CRC32;
+    open_req[12] = (uint8_t)(plen & 0xFFu);
+    open_req[13] = (uint8_t)((plen >> 8) & 0xFFu);
+    open_req[14] = (uint8_t)((plen >> 16) & 0xFFu);
+    open_req[15] = (uint8_t)((plen >> 24) & 0xFFu);
+    open_req[16] = (uint8_t)(crc & 0xFFu);
+    open_req[17] = (uint8_t)((crc >> 8) & 0xFFu);
+    open_req[18] = (uint8_t)((crc >> 16) & 0xFFu);
+    open_req[19] = (uint8_t)((crc >> 24) & 0xFFu);
+
+    cp_send_pkt(CMD_FLASH_SLOT, 0, open_req, 20);
+    uint8_t op = 0, fl = 0;
+    uint16_t len = 0;
+    uint8_t rsp[16];
+    if (!cp_recv_hdr(&op, &len, &fl, 160u) || op != RSP_FLASH_SLOT || len < 16u) {
+        if (len) cp_skip_bytes(len, fl);
+        g_boot_err = 10u;
+        return 0xFFFFFFFFUL;
+    }
+    if (!cp_recv_exact(rsp, 16u, fl)) { g_boot_err = 11u; return 0xFFFFFFFFUL; }
+
+    uint8_t status = rsp[0];
+    uint32_t foff = (uint32_t)rsp[4] | ((uint32_t)rsp[5] << 8) |
+                    ((uint32_t)rsp[6] << 16) | ((uint32_t)rsp[7] << 24);
+    if (status == 1u) {
+        return foff; /* ST_HIT: already cached in ESP8266 Flash! */
+    }
+    if (status != 2u) {
+        g_boot_err = (uint8_t)(20u + status);
+        return 0xFFFFFFFFUL;
+    }
+
+    /* ST_MISS: Open Packrom dependency on SD card and stream sectors to ESP Flash! */
+    sdc_struct_t sds;
+    uint8_t sd_rc = sd_open_pack_at_sector121(&sds);
+    if (sd_rc != 0u) {
+        g_boot_err = (uint8_t)(30u + sd_rc);
+        return 0xFFFFFFFFUL;
+    }
+
+    uint32_t woff = 0;
+    for (uint16_t sec = 0; sec < SOR3_PACK_SECTORS; sec++) {
+        if (sec > 0u) {
+            if (FS_Next_Sector(&sds) != 0u || FS_Read_Sector(&sds) != 0u) {
+                g_boot_err = 35u;
+                return 0xFFFFFFFFUL;
+            }
+        }
+        /* Stream 512B sector in two 256B FLASH_WRITE packets */
+        for (uint8_t half = 0; half < 2u; half++) {
+            uint32_t waddr = foff + woff;
+            uint8_t whdr[8] = {
+                (uint8_t)(waddr & 0xFFu),
+                (uint8_t)((waddr >> 8) & 0xFFu),
+                (uint8_t)((waddr >> 16) & 0xFFu),
+                (uint8_t)((waddr >> 24) & 0xFFu),
+                0x00u, 0x01u, /* 256 bytes */
+                0u, 0u
+            };
+            cp_send_pkt2(CMD_FLASH_WRITE, 0, whdr, 8, sds.bufp + (uint16_t)half * 256u, 256u);
+            if (!cp_wait_ack(160u)) { g_boot_err = 36u; return 0xFFFFFFFFUL; }
+            woff += 256u;
+        }
+    }
+
+    /* Release SD CS and restore max SPI speed for SPI RAM! */
+    SD_CS_PORT |= (1 << SD_CS_BIT);
+    SPI_Set_Max();
+
+    /* COMMIT and verify CRC32 inside ESP8266 Flash */
+    open_req[0] = 1u; /* COPROC_FSLOT_OP_COMMIT */
+    cp_send_pkt(CMD_FLASH_SLOT, 0, open_req, 20);
+    if (!cp_recv_hdr(&op, &len, &fl, 240u) || op != RSP_FLASH_SLOT || len < 16u) {
+        if (len) cp_skip_bytes(len, fl);
+        g_boot_err = 37u;
+        return 0xFFFFFFFFUL;
+    }
+    if (!cp_recv_exact(rsp, 16u, fl)) { g_boot_err = 38u; return 0xFFFFFFFFUL; }
+    if (rsp[0] != 5u) { g_boot_err = (uint8_t)(40u + rsp[0]); return 0xFFFFFFFFUL; }
+    return foff;
+}
+
+static void cp_flash_load_slot(uint8_t dst_slot, uint8_t buf_type,
+                               uint32_t pack_off, uint16_t byte_len) {
+    uint32_t addr = g_flash_base + pack_off;
+    uint8_t req[8] = {
+        (uint8_t)(addr & 0xFFu),
+        (uint8_t)((addr >> 8) & 0xFFu),
+        (uint8_t)((addr >> 16) & 0xFFu),
+        (uint8_t)((addr >> 24) & 0xFFu),
+        (uint8_t)(byte_len & 0xFFu),
+        (uint8_t)(byte_len >> 8),
+        dst_slot,
+        buf_type
+    };
+    cp_send_pkt(CMD_FLASH_LOAD, UCP_FLAG_NO_ACK, req, 8);
+}
+
+static uint32_t hero_pack_off(uint8_t hero_id) {
+    switch (hero_id & 3u) {
+        case 0u: return PK_OFF_HERO_AXEL;
+        case 1u: return PK_OFF_HERO_BLAZE;
+        case 2u: return PK_OFF_HERO_SKATE;
+        default: return PK_OFF_HERO_ZAN;
+    }
+}
+
+void cp_update_hud_slot(uint8_t row_idx, const char *str32) {
+    uint16_t off = (uint16_t)(row_idx & 3u) * 32u;
+    uint8_t pkt[6 + 32];
+    pkt[0] = SLOT_HUD_TEXT;
+    pkt[1] = 0x00u;
+    pkt[2] = (uint8_t)(off & 0xFFu);
+    pkt[3] = (uint8_t)(off >> 8);
+    pkt[4] = 128u;
+    pkt[5] = 0u;
+    memcpy(pkt + 6, str32, 32);
+    cp_send_pkt(CMD_ARENA_LOAD, UCP_FLAG_NO_ACK, pkt, sizeof(pkt));
+}
+
+static void cp_init_hud_slot(void) {
+    uint8_t blank[32];
+    memset(blank, ' ', sizeof(blank));
+    for (uint8_t r = 0; r < 4u; r++) cp_update_hud_slot(r, (const char *)blank);
+}
+
+void cp_load_title_assets(void) {
+    cp_service_audio();
+    cp_send_pkt(CMD_ARENA_RESET, UCP_FLAG_NO_ACK, NULL, 0);
+    cp_flash_load_slot(SLOT_TILES,     0x06u, PK_OFF_TILES_STG1,  (uint16_t)PK_LEN_TILES_STG1);
+    cp_flash_load_slot(SLOT_MAPS,      0x07u, PK_OFF_MAPS_STG1,   (uint16_t)PK_LEN_MAPS_STG1);
+    cp_flash_load_slot(SLOT_FONT,      0x00u, PK_OFF_FONT_4X6,    (uint16_t)PK_LEN_FONT_4X6);
+    cp_init_hud_slot();
+    cp_flash_load_slot(SLOT_PROPS,     0x06u, PK_OFF_PROPS_SHEET, (uint16_t)PK_LEN_PROPS_SHEET);
+    cp_flash_load_slot(SLOT_P1_SPR,    0x06u, PK_OFF_HERO_AXEL,   (uint16_t)PK_LEN_HERO_AXEL);
+    cp_flash_load_slot(SLOT_P2_SPR,    0x06u, PK_OFF_TITLE_LOGO,  (uint16_t)PK_LEN_TITLE_LOGO);
+    cp_flash_load_slot(SLOT_ENEMY_SPR, 0x06u, PK_OFF_HERO_BLAZE,  (uint16_t)PK_LEN_HERO_BLAZE);
+    cp_force_full_redraw();
+    cp_service_audio();
+}
+
+void cp_load_stage1_assets(uint8_t p1_hero, uint8_t p2_hero, uint8_t boss_mode) {
+    cp_service_audio();
+    cp_send_pkt(CMD_ARENA_RESET, UCP_FLAG_NO_ACK, NULL, 0);
+    cp_flash_load_slot(SLOT_TILES,    0x06u, PK_OFF_TILES_STG1,  (uint16_t)PK_LEN_TILES_STG1);
+    cp_flash_load_slot(SLOT_MAPS,     0x07u, PK_OFF_MAPS_STG1,   (uint16_t)PK_LEN_MAPS_STG1);
+    cp_flash_load_slot(SLOT_FONT,     0x00u, PK_OFF_FONT_4X6,    (uint16_t)PK_LEN_FONT_4X6);
+    cp_init_hud_slot();
+    cp_flash_load_slot(SLOT_PROPS,    0x06u, PK_OFF_PROPS_SHEET, (uint16_t)PK_LEN_PROPS_SHEET);
+    cp_flash_load_slot(SLOT_P1_SPR,   0x06u, hero_pack_off(p1_hero), (uint16_t)PK_LEN_HERO_AXEL);
+    cp_flash_load_slot(SLOT_P2_SPR,   0x06u, hero_pack_off(p2_hero), (uint16_t)PK_LEN_HERO_AXEL);
+    cp_flash_load_slot(SLOT_ENEMY_SPR, 0x06u,
+                       boss_mode ? PK_OFF_ENEMIES_BOSS : PK_OFF_ENEMIES_STG1,
+                       (uint16_t)PK_LEN_ENEMIES_STG1);
+    cp_force_full_redraw();
+    cp_service_audio();
+}
+
+void cp_swap_boss_enemies(uint8_t boss_mode) {
+    cp_service_audio();
+    /* Re-load SLOT_ENEMY_SPR in-place (exact same 7,616 B size -> 0 arena fragmentation!) */
+    cp_flash_load_slot(SLOT_ENEMY_SPR, 0x06u,
+                       boss_mode ? PK_OFF_ENEMIES_BOSS : PK_OFF_ENEMIES_STG1,
+                       (uint16_t)PK_LEN_ENEMIES_STG1);
+    cp_service_audio();
+}
+
+uint8_t cp_init_and_load_pack(void) {
+    /* 1. Open Coprocessor in Offline Max-DRAM mode (26.5 KiB arena = 27,136 B!)
+     *    1.79 Mbaud (160 cyc/byte -> 320-cycle AVR RX FIFO margin) guarantees ZERO
+     *    overruns across all 128px active scanlines while delivering locked 30.00 FPS! */
+    uint8_t br = ucp_boot_open_exact(UCP_BAUD_1790K, 27136u,
+                                     COPROC_OPEN_FLAG_OFFLINE_MAX_DRAM, NULL);
+    if (br != UCP_BOOT_OK) {
+        g_boot_err = br;
+        return 0u;
+    }
+
+    /* 2. Ensure SOR3DATA.BIN is cached in ESP8266 4 MiB FLASH_SLOT (streaming from SD on miss) */
+    g_flash_base = cp_ensure_flash_pack();
+    if (g_flash_base == 0xFFFFFFFFUL) return 0u;
+
+    /* 3. Configure internal 144x96 PACKED_4BPP + KEEP_PREV framebuffer (13,824 B on ESP!) */
+    uint8_t fbcfg[20];
+    memset(fbcfg, 0, sizeof(fbcfg));
+    fbcfg[0] = (uint8_t)(FB_W & 0xFFu); fbcfg[1] = (uint8_t)(FB_W >> 8);
+    fbcfg[2] = (uint8_t)(FB_H & 0xFFu); fbcfg[3] = (uint8_t)(FB_H >> 8);
+    fbcfg[4] = FB_FMT_4BPP;
+    fbcfg[5] = 0u;
+    fbcfg[6] = (uint8_t)(FB_FLAG_PACK4 | FB_FLAG_KEEP_PREV);
+    cp_send_pkt(CMD_FB_CONFIG, 0, fbcfg, sizeof(fbcfg));
+    if (!cp_wait_ack(120u)) { g_boot_err = 50u; return 0u; }
+
+    /* 4. Configure 8-voice ESP8266 APU (voices 0..3 = UZM1 music, 4..7 = SoR3 PCM8 SFX!) */
+    uint8_t apucfg[24];
+    memset(apucfg, 0, sizeof(apucfg));
+    apucfg[0]  = 8u;     /* num_voices */
+    apucfg[1]  = 0x02u;  /* COPROC_APU_FLAG_SOFT_CLIP */
+    apucfg[2]  = 2u;     /* COPROC_APU_OUT_MONO_ADPCM4_FAST16 */
+    apucfg[3]  = 1u;     /* oversample = 1x */
+    apucfg[4]  = 0x76u; apucfg[5] = 0x3Du; /* 15,734 Hz */
+    apucfg[12] = 60u;    /* tick_hz = 60 */
+    apucfg[14] = 230u;   /* master_vol */
+    apucfg[16] = 1u;     /* LP1 warm Genesis filter */
+    apucfg[17] = 195u;
+    apucfg[18] = 248u;
+    cp_send_pkt(CMD_APU_CONFIG, 0, apucfg, sizeof(apucfg));
+    if (!cp_wait_ack(120u)) { g_boot_err = 51u; return 0u; }
+
+    /* 5. Register all 8 authentic extracted SoR3 DPCM SFX in ESP8266 Flash (0 B DRAM!) */
+    uint8_t smap[2 + NUM_SOR3_SFX * 24];
+    memset(smap, 0, sizeof(smap));
+    smap[0] = NUM_SOR3_SFX;
+    for (uint8_t i = 0; i < NUM_SOR3_SFX; i++) {
+        uint8_t *e = smap + 2 + (uint16_t)i * 24u;
+        uint32_t soff = g_flash_base + pgm_read_dword(&g_sfx_off[i]);
+        uint16_t slen = pgm_read_word(&g_sfx_len[i]);
+        e[0] = i;               /* sample_id */
+        e[1] = 5u;              /* COPROC_APU_SRC_PCM8 */
+        e[2] = (uint8_t)(0x02u | 0x04u); /* UNSIGNED | FLASH */
+        e[3] = 0u;
+        e[4] = (uint8_t)(soff & 0xFFu);
+        e[5] = (uint8_t)((soff >> 8) & 0xFFu);
+        e[6] = (uint8_t)((soff >> 16) & 0xFFu);
+        e[7] = (uint8_t)((soff >> 24) & 0xFFu);
+        e[8] = (uint8_t)(slen & 0xFFu);
+        e[9] = (uint8_t)(slen >> 8);
+        e[16] = (uint8_t)(slen & 0xFFu); /* loop_end = slen */
+        e[17] = (uint8_t)(slen >> 8);
+        e[20] = (uint8_t)(7867u & 0xFFu); /* base_rate = 7867 Hz */
+        e[21] = (uint8_t)(7867u >> 8);
+    }
+    cp_send_pkt(CMD_APU_SAMPLE_MAP, UCP_FLAG_NO_ACK, smap, sizeof(smap));
+
+    /* 6. Mount 4-song UZM1 Genesis industrial-techno pack directly from ESP Flash! */
+    uint32_t mod_addr = g_flash_base + PK_OFF_UZM1_MUSIC;
+    uint8_t ml[12] = {
+        0x11u, /* COPROC_APU_W_MOD_LOAD */
+        0x07u, /* FLASH | AUTOPLAY | LOOP_SONG */
+        0u,
+        0u,    /* base_voice = 0 (voices 0..3) */
+        (uint8_t)(mod_addr & 0xFFu),
+        (uint8_t)((mod_addr >> 8) & 0xFFu),
+        (uint8_t)((mod_addr >> 16) & 0xFFu),
+        (uint8_t)((mod_addr >> 24) & 0xFFu),
+        SONG_TITLE,
+        1u,    /* INTERP_LINEAR */
+        205u,  /* music_vol */
+        0u
+    };
+    cp_send_pkt(CMD_APU_WRITE, UCP_FLAG_NO_ACK, ml, sizeof(ml));
+
+    /* 7. Load initial Title Screen assets from ESP Flash -> Arena! */
+    cp_load_title_assets();
+    cp_set_palette_idx(0u);
+
+    /* 8. Pre-fill audio ring buffer (2 full frames of cushion) and arm audio! */
+    memset(g_audio_ring, 128, sizeof(g_audio_ring));
+    g_audio_rpos = 0;
+    g_audio_wpos = 0;
+    g_adpcm_state = 0;
+    g_adpcm_accum = 128;
+    cp_service_audio();
+    cp_service_audio();
+    g_audio_enable = 1;
+
+    return 1u;
+}
+
+/* ---- Fast header receiver for active 30 FPS streaming ---- */
+static uint8_t cp_recv_hdr_fast(uint8_t *out_op, uint16_t *out_len, uint8_t *out_flags) {
+    uint8_t b = 0;
+    for (uint16_t tries = 0; tries < 256u; tries++) {
+        if (!fast_rx_u8(&b)) return 0u;
+        if (b == UCP_SYNC) {
+            uint8_t op, seq, fl, lo, hi;
+            if (!fast_rx_u8(&op) || !fast_rx_u8(&seq) || !fast_rx_u8(&fl) ||
+                !fast_rx_u8(&lo) || !fast_rx_u8(&hi)) return 0u;
+            *out_op = op;
+            *out_flags = fl;
+            *out_len = (uint16_t)lo | ((uint16_t)hi << 8);
+            return 1u;
+        }
+        if (b == UCP_SHORT) {
+            uint8_t op, len8;
+            if (!fast_rx_u8(&op) || !fast_rx_u8(&len8)) return 0u;
+            *out_op = op;
+            *out_flags = UCP_FLAG_NO_CRC;
+            *out_len = len8;
+            return 1u;
+        }
+    }
+    return 0u;
+}
+
+void cp_service_audio(void) {
+    uint16_t rp;
+    uint8_t sreg = SREG;
+    cli();
+    rp = g_audio_rpos;
+    SREG = sreg;
+    uint16_t used = (g_audio_wpos - rp) & AUDIO_RING_MASK;
+    uint16_t free_s = AUDIO_RING_MASK - used;
+    if (free_s < 280u) return;
+
+    uint16_t want = 262u;
+    uint8_t req[4] = { (uint8_t)(want & 0xFFu), (uint8_t)(want >> 8), 0xFFu, 0u };
+    cp_send_short(CMD_APU_RENDER, req, 4);
+
+    uint8_t op = 0, fl = 0;
+    uint16_t len = 0;
+    if (!cp_recv_hdr_fast(&op, &len, &fl)) return;
+    if (op != RSP_APU_PCM || len < 4u) {
+        cp_skip_bytes(len, fl);
+        return;
+    }
+    uint8_t rhdr[4];
+    for (uint8_t i = 0; i < 4u; i++) {
+        if (!fast_rx_u8(&rhdr[i])) return;
+    }
+    uint16_t scount = (uint16_t)rhdr[0] | ((uint16_t)rhdr[1] << 8);
+    uint16_t dbytes = (uint16_t)(len - 4u);
+    /* Receive raw ADPCM4 packet at full wire speed (~18 cyc/byte) BEFORE decoding
+     * so 2x adpcm4_step (~220 cyc/byte) NEVER causes UART RX overruns! */
+    uint8_t raw[144];
+    uint16_t take = (dbytes <= sizeof(raw)) ? dbytes : (uint16_t)sizeof(raw);
+    uint16_t got = 0;
+    for (uint16_t i = 0; i < take; i++) {
+        if (!fast_rx_u8(&raw[i])) break;
+        got++;
+    }
+    if (dbytes > take) {
+        cp_skip_bytes((uint16_t)(dbytes - take), fl);
+    } else if (!(fl & UCP_FLAG_NO_CRC)) {
+        uint8_t crc;
+        (void)fast_rx_u8(&crc);
+    }
+
+    uint16_t wp = g_audio_wpos;
+    uint16_t out_n = 0;
+    uint8_t st = g_adpcm_state;
+    uint8_t acc = g_adpcm_accum;
+    for (uint16_t i = 0; i < got; i++) {
+        uint8_t packed = raw[i];
+        if (out_n < scount) {
+            g_audio_ring[wp++ & AUDIO_RING_MASK] = adpcm4_step(packed & 0x0Fu, &st, &acc);
+            out_n++;
+        }
+        if (out_n < scount) {
+            g_audio_ring[wp++ & AUDIO_RING_MASK] = adpcm4_step(packed >> 4, &st, &acc);
+            out_n++;
+        }
+    }
+    g_adpcm_state = st;
+    g_adpcm_accum = acc;
+    g_audio_wpos = wp & AUDIO_RING_MASK;
+}
+
+static inline void uart_drain_one_main(void) {
+    if (UCSR0A & (1 << RXC0)) {
+        uint8_t sreg = SREG;
+        cli();
+        if (UCSR0A & (1 << RXC0)) {
+            uint8_t h = g_uart_rx_head;
+            g_uart_rx_buf[h] = UDR0;
+            g_uart_rx_head = (uint8_t)(h + 1u);
+        }
+        SREG = sreg;
+    }
+}
+
+static void spiram_write_row_direct(uint8_t y) {
+    uint16_t off = (uint16_t)y * FB_ROW_BYTES;
+    if (!g_fb_front_idx) off |= 0x2000u;
+    (void)SPSR;
+    (void)SPDR;
+    SPIRAM_CS_PORT &= ~(1 << SPIRAM_CS_BIT);
+    spi_xfer(0x02u);
+    spi_xfer(0x00u);
+    spi_xfer((uint8_t)(off >> 8));
+    spi_xfer((uint8_t)(off & 0xFFu));
+    const uint8_t *src = &g_row_io[1];
+    for (uint8_t i = 0; i < FB_ROW_BYTES; i++) {
+        SPDR = *src;
+        src += 2;
+        while (!(SPSR & (1 << SPIF))) {
+            uart_drain_one_main();
+        }
+    }
+    SPIRAM_CS_PORT |= (1 << SPIRAM_CS_BIT);
+}
+
+static inline void decode_one_row_to_back(uint8_t y, uint16_t *rem) {
+    if (in_safe_vblank_now()) {
+        if (g_wr_row_ready) {
+            uint8_t py = g_wr_row_y;
+            g_wr_row_ready = 0u;
+            spiram_write_row_direct(py);
+        }
+        rle_decode_to_spiram_asm(y, rem);
+    } else {
+        /* If in late-VBlank twilight zone (scanlines 27..39), drain UDR0 tightly until
+         * active scanline 40 takes over hardware 72-cycle UART catching (g_wr_row_ready
+         * cannot be written to SPI RAM until line 41 anyway -> 0 cost, 0 overruns!) */
+        while (!in_safe_vblank_now() && in_any_blank_now()) {
+            uart_drain_one_main();
+        }
+        while (g_wr_row_ready) {
+            uart_drain_one_main();
+            if (in_safe_vblank_now()) {
+                uint8_t py = g_wr_row_y;
+                g_wr_row_ready = 0u;
+                spiram_write_row_direct(py);
+                break;
+            }
+        }
+        if (in_safe_vblank_now()) {
+            rle_decode_to_spiram_asm(y, rem);
+        } else {
+            rle_decode_row_asm(&g_row_io[1], rem);
+            g_wr_row_y = y;
+            g_wr_row_ready = 1u;
+        }
+    }
+}
+
+static uint8_t stream_rle_span_to_back(uint8_t y_start, uint8_t y_end) {
+    uint8_t y = y_start;
+    while (y < y_end) {
+        uint8_t early = in_early_vblank_now();
+        uint8_t want = (uint8_t)(y_end - y);
+        uint8_t maxw = early ? 10u : 4u;
+        if (want > maxw) want = maxw;
+        /* Keep every reply <= 256 B so g_uart_rx_buf[256] can NEVER wrap! */
+        uint8_t req[6] = { y, 0u, want, 0u, FB_PACK_RLE, 0x10u };
+        cp_send_short(CMD_FB_READ_LINES, req, 6);
+
+        uint8_t op = 0, fl = 0;
+        uint16_t len = 0;
+        if (!cp_recv_hdr_fast(&op, &len, &fl)) return 0u;
+        if (op != RSP_FB_LINES || len < 8u) {
+            cp_skip_bytes(len, fl);
+            return 0u;
+        }
+        uint8_t rhdr[8];
+        for (uint8_t i = 0; i < 8u; i++) {
+            if (!fast_rx_u8(&rhdr[i])) return 0u;
+        }
+        uint8_t lines_got = rhdr[2];
+        uint16_t rem = (uint16_t)(len - 8u);
+        for (uint8_t li = 0; li < lines_got && y < y_end; li++) {
+            decode_one_row_to_back(y, &rem);
+            y++;
+        }
+        if (rem || !(fl & UCP_FLAG_NO_CRC)) cp_skip_bytes(rem, fl);
+        if (lines_got == 0u) break;
+    }
+    return 1u;
+}
+
+uint8_t cp_draw_and_stream_frame(const uint8_t *draw_ops, uint16_t draw_len) {
+    cp_send_pkt(CMD_FB_DRAW, UCP_FLAG_NO_ACK, draw_ops, draw_len);
+
+    uint8_t curr_dirty[12];
+    memset(curr_dirty, 0, sizeof(curr_dirty));
+
+    uint8_t y = 0;
+    while (y < FB_H) {
+        uint8_t early = in_early_vblank_now();
+        uint8_t want = (uint8_t)(FB_H - y);
+        uint8_t maxw = early ? 10u : 4u;
+        if (want > maxw) want = maxw;
+        /* Keep every reply <= 256 B so g_uart_rx_buf[256] can NEVER wrap! */
+        uint8_t req[6] = { y, 0u, want, 0u, FB_PACK_DIRTY_RLE, 0x10u };
+        cp_send_short(CMD_FB_READ_LINES, req, 6);
+
+        uint8_t op = 0, fl = 0;
+        uint16_t len = 0;
+        if (!cp_recv_hdr_fast(&op, &len, &fl)) return 0u;
+        if (op != RSP_FB_LINES || len < 8u) {
+            cp_skip_bytes(len, fl);
+            return 0u;
+        }
+        uint8_t rhdr[8];
+        for (uint8_t i = 0; i < 8u; i++) {
+            if (!fast_rx_u8(&rhdr[i])) return 0u;
+        }
+        uint8_t lines_got = rhdr[2];
+        uint16_t rem = (uint16_t)(len - 8u);
+        uint8_t mask_bytes = (uint8_t)((want + 7u) >> 3);
+        uint8_t dmask[4] = { 0u, 0u, 0u, 0u };
+        for (uint8_t m = 0; m < mask_bytes && rem > 0u; m++) {
+            if (!fast_rx_u8(&dmask[m])) return 0u;
+            rem--;
+        }
+        for (uint8_t li = 0; li < lines_got && y < FB_H; li++) {
+            uart_drain_vblank_inline();
+            if (!(dmask[li >> 3] & (uint8_t)(1u << (li & 7u)))) {
+                y++;
+                continue;
+            }
+            curr_dirty[y >> 3] |= (uint8_t)(1u << (y & 7u));
+            decode_one_row_to_back(y, &rem);
+            y++;
+        }
+        if (rem || !(fl & UCP_FLAG_NO_CRC)) cp_skip_bytes(rem, fl);
+        if (lines_got == 0u) break;
+    }
+
+    /* Double-buffer coherence pass: refresh rows dirty in N-1 that are clean in N */
+    uint8_t fixup[12];
+    uint8_t any_fix = 0u;
+    for (uint8_t i = 0; i < 12u; i++) {
+        fixup[i] = (uint8_t)(g_prev_dirty[i] & (uint8_t)~curr_dirty[i]);
+        any_fix |= fixup[i];
+    }
+    if (any_fix) {
+        uint8_t fy = 0u;
+        while (fy < FB_H) {
+            if (!(fixup[fy >> 3] & (uint8_t)(1u << (fy & 7u)))) {
+                fy++;
+                continue;
+            }
+            uint8_t fstart = fy;
+            uint8_t flast = fy;
+            uint8_t gap = 0u;
+            while (fy < FB_H) {
+                if (fixup[fy >> 3] & (uint8_t)(1u << (fy & 7u))) {
+                    flast = fy;
+                    gap = 0u;
+                    fy++;
+                } else if (++gap <= 3u) {
+                    fy++;
+                } else {
+                    break;
+                }
+            }
+            uint8_t fend = (uint8_t)(flast + 1u);
+            if (!stream_rle_span_to_back(fstart, fend)) return 0u;
+        }
+    }
+    if (g_fb_resync_frames > 0u) {
+        g_fb_resync_frames--;
+        memset(g_prev_dirty, 0xFFu, sizeof(g_prev_dirty));
+    } else {
+        memcpy(g_prev_dirty, curr_dirty, sizeof(g_prev_dirty));
+    }
+
+    /* Flush final queued row safely; caller flips g_fb_front_idx inside VBlank! */
+    while (g_wr_row_ready) {
+        uart_drain_one_main();
+        if (in_safe_vblank_now()) {
+            uint8_t py = g_wr_row_y;
+            g_wr_row_ready = 0u;
+            spiram_write_row_direct(py);
+            break;
+        }
+    }
+
+    return 1u;
+}
+
+/* ---- Audio Helpers: UZM1 Music + Authentic SoR3 PCM8 SFX from ESP Flash ---- */
+void cp_music_select(uint8_t song_idx, uint8_t loop) {
+    uint8_t ctl[6] = {
+        0x12u,              /* COPROC_APU_W_MOD_CTL */
+        1u,                 /* COPROC_APU_MOD_CTL_PLAY */
+        song_idx,
+        loop ? 0x04u : 0u,  /* COPROC_APU_MOD_FLAG_LOOP_SONG = (1u << 2) */
+        0u, 0u
+    };
+    cp_send_pkt(CMD_APU_WRITE, UCP_FLAG_NO_ACK, ctl, sizeof(ctl));
+}
+
+void cp_sfx_play(uint8_t sfx_id, uint8_t vol) {
+    if (sfx_id >= NUM_SOR3_SFX) return;
+    uint8_t v = (uint8_t)(4u + (g_sfx_rr & 3u));
+    g_sfx_rr++;
+    /* coproc_apu_op_trigger_t (16 bytes): op, voice, src_mode, duty_shape, sample_id,
+     * interp, vol, pan, pitch_q16 (u32), flags, reserved[3] */
+    /* Play at 1.0x native 7,867 Hz -> pitch_q16 = (7867 << 16) / 15734 = 0x00008000 (0.5)! */
+    uint8_t trig[16] = {
+        0x01u,              /* COPROC_APU_W_TRIGGER */
+        v,                  /* voice 4..7 */
+        5u,                 /* COPROC_APU_SRC_PCM8 */
+        0u,
+        sfx_id,             /* sample_id in ESP Flash! */
+        1u,                 /* INTERP_LINEAR */
+        vol,
+        0u,                 /* pan center */
+        0x00u, 0x80u, 0x00u, 0x00u, /* pitch_q16 = 0x00008000 (7867 Hz / 15734 Hz) */
+        0x0Du,              /* GATE_ON | RST_PHASE | RST_ENV */
+        0u, 0u, 0u
+    };
+    cp_send_pkt(CMD_APU_WRITE, UCP_FLAG_NO_ACK, trig, sizeof(trig));
+}
