@@ -563,13 +563,10 @@
 
   function romRecordToGame(rec) {
     if (!rec || !rec.download_url || !/\.(?:uze|hex)$/i.test(rec.file_name || '')) return null;
-    const subParts = [];
-    if (rec.version) subParts.push(rec.version);
-    else if (rec.build) subParts.push('Build ' + rec.build);
-    if (rec.room_rom_id) subParts.push('UzeNet ' + rec.room_rom_id);
+    const sub = rec.version || (rec.build ? 'Build ' + rec.build : 'Uzebox Official ROM');
     return {
       title: rec.title || titleFromFilename(rec.file_name),
-      subtitle: subParts.join(' · ') || 'Uzebox Official ROM',
+      subtitle: sub,
       rom: rec.download_url,
       filename: rec.file_name,
       size: formatSize(rec.file_size),
@@ -763,7 +760,21 @@
     barTitle.textContent = game.title;
     gameTitle.textContent = game.title;
     gameSub.textContent = game.subtitle || 'Uzebox Web Emulator';
-    if (game.poster) posterBg.style.backgroundImage = 'url("' + game.poster + '")';
+    if (game.poster) {
+      posterBg.style.backgroundImage = 'url("' + game.poster + '")';
+    } else if (game.filename) {
+      const stem = game.filename.replace(/\.(?:uze|hex)$/i, '').toLowerCase();
+      if (/^[a-z0-9_-]{1,64}$/.test(stem)) {
+        const autoPoster = 'posters/' + stem + '.png';
+        const img = new Image();
+        img.onload = () => {
+          if (!posterBg.style.backgroundImage) {
+            posterBg.style.backgroundImage = 'url("' + autoPoster + '")';
+          }
+        };
+        img.src = autoPoster;
+      }
+    }
     renderUzeIcon(game.icon);
     playBtn.hidden = false;
     playBtn.textContent = '▶ Play in Browser' + (game.size ? ' (' + game.size + ')' : '');
