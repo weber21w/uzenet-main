@@ -84,13 +84,13 @@ Powers real-time voice chat (e.g., MegaBomber Voice Chat with Port 2 UzeMic) and
 
 | Opcode | Command | Reply | Description |
 |---:|---|---|---|
-| `0x70` | `VOICE_OPEN` | `ACK` | Open voice channel/room with codec & sample-rate config |
+| `0x70` | `VOICE_OPEN` | `ACK` | Open voice channel/room with asymmetric `uart_codec` (`UN_VOICE_UART_CODEC(ul, dl)`), `net_codec` (`IMA4`, `PCM8`, `ULAW8`, `PCM8_U8`, **`BRR2 = 5`**, **`BRR3 = 6`**, **`BRR2_F01 = 7`**), and `sample_div` (`1`/`2`/`4`) |
 | `0x71` | `VOICE_CLOSE` | `ACK` | Tear down voice session and free voice buffers |
-| `0x72` | `VOICE_CTRL` | `ACK` | Mute, push-to-talk, gain, squelch, and mixer controls |
-| `0x73` | `VOICE_DTMF` | `ACK` | Generate in-band DTMF tone |
-| `0x74` | `VOICE_TICK` | `VOICE_TICK (0xE2)` | Exchange up to `144 B` (`COPROC_VOICE_MAX_DATA`) of microphone uplink + mixed speaker downlink PCM/ADPCM per tick |
+| `0x72` | `VOICE_CTRL` | `ACK` | Mute, push-to-talk, gain, squelch, FX (`RADIO`/`ROBOT`/`TELEPHONE`), and per-peer mixer gains |
+| `0x73` | `VOICE_DTMF` | `ACK` | Generate in-band DTMF or call-progress tone |
+| `0x74` | `VOICE_TICK` | `VOICE_TICK (0xE2)` | Exchange up to `144 B` (`COPROC_VOICE_MAX_DATA`) of microphone uplink + mixed speaker downlink (`PCM8`, `IMA4`, `ULAW8`, `BRR2`, `BRR3`, or zero-clamp `BRR2_F01`; `UN_VOICE_RX_AUTO = 0xFF` paces exact fractional BRR block counts) |
 | `0x75` | `VOICE_STATUS` | `VOICE_STATUS (0xE1)` | Query active speakers, link quality, jitter buffer fill |
-| `0x76` | `VOICE_CLIP` | `ACK` | Play short voice clip / chime |
+| `0x76` | `VOICE_CLIP` | `ACK` | Play short ESP-Flash voice clip / chime (`IMA4`, `PCM8`, `ULAW8`, `BRR2`, or `BRR3`, with optional loop) |
 | `0x77` | `VOICE_DIAL` | `VOICE_DIAL (0xE3)` | PSTN Phone Gateway (`INFO`, `CALL`, `HANGUP`, `DTMF`, `POLL` daily quota) |
 
-For voice codec bandwidth/SNR comparisons (`IMA4`, `PCM8`, `BRR2`, `BRR3`) across ATtiny85 UzeMic, ESP8266 UDP, and AVR downlink hops, see [BRRX_AUDIO.md](BRRX_AUDIO.md).
+For the `BRR2`/`BRR3`/`BRR2_F01` voice wire format, ATtiny85 UzeMic `UZEMIC_CFG_BRR2` (`0x40`) mode, and bandwidth/SNR comparisons across all hops, see [BRRX_AUDIO.md](BRRX_AUDIO.md).
