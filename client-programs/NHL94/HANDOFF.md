@@ -11,6 +11,12 @@ The third-period startup replay also matches 1,181 updates under ASan/UBSan;
 the rest of Period 3 and overtime still need continuous captures. Production
 cadence is unchanged.
 
+Candidate49 also passes the 36,000-field AVR soak (18,000 input packets,
+0 model/UART/video errors or stack-floor hits; 504-byte STACK_PROBE margin)
+and display sampling (95 pictures/240 fields, no sampled black fields),
+using the explicit 8,000 us native-delay assumption. This does not resolve
+the separate four-player fault below.
+
 **Candidate49 is not live.** The published cartridge/release metadata below
 remain Build48. A first private four-AVR test encountered UART error24 with
 17 receive faults at one peer; its traced retry passed four state checkpoints.

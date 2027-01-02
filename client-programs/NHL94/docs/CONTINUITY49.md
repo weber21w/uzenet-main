@@ -18,6 +18,23 @@ series/broadcast presentation checks pass. Browser UART harness: 1,000 framed
 model packets, baud guard and one-byte PA7 batch cap pass. The matching browser
 WASM was compiled locally but has not been deployed or clicked through.
 
+The local AVR soak completed 36,000 additional AVR video fields with changing controls and icon passes; 18000 input packets; 18024 pictures; no model/UART/video errors or stack-floor hits; measured STACK_PROBE margin 504 bytes. Explicit CU_NHL94_NATIVE_US=8000 assumption, not physical timing.
+
+## Candidate resource use
+
+| Item | Candidate49 measured build value |
+| --- | --- |
+| Single padded Style A cartridge | 469,688 bytes; SHA-256 in `candidates/build49.json` |
+| Alternate Style B cartridge | 469,656 bytes; same native compatibility |
+| AVR flash / static SRAM | 61,308 / 3,246 bytes; unchanged from Build48 |
+| Xtensa profile text / data / BSS | 100,643 / 1,019 / 1,372 bytes |
+| Isolated ESP application / existing slot | 896,512 / 917,504 bytes; 20,992 bytes free |
+| Offline reference VM code / data | 152,506 / 9,664 bytes; VM is not deployed |
+
+The firmware was relinked with the new native archive in a separate output
+directory. SDK, TLS and network configuration were left unchanged. These
+measurements establish build fit; ESP8266 execution time remains unmeasured.
+
 ## Reproduce the logic checks
 
 From this NHL94 source directory, no original ROM is needed for the packaged numeric replay:
