@@ -16,7 +16,8 @@ uint8_t native_period_pending;
 #define NHL_SNAPSHOT_BYTES 280
 uint8_t host_input[28],snapshot[NHL_SNAPSHOT_BYTES];
 uint8_t native_initialized,native_humans,native_start_block,native_finished,native_pause_state;
-uint8_t native_stoppage;
+uint8_t native_stoppage,native_sfx_cue,native_sfx_organ;
+uint8_t native_so_home[8],native_so_away[8],native_so_round,native_so_turn;
 uint8_t native_pen_count,native_pen_codes[32],native_pen_players[32],native_pen_numbers[32],native_pen_terms[32];
 uint16_t native_pen_mark;
 extern uint8_t native_period_pending;
@@ -41,17 +42,51 @@ void native_request_period_end(void){native_period_pending=1;}
 static void native_start_period(void){
     g.BA_Sktr_SCnum=0xffff;
     reenergizeteam(0);reenergizeteam(2);
+    g.brightness=0;g.fadein=0;g.Oldrow=0x3e7;
     defaultsprites_0();
     if(g.gmode&gmdir)for(int i=0;i<12;i++)g.pfgoal[i]^=1;
     g.sflags&=(uint16_t)~sfpz;g.Hpos=g.Vpos=0;g.pregamepause=0;
     ResetClock();InitCrowdExcite();
     g.fox=g.foy=0;assreplace(14,pfaceoff);g.sflags|=0x400;
     g.recsfx=g.recsfx2=0xffff;g.percue=0xffff;
-    g.Vcount[0]=g.Vcount[1]=0;g.OldVcount=0;g.newperiod=1;FadeIn();
+    if(g.OptPlayMode!=4)g.sflags&=(uint16_t)~0x10;
+    g.Vcount[0]=g.Vcount[1]=0;g.OldVcount=0;FadeIn();
+}
+static void native_init_shooters(uint16_t a2){
+    uint8_t *dst=a2?native_so_away:native_so_home;
+    uint32_t bank=SYM_TeamList&0xff0000;
+    uint16_t t=r16(RAM_OFF_tmdata+a2);
+    uint16_t a1=(uint16_t)(t+m16((bank|t)+0x0c));
+    for(unsigned k=0;k<8;k++)dst[k]=m8(bank|(uint16_t)(a1+k));
+    g.tmgoalie[a2>>1]=dst[0]?(uint16_t)(dst[0]-1):0;
+}
+static void native_shootout_turn(uint16_t a2){
+    g.shootoutstop=0;g.shootoutturnover=0;native_period_pending=0;
+    native_stoppage=0;native_pen_count=0;
+    g.penshot=0;g.PenShotActive=0;g.penshotlive=0;
+    ClearPenaltyBuffer();
+    g.gmode=a2?2:0;
+    g.shootoutdecider=(!a2&&native_so_round>=5)?1:0;
+    native_start_period();
+    g.BA_Sktr_SCnum=a2?0x000c:0;
+    g.pspad[0]=0xffff;
+    for(uint16_t y=0;y<0x0a;y+=2)if(r16(RAM_OFF_padside+y)==a2){g.pspad[0]=y;break;}
+    StartPenaltyShot();
+    uint16_t r=native_so_round;
+    while(r>=6)r=(uint16_t)(r-5);
+    if(a2){g.BA_Skater_Offset=(uint16_t)(native_so_away[r]-1);g.BA_Sktr_SCnum=0x000c;g.BA_Team=2;}
+    else{g.BA_Skater_Offset=(uint16_t)(native_so_home[r]-1);g.BA_Sktr_SCnum=0;g.BA_Team=0;}
+}
+static void native_shootout_advance(void){
+    native_period_pending=0;
+    if(native_so_turn){native_so_turn=0;native_shootout_turn(0);return;}
+    if(native_so_round>=5&&g.tmscore[0]!=g.tmscore[1]){native_finished=1;return;}
+    native_so_round++;native_so_turn=1;native_shootout_turn(2);
 }
 static void native_reset(uint32_t seed){
     memset(&g,0,sizeof(g));cf=0;
-    native_ticks=0;native_field_phase=0;native_sim_fields=0;native_wait_fields=0;native_stream_left=0;native_pause_state=0;native_finished=native_period_pending=0;native_start_block=15;native_stoppage=0;native_pen_count=0;
+    native_ticks=0;native_field_phase=0;native_sim_fields=0;native_wait_fields=0;native_stream_left=0;native_pause_state=0;native_finished=native_period_pending=0;native_start_block=15;native_stoppage=0;native_sfx_cue=0;native_sfx_organ=0;native_pen_count=0;
+    memset(native_so_home,0,sizeof(native_so_home));memset(native_so_away,0,sizeof(native_so_away));native_so_round=0;native_so_turn=0;
     native_humans=host_input[9]&15;if(!native_humans)native_humans=1;
     g.seed[0]=seed;g.seed[1]=seed>>16;
     g.HomeTeam=host_input[18]<28?host_input[18]:11;
@@ -70,17 +105,32 @@ static void native_reset(uint32_t seed){
         if(i<4&&(native_humans&(1<<i))){side=(i&1)?2:0;control=(side+2)>>1;g.teampads[i&1]++;}
         g.padside[i]=side;w16(RAM_OFF_cont1team+i*2,control);
     }
-    g.BA_Sktr_SCnum=0xffff;SoundInit();native_start_period();native_initialized=1;
+    g.newperiod=1;g.BA_Sktr_SCnum=0xffff;SoundInit();
+    if(host_input[25]&NHL_FEATURE_SHOOTOUT){
+        g.OptPlayMode=4;g.OptLine=0;g.shootoutmode=1;
+        native_init_shooters(0);native_init_shooters(2);
+        native_so_round=1;native_so_turn=1;
+        native_shootout_turn(2);
+    }else native_start_period();
+    native_initialized=1;
 }
 static void native_next_period(void){
-    native_period_pending=0;SoundInit();g.gmode^=gmdir;
+    native_period_pending=0;
+    g.cursong=0;g.streamloaded=0;native_stream_left=0;
+    g.gmode^=gmdir;
     for(int i=0;i<52;i++)if(g.tmpdst[i]==0xfffd)g.tmpdst[i]=TMPDBENCH;
+    SetHor();
+    g.brightness=15;g.fadein=0;
     g.gsp++;
     if(g.gsp>3){g.gsp=3;if(!g.OptPlayMode)g.gsp=4;}
     if(g.gsp>=3&&g.tmscore[0]!=g.tmscore[1])g.gsp=4;
     ResetClock();
+    SetupTeamForIntermission();
+    for(int i=0;i<16;i++)g.Xpos[i]=0;
     if(g.gsp==4){native_finished=1;return;}
-    g.lastperiod=g.gsp;native_start_period();
+    g.lastperiod=g.gsp;
+    SoundInit();
+    native_start_period();
 }
 static void native_pause(void){
     unsigned owner=g.sfpj>>1;
@@ -134,6 +184,7 @@ static void native_game_step(uint16_t elapsed){
     }
     if(g.cheercnt&&(uint16_t)(g.Vcount[0]-g.cheervc)>=150){g.cheercnt--;g.cheervc+=150;}
     UpdateBenchCheer();periodicevents();updateplayers();
+    if(g.shootoutmode&&(g.shootoutturnover||native_period_pending)){native_shootout_advance();return;}
     if(native_period_pending){native_next_period();return;}
     checkwindow();
     for(unsigned o=0;o<12;o++)if(g.frame[o]==368||g.frame[o]==369)g.frame[o]=g.sfhormode?368:369;
@@ -144,6 +195,7 @@ static void native_game_step(uint16_t elapsed){
  * time before running more gameplay. Period counter resets do not erase it. */
 static void native_frame(void){
     native_ticks++;
+    native_sfx_cue=0;native_sfx_organ=0;
     uint16_t budget=2;
     if(native_wait_fields>=budget){native_wait_fields-=budget;return;}
     budget-=native_wait_fields;native_wait_fields=0;
@@ -240,6 +292,11 @@ static void native_presentation(void){
     snapshot[VIEW_FACE_HOME]=g.fofdata2[0];snapshot[VIEW_FACE_AWAY]=g.fofdata2[2];snapshot[VIEW_FACE_REF]=g.fofdata[0];
     snapshot[VIEW_FACE_FLIPS]=((g.fofdata2[1]&0x800)?1:0)|((g.fofdata2[3]&0x800)?2:0)|((g.fofdata[1]&0x800)?4:0);
     snapshot[VIEW_ICON_SEAT]=255;snapshot[VIEW_ICON_BA]=snapshot[VIEW_ICON_YX]=255;
+    {
+        uint8_t pp=0;
+        if(!g.shootoutmode&&g.tmap[0]!=g.tmap[1])pp=g.tmap[0]>g.tmap[1]?VIEW_SFX_PP_HOME:VIEW_SFX_PP_AWAY;
+        snapshot[VIEW_SFX]=(native_sfx_cue&15)|pp|(native_sfx_organ?VIEW_SFX_ORGAN:0);
+    }
     if(!(g.puckc&0x8000)&&g.puckc<24){
         int o=g.puckc/2,seat=native_icon_owner(o);
         if(seat>=0){
@@ -263,9 +320,9 @@ static void native_presentation(void){
 }
 static void native_publish(void){
     memset(snapshot,0,sizeof(snapshot));snapshot[0]=78;snapshot[1]=host_input[24];
-    snapshot[2]=((g.sflags&sfpz)?1:0)|(native_pause_state?8:0)|((g.sflags&0x100)?2:0)|(native_finished?4:0);snapshot[3]=native_humans;
+    snapshot[2]=((g.sflags&sfpz)?1:0)|(native_pause_state?8:0)|((g.sflags&0x100)?2:0)|(native_finished?4:0)|(g.shootoutmode?16:0);snapshot[3]=native_humans;
     native_snapshot_word(4,(uint16_t)g.Vpos);snapshot[6]=g.tmscore[0];snapshot[7]=g.tmscore[1];
-    snapshot[8]=g.gsp<4?g.gsp+1:g.lastperiod+1;native_snapshot_word(9,g.gameclock[0]);snapshot[11]=(g.puckc&0x8000)?255:g.puckc/2;
+    snapshot[8]=g.shootoutmode?(native_so_round<10?native_so_round:9):(g.gsp<4?g.gsp+1:g.lastperiod+1);native_snapshot_word(9,g.gameclock[0]);snapshot[11]=(g.puckc&0x8000)?255:g.puckc/2;
     for(unsigned o=0;o<12;o++){
         snapshot[12+o*4]=(uint8_t)((g.Xpos[o]-g.Hpos)/2+64);
         snapshot[13+o*4]=(g.position[o]&0x8000)?255:screen_y(g.Ypos[o],0,32);
@@ -288,7 +345,9 @@ static void native_publish(void){
         hash=(hash^native_finished)*16777619u;hash=(hash^native_pause_state)*16777619u;hash=(hash^native_ticks)*16777619u;
         hash=(hash^native_field_phase)*16777619u;
         hash=(hash^native_sim_fields)*16777619u;
-        hash=(hash^native_wait_fields)*16777619u;native_checkpoint=hash;
+        hash=(hash^native_wait_fields)*16777619u;
+        hash=(hash^native_so_round)*16777619u;
+        hash=(hash^native_so_turn)*16777619u;native_checkpoint=hash;
     }
     for(unsigned i=0;i<4;i++)snapshot[68+i]=native_checkpoint>>(i*8);
     native_team_stats(0);native_team_stats(1);native_roster_stats();native_snapshot_word(256,(uint16_t)g.Hpos);
@@ -300,7 +359,8 @@ static void native_publish(void){
     }
     snapshot[268]=(uint8_t)((g.Xpos[15]-g.Hpos)/2+64);snapshot[269]=screen_y(g.pucky[1],0,8);
     snapshot[270]=g.HomeTeam;snapshot[271]=g.VisTeam[0];
-    for(unsigned p=0;p<4;p++)for(unsigned t=0;t<2;t++)snapshot[272+p*2+t]=g.tmPerGoals[p*2+t];
+    if(g.shootoutmode)snapshot[272]=native_so_round;
+    else for(unsigned p=0;p<4;p++)for(unsigned t=0;t<2;t++)snapshot[272+p*2+t]=g.tmPerGoals[p*2+t];
 }
 int main(void){
     if(host_input[8]==1||!native_initialized){model_ro_base=input32(14);model_ro_ready=0;native_ro_prepare();native_reset(input32(10));}
@@ -8787,12 +8847,12 @@ void USBoard(void)
 /* Back from the horizontal rink to the vertical one: a fade when the screen is lit, the sprites sorted,
  * the text map cleared and the scoreboard redrawn (not in a pause), the palette sent */
 void ClrHor(void)
-{g.sfhormode=0;g.Oldrow=0x3e7;}
+{if(g.brightness){forcefade();WaitFadeOut();FadeIn();g.fadein=0x0a;}g.sfhormode=0;g.Oldrow=0x3e7;SprSort();}
 
 /* The horizontal rink (the scoreboard screen): the puck at half speed, the screen blanked, the scroll and
  * rows reset, the sprites sorted, the stats report drawn */
 void SetHor(void)
-{g.puckvx[0]>>=1;g.puckvy[0]>>=1;g.sfhormode=1;g.Hscroll=0;g.Vscroll=-1;g.Oldrow=0x2e;g.vramrow[0]=0;}
+{g.puckvx[0]>>=1;g.puckvy[0]>>=1;g.brightness=0;g.fadein=0;g.sfhormode=1;g.Hscroll=0;g.Vscroll=-1;g.Oldrow=0x2e;g.vramrow[0]=0;SprSort();}
 
 /* Print team d3's name (0 home), then move down two rows */
 
@@ -8863,7 +8923,14 @@ uint16_t linebar(uint16_t a2, uint16_t d0)
 /* Team a2 (a3 the other) for a period: full energy, line 0; with line changes on, a3 on line 3 when it has
  * more players on the ice than a2, line 5 when fewer */
 static void scoreboard_setup_team(uint16_t a2, uint16_t a3)
-{}
+{
+    reenergizeteam(a2);
+    w16(RAM_OFF_tmline + a3, 0);
+    if (!g.OptLine) return;
+    uint16_t d0 = (uint16_t)(r16(RAM_OFF_tmap + a3) - r16(RAM_OFF_tmap + a2));
+    if (!d0) return;
+    w16(RAM_OFF_tmline + a3, d0 & 0x8000 ? 5 : 3);
+}
 
 /* Before a period: reset the bench, newperiod, refill both teams' energy and choose their lines */
 void SetupTeamForIntermission(void)
@@ -9850,6 +9917,12 @@ uint8_t native_slot_start(unsigned id,uint16_t length,uint8_t track){
     g.VoiceLength[v]=(f->inst==0xe130?45:length)-1;
     return v;
 }
+static uint8_t native_sfx_code(uint16_t a){
+    if(a<8)return (0x26c54773u>>(a*4))&15;
+    if(a<16)return (0x808005a6u>>((a-8)*4))&15;
+    if(a<24)return (0xfed00010u>>((a-16)*4))&15;
+    return a<28?((0x0b099u>>((a-24)*4))&15):0;
+}
 uint16_t QueueSound(uint16_t a){
     /* Preserve the original critical region for virtual interrupt scheduling. */
     g.SoundLock[0]--;
@@ -9857,6 +9930,7 @@ uint16_t QueueSound(uint16_t a){
     if(a>=29){model_fault=0xc20000|a;goto done;}
     uint16_t inst=native_fx_meta[a].inst;
     for(unsigned v=0;v<8;v++)if(g.VoiceInst[v]==inst&&g.VoiceState[v]){result=v;goto done;}
+    {uint8_t cue=native_sfx_code(a);if(cue>native_sfx_cue)native_sfx_cue=cue;}
     result=native_slot_start(a,native_fx_meta[a].length,16);
  done:
     g.SoundLock[0]++;
@@ -9937,6 +10011,7 @@ void MusicStart(uint32_t pointer){
 }
 void PlayTeamSong(uint16_t slot){
  if(g.MusicOn)return;
+ native_sfx_organ=1;
  uint16_t x=(uint16_t)((g.HomeTeam*6+slot)*4);
  uint16_t bank=rom16(SYM_TeamSongs+x+2),lo;
  if(bank&0x8000){x=randoma8(8)*4;lo=rom16(SYM_DefaultSongs+x);bank=rom16(SYM_DefaultSongs+x+2);}
@@ -11082,8 +11157,15 @@ void WaitFadeOut(void)
 /* Adapted unit: vm_hooks.c */
 #include "game.h"
 uint32_t model_fault;
-uint8_t missing_read(uint32_t off){model_fault=off|0x100000;return 0;}
+/* Omitted SNES display/OAM/tile-cache WRAM (0x2000..0x2b3f: HandleTable, FrameCache*, sprframetime)
+ * can be read/written by the original puckstick stale-a0 double-contact path when two skaters touch
+ * a loose puck in one checkpuckcoll loop; treat it as zeroed non-gameplay scratch instead of faulting. */
+uint8_t missing_read(uint32_t off){
+    if(off>=0x2000&&off<0x2b40)return 0;
+    model_fault=off|0x100000;return 0;
+}
 void missing_write(uint32_t off,uint8_t value){
+    if(off>=0x2000&&off<0x2b40)return;
     if(off>=RAM_OFF_textmap&&off<RAM_OFF_textmap+2048)return;
     if(off>=RAM_OFF_palbuffer&&off<RAM_OFF_palbuffer+512)return;
     if(off>=RAM_OFF_Xpos&&off<RAM_OFF_Xpos+0x76e)return;

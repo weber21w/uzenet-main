@@ -1,4 +1,4 @@
-/* Original-ROM period handoffs with intermission UI omitted by the fixture. */
+/* Original-ROM period handoffs captured from unmodified ROM (Intermission exited via Start). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -102,6 +102,10 @@ int main(int argc,char**argv){
  CHECK(puckdist2);
  CHECK(playerpad);
  CHECK(gsp);CHECK(gameclock);CHECK(gmode);CHECK(lastperiod);CHECK(BA_Sktr_SCnum);CHECK(tmdata);CHECK(pfgoal);
+ CHECK(PBnum);CHECK(newperiod);CHECK(sfhormode);CHECK(cursong);CHECK(streamloaded);
+ CHECK(brightness);CHECK(fadein);CHECK(sflags);CHECK(Oldrow);CHECK(Hscroll);CHECK(Vscroll);CHECK(vramrow);
+ CHECK(Ylist);CHECK(OOlistpos);CHECK(OOlist);CHECK(puckvx);CHECK(puckvy);CHECK(Hpos);CHECK(Vpos);CHECK(fox);CHECK(foy);CHECK(recsfx);CHECK(recsfx2);CHECK(percue);CHECK(CwdExciteLvl);
+ if(g.gsp!=4){CHECK(Vcount);CHECK(OldVcount);}
  if(native_finished!=(g.gsp==4))errors++;
  printf("{\"passed\":%s,\"compared_fields\":%u,\"byte_mismatches\":%u,\"model_fault\":%u,\"away_power_play_chances\":%u}\n",(!errors&&!model_fault)?"true":"false",fields,errors,model_fault,g.tmPwrPlays[1]);
  return (errors||model_fault)?1:0;

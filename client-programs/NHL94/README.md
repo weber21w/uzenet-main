@@ -14,7 +14,9 @@ Requires ATmega644 Uzebox, 128 KiB SPI RAM and an ESP8266 with at least 4 MiB fl
 
 UZENET4 is the default menu choice. Each console supplies controller1. After everyone joins, release Start and press it again to mark ready. Seat1/3 share the home team, seat2/4 the visitors; other players use AI. Confirmed inputs are synchronized and periodic hashes detect disagreement. Reconnection and mid-match membership changes are not implemented.
 
-Local mode supports one human, or two opposing humans when controller2 holds Start as controller1 enters. ESP8266 is still required.
+Local mode supports one human, or two opposing humans when controller2 holds Start as controller1 enters. ESP8266 is still required. Select **MATCH SETUP** on the title screen (or press Select) to choose any of the 28 teams (with numeric team ratings and authentic 1994 Uzebox DAC jersey colors), regular period length (`5/10/20 MIN`) or standalone **SHOOTOUT** mode (5 rounds + sudden death, 25-second shot clock, rematch), penalties (off/on/no offsides), line changes (off/on/auto), goalie control (auto/manual), icon passing (on/off), and procedural Uzebox SFX audio (on/off). Online rooms continue to use canonical fixed match settings across all four consoles while honoring each player's local audio toggle.
+
+Procedural Uzebox SFX (passes, shots, pokes, saves, checks, boards, goal post ping, shattering glass, whistles, period buzzer, dual-blast goal horn + triumph chord, generic C-major stadium organ arpeggio on openings/power plays, and menu blips) are synthesized on the ATmega644 inside the 66 idle HSYNC cycles via two 16-bit square oscillators and a 16-bit LFSR noise generator writing Timer2 PWM (`OCR2A`). No original ROM music or audio samples are embedded. Live power plays show `HPP`/`VPP` on the HUD; finished exhibition and shootout matches display a FINAL box score before rematch.
 
 ## Controls and statistics
 
@@ -59,6 +61,7 @@ python3 tools/check_goalie_live.py --build build
 python3 tools/check_idle_timing.py --build build
 python3 tools/check_input_timing.py --build build
 python3 tools/check_stream_timing.py --build build
+python3 tools/check_period2_timing.py --build build
 python3 tools/check_fade_timing.py --build build
 python3 tools/check_native_memory.py --build build
 python3 tools/check_rules_reference.py --build build
@@ -75,6 +78,8 @@ Integration checks require CUzeBoxEX with the same compiled profile/dispatcher a
 
 ```sh
 CU_NHL94_NATIVE_US=8000 python3 tools/check_emulator.py --build build --emulator /path/to/cuzebox
+CU_NHL94_NATIVE_US=8000 python3 tools/check_setup_and_audio.py --build build --emulator /path/to/cuzebox --out setup-audio-check
+CU_NHL94_NATIVE_US=8000 python3 tools/check_shootout_and_polish.py --build build --emulator /path/to/cuzebox --out shootout-polish-check
 CU_NHL94_NATIVE_US=8000 python3 tools/check_presentation_display.py --build build --emulator /path/to/cuzebox --out presentation-check
 CU_NHL94_NATIVE_US=8000 python3 tools/check_display.py --build build --emulator /path/to/cuzebox --out display-check
 CU_NHL94_NATIVE_US=8000 python3 tools/check_soak.py --build build --emulator /path/to/cuzebox --out soak-check --frames 36000

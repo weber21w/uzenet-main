@@ -12,6 +12,8 @@
 #include "nhl94_native_config.h"
 #include "package.h"
 #include "net.h"
+#include "sfx.h"
+#include "native/presentation.h"
 volatile uint16_t nhl_fields,nhl_logic_ticks,nhl_vm_steps,nhl_poll_busy;
 volatile uint8_t nhl_error,nhl_ready,nhl_running,nhl_online,nhl_latest;
 uint8_t nhl_snapshot[2][280];
@@ -177,7 +179,7 @@ static uint8_t result_status(coproc_rsp_vm_result_t *result){
     if(result->status!=COPROC_VM_STATUS_HALTED){nhl_error=27;return 0;}
     return 1;
 }
-uint8_t NhlCoprocBoot(uint8_t online,uint8_t humans,uint32_t seed){
+uint8_t NhlCoprocBoot(uint8_t online,uint8_t humans,uint32_t seed,const NhlMatchConfig *cfg){
     nhl_online=online;
     if(!online){ucp_boot_pong_t pong;uint8_t e=ucp_boot_open_exact(UCP_BAUD_1790K,8192,0,&pong);if(e){nhl_error=e;return 0;}}
     if(!request(COPROC_CMD_PING,0,0,COPROC_RSP_PONG)||reply_length<20){nhl_error=4;return 0;}
@@ -188,7 +190,14 @@ uint8_t NhlCoprocBoot(uint8_t online,uint8_t humans,uint32_t seed){
     if(!cache_model()||!request(COPROC_CMD_ARENA_RESET,0,0,COPROC_RSP_ACK))return 0;
     memset(input,0,sizeof(input));input[8]=1;input[9]=humans;memcpy(input+10,&seed,4);
     uint32_t ro=model_flash+MODEL_RO_FLASH_OFFSET;memcpy(input+14,&ro,4);
-    input[18]=11;input[19]=10;input[20]=0;input[21]=1;input[22]=2;input[25]=1; /* L + B/A/Y/X icon passing */
+    if(online||!cfg){
+        input[18]=11;input[19]=10;input[20]=0;input[21]=1;input[22]=2;input[23]=0;input[25]=NHL_FEATURE_ICON_PASS;
+    }else{
+        input[18]=cfg->home<28?cfg->home:11;input[19]=cfg->away<28?cfg->away:10;
+        input[20]=cfg->perlen<3?cfg->perlen:0;input[21]=cfg->pen<3?cfg->pen:1;
+        input[22]=cfg->line<3?cfg->line:2;input[23]=cfg->goalie&1;
+        input[25]=(cfg->icon_pass?NHL_FEATURE_ICON_PASS:0)|(cfg->shootout?NHL_FEATURE_SHOOTOUT:0);
+    }
     if(!step_packet(1,0))return 0;
     coproc_rsp_vm_result_t result;if(!result_status(&result))return 0;
     memcpy(nhl_snapshot[0],reply+sizeof(result),280);memcpy(&nhl_model_fault,nhl_snapshot[0]+258,4);
@@ -203,7 +212,7 @@ static void kick(void){
     last_kick=nhl_fields;step_packet(1,1);
 }
 void NhlField(void){
-    nhl_fields++;if(pose_active||rpc_busy)return;if(nhl_online)NhlNetPoll();
+    nhl_fields++;NhlSfxTick();if(pose_active||rpc_busy)return;if(nhl_online)NhlNetPoll();
     if(!nhl_ready||!nhl_running||nhl_error)return;
     if(inflight){
         if(nhl_online&&(uint16_t)(nhl_fields-last_kick)<2)return;
@@ -214,6 +223,11 @@ void NhlField(void){
         if(result.out_bytes==120){memcpy(nhl_snapshot[index],reply+sizeof(result),96);memcpy(nhl_snapshot[index]+256,reply+sizeof(result)+96,24);}
         else memcpy(nhl_snapshot[index],reply+sizeof(result),280);
         memcpy(&nhl_model_fault,nhl_snapshot[index]+258,4);if(nhl_model_fault){nhl_error=28;return;}
+        if(!(nhl_snapshot[index][2]&1)){
+            uint8_t sv=nhl_snapshot[index][VIEW_SFX];
+            if(sv&15)NhlSfxQueue(sv&15);
+            else if(sv&VIEW_SFX_ORGAN)NhlSfxQueue(NHL_SFX_ORGAN);
+        }
         nhl_latest=index;nhl_vm_steps=result.steps_run;nhl_logic_ticks++;inflight=0;
     }
     kick();

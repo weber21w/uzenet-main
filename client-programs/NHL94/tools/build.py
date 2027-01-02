@@ -67,8 +67,13 @@ def main():
     rink=(ROOT/'assets/rink.4bpp').read_bytes();sprites=(ROOT/('assets/allposes-b.4bpp' if args.sprite_style=='B' else 'assets/allposes.4bpp')).read_bytes();palette=(ROOT/'assets/palette.bin').read_bytes()
     rink_flash_bytes=rink_blocks(out,rink)
     ro=(ROOT/'assets/model-ro.bin').read_bytes();lut=(ROOT/'assets/allposes-lut.bin').read_bytes()
-    pose_bytes=bytes((lut[p*16+(b>>4)]<<4)|lut[p*16+(b&15)] for p in range(3) for b in range(256))
-    (out/'pose_bytes.h').write_text('#pragma once\n#include <avr/pgmspace.h>\nconst uint8_t nhl_pose_bytes[] PROGMEM __attribute__((aligned(256)))={'+','.join(map(str,pose_bytes))+'};\n')
+    custom_luts=bytes([
+        0,14,1,2,10,2,10,13,10,2,10,8,2,2,7,3,
+        0,14,1,12,1,12,12,13,2,2,2,8,12,12,7,3,
+    ])
+    full_lut=lut+custom_luts
+    pose_bytes=bytes((full_lut[p*16+(b>>4)]<<4)|full_lut[p*16+(b&15)] for p in range(5) for b in range(256))
+    (out/'pose_bytes.h').write_text('#pragma once\n#include <avr/pgmspace.h>\nconst uint8_t nhl_pose_bytes[] PROGMEM __attribute__((aligned(256)))={'+','.join(map(str,pose_bytes))+'};\nstatic const uint8_t nhl_custom_luts[32] PROGMEM={'+','.join(map(str,custom_luts))+'};\n')
     assert len(rink)==32640 and len(sprites)==976*312 and len(palette)==16 and len(lut)==48
     flash_ro_offset=0 # VM remains an offline reference; native firmware needs only resources.
     sprite_flash_offset=flash_ro_offset+len(ro)
@@ -101,7 +106,7 @@ def main():
         '-DAUDIO_OUT_VSYNC_CYCLES=66','-DENABLE_MIXER=0','-DSCROLLING=0','-DUART=0','-DPF_USE_LSEEK=1',
         '-I'+str(kernel),'-I'+str(kernel/'petitfatfs'),'-I'+str(ROOT/'assets'),'-I'+str(ROOT/'src'),'-I'+str(ROOT/'src/coproc'),'-I'+str(out)]
     sources=[kernel/'uzeboxVideoEngineCore.s',kernel/'uzeboxCore.c',kernel/'uzeboxVideoEngine.c',
-        ROOT/'src/silence.s',ROOT/'src/spiram.s',kernel/'petitfatfs/pff.c',ROOT/'src/coproc/diskio.c',
+        ROOT/'src/audio.s',ROOT/'src/sfx.c',ROOT/'src/spiram.s',kernel/'petitfatfs/pff.c',ROOT/'src/coproc/diskio.c',
         ROOT/'src/coproc/link.c',ROOT/'src/net.c',ROOT/'src/net/un_minimal.c',ROOT/'src/net/un_wire.c',ROOT/'src/main.c']
     objects=[]
     for i,s in enumerate(sources):

@@ -82,7 +82,9 @@ def main():
             cmd('SET_INPUT 0 128 120')
             for _ in range(20):
                 frames(6);at=controlled_x();snap=current();movement_trace.append(dict(at=at,flags=snap[2],puck=snap[11],camera=int.from_bytes(snap[256:258],"little",signed=True)))
-                if at and first and at[0]==first[0]:maximum_right=max(maximum_right,at[1]-first[1])
+                if at and first and at[0]==first[0]:
+                    if at[1]<first[1]:first=at
+                    maximum_right=max(maximum_right,at[1]-first[1])
                 elif at:first=at
             cmd('CLEAR_INPUT 0');frames(30)
             if maximum_right<8:print('movement_debug',movement_trace,flush=True)

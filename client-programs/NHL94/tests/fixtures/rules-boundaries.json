@@ -8,9 +8,10 @@
     "previous_rule_stat_byte_mismatches": 1
   },
   "period": {
-    "injection": "Period end with BA_Sktr_SCnum=3; regulation, tied third period and non-tied third period",
-    "intermission_ui_bypassed": true,
-    "compared_fields": 82,
+    "injection": "Unmodified-ROM PeriodOver -> Intermission (exited naturally via Start input, zero PC patches) -> StartPer/GameOver across 5 cases: next (regulation P1->P2), overtime (tied P3->OT), finished (non-tied P3->GameOver), natural (natural NH94IP46 P1 end frame 21174, tmline (0,2)->(0,0)), and carryover (P1 end with active box penalty & injury, tmap (5,6), tmline (2,1)->(5,3), PBnum 0x0010)",
+    "intermission_ui_bypassed": false,
+    "compared_fields": 109,
+    "compared_fields_finished": 107,
     "previous_mismatches": {
       "next": 2,
       "overtime": 2,
@@ -19,8 +20,10 @@
   },
   "hashes": {
     "penalty-powerplay.bin": "673bf19e271d1b62cc6145521c3a1a01cd75ad00a279b19e0d6516f99169ac18",
-    "period-finished.bin": "b545794965e75f3ac59339a983e5431e6671744609705f8555f7d360261fc878",
-    "period-next.bin": "e2b4962bf841b2415aaf6f128b821a964e328a03b266746413d107be51439c67",
-    "period-overtime.bin": "e963c846cec59947f7bfc56e7e5890ac69f4a1415e5f8ee6d73970ea0579a871"
+    "period-finished.bin": "796ccbf6a0b79cb9c11deab17cf923d780864f10f99b7c039f7b77e3f3aea6a4",
+    "period-next.bin": "8096c0feaf6f12f3133cf13cc46c87baa42dd7ff810f00908e8c3c0dbd44a445",
+    "period-overtime.bin": "bb1ae39a78e3d78195df1888591e19144d0183c7c14c6c6c32aa157fade27e02",
+    "period-natural.bin": "f872b77eabb5736c3c3c8a5da2baf91aca2bda53b5ef4a06d69021098874ebb1",
+    "period-carryover.bin": "3aed63ac20ecb1e9f3f5bebdab6acca44c8087897c778c261ed873e64c629abd"
   }
 }

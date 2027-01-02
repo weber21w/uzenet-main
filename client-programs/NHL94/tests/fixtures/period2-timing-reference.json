@@ -1,0 +1,21 @@
+{
+  "source": "User-supplied NHL94 SNES ROM; reference-only unmodified-ROM Snes9x execution (Period 1 -> Intermission Start -> Period 2)",
+  "rom_sha256": "5132e1c0d466963e6adc09e8a608ebd90619ab94f7fc908d626bbaf6a99dfa19",
+  "fixture_sha256": "00616cc64ff188eee4dc0468d2482c2ce6d93449de96ed50aee48bfc3c2b27bb",
+  "fixture_bytes": 495994,
+  "uncompressed_bytes": 8275961,
+  "consecutive_updates": 1747,
+  "compared_fields": 238,
+  "compared_bytes_per_update": 4439,
+  "first_reference_frame": 21659,
+  "last_reference_frame": 24597,
+  "init_field_bit": 0,
+  "locked_interrupts": 3,
+  "arithmetic_interrupts": 94,
+  "call_boundaries": 9,
+  "controller_nmi_events": 2940,
+  "resource_clock_boundaries": 67,
+  "recorded_cadence_supplied": true,
+  "runtime_schedule_prediction": false,
+  "scope": "One initial restoration at Period 2 frame 21659 (Vcount=1, opposite field phase init_field_bit=0, following natural unmodified-ROM Period 1 end, Intermission Start exit, and StartPer), then 1747 consecutive completed original Period 2 updates across 238 retained fields (7754933 compared bytes) with active human input, stoppages, and fades. Recorded cadence, raw controller reads/NMI samples, 67 resource-call clocks, 3 locked interrupts, 94 arithmetic boundaries and 9 call boundaries are supplied. No gameplay, derived input, RNG, slot-state or stream-counter restoration after initialization. No predictive runtime schedule, whole-match or hardware claim."
+}

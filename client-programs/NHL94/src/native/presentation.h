@@ -1,5 +1,6 @@
 #pragma once
 #define NHL_FEATURE_ICON_PASS 1
+#define NHL_FEATURE_SHOOTOUT 2
 /* The legacy atlas-byte slots are unused by the native pose renderer.
  * Reuse them for live presentation without enlarging the 120-byte packet.
  * Pause settings retain their existing overrides in these slots. */
@@ -14,6 +15,10 @@
 #define VIEW_ICON_SEAT 46
 #define VIEW_ICON_BA 50
 #define VIEW_ICON_YX 54
+#define VIEW_SFX 58 /* Bits 0..3: SFX cue, bits 4..5: PP side (1=H,2=V), bit 6: organ. */
+#define VIEW_SFX_PP_HOME 16
+#define VIEW_SFX_PP_AWAY 32
+#define VIEW_SFX_ORGAN 64
 #define VIEW_PENALTY_BASE 26 /* Stoppage-only union: 3 records at 26+12*n, stride4. */
 #define VIEW_PENALTIES 16
 #define VIEW_PENALTY_COUNT_SHIFT 5

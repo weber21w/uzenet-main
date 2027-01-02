@@ -71,6 +71,7 @@ int main(int argc,char**argv){
  f=fopen(argv[2],"rb");uint8_t h[32];if(!f||fread(h,1,32,f)!=32||memcmp(h,"NH94IP46",8)||word(h+8)!=sizeof(g))return 2;
  unsigned nf=word(h+10),steps=word(h+12),bytes=0;nlocked=word(h+20);ncost=word(h+22);ncalls=word(h+24);nmi_pad_count=word(h+26);resource_count=word(h+28);
  if(!nf||nf>256||!steps||nlocked>512||ncost>8192||ncalls>1024||fread(&g,1,sizeof(g),f)!=sizeof(g))return 2;
+ unsigned phase_xor=(word(h+18)^g.Vcount[0])&1;
  native_music_left=word(h+14);native_control_restore(native_music_left);native_timing_restore(word(h+18));native_stream_restore(word(h+30));cf=word(h+16);
  native_initialized=native_humans=1;native_start_block=native_finished=native_period_pending=native_pause_state=0;
  for(unsigned i=0;i<nf;i++){uint8_t b[36];if(fread(b,1,36,f)!=36)return 2;memcpy(fields[i].name,b,32);fields[i].name[32]=0;fields[i].at=word(b+32);fields[i].n=word(b+34);if(fields[i].at>sizeof(g)||fields[i].n>sizeof(g)-fields[i].at)return 2;bytes+=fields[i].n;}
@@ -93,7 +94,7 @@ int main(int argc,char**argv){
     if((got^expected[at+k])&mask){if(errors<32)fprintf(stderr,"step%u frame%u %s+%u got%02x want%02x\n",step,phase_frame,fields[i].name,k,got,expected[at+k]);errors++;}
    }at+=fields[i].n;
   }
-  if(native_field_phase!=(word(b+8)&1)){fprintf(stderr,"field phase mismatch\n");errors++;}
+  if(native_field_phase!=((word(b+8)^phase_xor)&1)){fprintf(stderr,"field phase mismatch\n");errors++;}
   processed++;if(errors||model_fault)break;
  }
  unsigned passed=processed==steps&&!errors&&!model_fault&&used_locked==nlocked&&used_cost==ncost&&used_calls==ncalls&&nmi_pad_used==nmi_pad_count&&resource_used==resource_count;

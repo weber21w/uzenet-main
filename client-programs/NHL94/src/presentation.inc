@@ -95,7 +95,11 @@ static void ui_face_row(uint8_t frame,uint8_t palette,uint8_t flip,int x,uint8_t
     while(px<48){
         uint8_t b=pgm_read_byte(faceoff_data+at++),n=(b&15)+1,c=b>>4;
         if(n>48-px)n=48-px;
-        if(c){if(frame&&frame<7)c=pose_lut[palette*16+c];ui_span(x+(flip?48-px-n:px),n,c);}
+        if(c){
+            if(frame&&frame<7)c=pose_lut[palette*16+c];
+            else if(custom_pal){if(c==10)c=1;else if(c==12)c=8;}
+            ui_span(x+(flip?48-px-n:px),n,c);
+        }
         px+=n;
     }
 }
