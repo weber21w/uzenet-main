@@ -34,12 +34,12 @@ static uint16_t crop_frame[8];
 static NhlPoseCrop crop_val[8];
 static uint8_t m_count,m_min_y,m_max_y,m_x[4],m_col[4];
 static int8_t m_top[4];
-static uint8_t stats_mode,stats_page,stats_team,stats_player;
+static uint8_t stats_mode,stats_page,stats_team,stats_player,final_page;
 static uint16_t stats_old;
 static uint16_t bands[12];
 static uint8_t left[96],right[96];
 static int16_t old_top[2]={-999,-999},old_x[2]={-999,-999};
-static char lines[4][28],hud[24];
+static char lines[4][28],hud[28];
 static uint32_t old_hud_hash[2];
 static uint8_t old_hud_len[2];
 static const char team_abbr[28][4] PROGMEM={
@@ -117,13 +117,18 @@ static void add_pose(int x,int y,uint16_t frame,uint8_t palette,uint8_t flip){
 static uint16_t snap_word(uint16_t at){return copy[at]|((uint16_t)copy[at+1]<<8);}
 static void stats(void){
     uint16_t pad=ReadJoypad(0),edge=pad&~stats_old;stats_old=pad;
+    if(copy[2]&4){
+        if(edge&4)final_page=(uint8_t)((final_page+1)%((copy[2]&16)?1:3));
+        nhl_stats_page=0;stats_mode=0;return;
+    }
+    final_page=0;
     if(!(copy[2]&1)){stats_mode=0;return;}
     if(copy[2]&8){
-        snprintf(lines[0],28,"%sGOALIE CONTROL %s",copy[14]==0?"-":"",copy[18]?"MAN":"AUTO");
-        snprintf(lines[1],28,"%sDEFENSE CONTROL %s",copy[14]==1?"-":"",copy[22]?"ON":"OFF");
-        if(copy[26]==255)snprintf(lines[2],28,"%sGOALIE EMPTY",copy[14]==2?"-":"");
-        else snprintf(lines[2],28,"%sGOALIE %u",copy[14]==2?"-":"",copy[26]+1);
-        snprintf(lines[3],28,"%sTIMEOUT %u",copy[14]==3?"-":"",copy[30]);return;
+        snprintf_P(lines[0],28,PSTR("%SGOALIE CONTROL %S"),copy[14]==0?PSTR("-"):PSTR(""),copy[18]?PSTR("MAN"):PSTR("AUTO"));
+        snprintf_P(lines[1],28,PSTR("%SDEFENSE CONTROL %S"),copy[14]==1?PSTR("-"):PSTR(""),copy[22]?PSTR("ON"):PSTR("OFF"));
+        if(copy[26]==255)snprintf_P(lines[2],28,PSTR("%SGOALIE EMPTY"),copy[14]==2?PSTR("-"):PSTR(""));
+        else snprintf_P(lines[2],28,PSTR("%SGOALIE %u"),copy[14]==2?PSTR("-"):PSTR(""),copy[26]+1);
+        snprintf_P(lines[3],28,PSTR("%STIMEOUT %u"),copy[14]==3?PSTR("-"):PSTR(""),copy[30]);return;
     }
     if(edge&4){stats_mode=(stats_mode+1)%4;stats_page=0;}
     uint8_t pages=stats_mode==1?6:7;
@@ -134,25 +139,25 @@ static void stats(void){
     uint8_t pref=(stats_mode==1&&stats_page>=4?64:0)|(stats_mode>=2?stats_page:0)|(stats_team?128:0);
     nhl_stats_page=pref;
     if(!stats_mode)return;
-    if(copy[1]!=pref){strcpy(lines[0],"LOADING STATS");lines[1][0]=lines[2][0]=lines[3][0]=0;return;}
+    if(copy[1]!=pref){strcpy_P(lines[0],PSTR("LOADING STATS"));lines[1][0]=lines[2][0]=lines[3][0]=0;return;}
     if(stats_mode==1){
         static const char labels[24][10] PROGMEM={"GOALS","SHOTS","CHECKS","PASSES","PASS OK","FACEOFFS","PENALTIES","PIM","PP GOALS","PP CHANCE","PP SHOTS","SH GOALS","ATOP","BREAKAWAY","ONETIMER","PEN SHOT","PP TIME","SH SHOTS","BA GOALS","OT GOALS","PS GOALS","OT SWINGS","PER SHOTS",""};
         uint8_t start=stats_page*4,offset=(stats_page&3)*4;
         for(uint8_t row=0;row<4;row++){
-            char label[10];strcpy_P(label,labels[start+row]);uint16_t at=96+(offset+row)*4;
-            snprintf(lines[row],28,"%s %u %u",label,snap_word(at),snap_word(at+2));
+            uint16_t at=96+(offset+row)*4;
+            snprintf_P(lines[row],28,PSTR("%S %u %u"),labels[start+row],snap_word(at),snap_word(at+2));
         }
     }else if(stats_mode==2){
         for(uint8_t row=0;row<4;row++){
             uint16_t at=160+(uint16_t)row*24;uint8_t number=copy[at+1],jersey=(number>>4)*10+(number&15);
             if(copy[at]==255){lines[row][0]=0;continue;}
-            if(copy[at+22]&128)snprintf(lines[row],28,"G%u GA%u SA%u",jersey,copy[at+2],copy[at+4]);
-            else snprintf(lines[row],28,"N%u G%u A%u S%u P%u",jersey,copy[at+2],copy[at+3],copy[at+4],copy[at+5]);
+            if(copy[at+22]&128)snprintf_P(lines[row],28,PSTR("G%u GA%u SA%u"),jersey,copy[at+2],copy[at+4]);
+            else snprintf_P(lines[row],28,PSTR("N%u G%u A%u S%u P%u"),jersey,copy[at+2],copy[at+3],copy[at+4],copy[at+5]);
         }
     }else{
         uint16_t at=160+(uint16_t)stats_player*24;
-        if(copy[at]==255){strcpy(lines[0],"NO PLAYER");lines[1][0]=lines[2][0]=lines[3][0]=0;return;}
-        for(uint8_t row=0;row<4;row++)snprintf(lines[row],28,"%u:%u %u:%u %u:%u",row*3+1,copy[at+9+row*3],row*3+2,copy[at+10+row*3],row*3+3,copy[at+11+row*3]);
+        if(copy[at]==255){strcpy_P(lines[0],PSTR("NO PLAYER"));lines[1][0]=lines[2][0]=lines[3][0]=0;return;}
+        for(uint8_t row=0;row<4;row++)snprintf_P(lines[row],28,PSTR("%u:%u %u:%u %u:%u"),row*3+1,copy[at+9+row*3],row*3+2,copy[at+10+row*3],row*3+3,copy[at+11+row*3]);
     }
 }
 #include "presentation.inc"
@@ -196,24 +201,47 @@ static void prepare(void){
         }
     }
     uint16_t sec=snap_word(9);
-    if(copy[2]&16)snprintf_P(hud,sizeof(hud),PSTR("V %u H %u R%u 0:%02u"),copy[7],copy[6],copy[8],sec%60);
+    char ht[4],vt[4];team_tag(copy[270],ht);team_tag(copy[271],vt);
+    static const char per_lbl[4][3] PROGMEM={"P1","P2","P3","OT"};
+    const char *pl=per_lbl[copy[8]>=1&&copy[8]<=4?copy[8]-1:0];
+    if(copy[2]&16)snprintf_P(hud,sizeof(hud),PSTR("%s %u %s %u R%u 0:%02u"),vt,copy[7],ht,copy[6],copy[8],sec%60);
     else if(!(copy[VIEW_FLAGS]&VIEW_STOPPED)&&(copy[VIEW_SFX]&(VIEW_SFX_PP_HOME|VIEW_SFX_PP_AWAY)))
-        snprintf_P(hud,sizeof(hud),PSTR("V %u H %u P%u %u:%02u %S"),copy[7],copy[6],copy[8],sec/60,sec%60,(copy[VIEW_SFX]&VIEW_SFX_PP_HOME)?PSTR("HPP"):PSTR("VPP"));
-    else snprintf_P(hud,sizeof(hud),PSTR("V %u H %u P%u %u:%02u"),copy[7],copy[6],copy[8],sec/60,sec%60);
+        snprintf_P(hud,sizeof(hud),PSTR("%s %u %s %u %S %u:%02u %S"),vt,copy[7],ht,copy[6],pl,sec/60,sec%60,(copy[VIEW_SFX]&VIEW_SFX_PP_HOME)?PSTR("HPP"):PSTR("VPP"));
+    else snprintf_P(hud,sizeof(hud),PSTR("%s %u %s %u %S %u:%02u"),vt,copy[7],ht,copy[6],pl,sec/60,sec%60);
     if(copy[2]&8)strcpy_P(hud,PSTR("X CLOSE START RESUME"));
     else if((copy[2]&1)&&stats_mode==3){uint16_t at=160+(uint16_t)stats_player*24;snprintf_P(hud,sizeof(hud),PSTR("WC %u ENERGY %u"),copy[at+8],snap_word(at+6));}
     if(nhl_scene==1&&(copy[2]&4)){
-        char ht[4],vt[4];team_tag(copy[270],ht);team_tag(copy[271],vt);
-        snprintf_P(lines[0],28,PSTR("FINAL %s %u - %s %u"),vt,copy[7],ht,copy[6]);
-        if(copy[2]&16){
-            snprintf_P(lines[1],28,PSTR("SHOOTOUT %u ROUNDS"),copy[272]);
-            snprintf_P(lines[2],28,PSTR("%s WINS"),copy[6]>=copy[7]?ht:vt);
+        if((copy[2]&16)||final_page==0){
+            snprintf_P(lines[0],28,PSTR("FINAL %s %u - %s %u"),vt,copy[7],ht,copy[6]);
+            if(copy[2]&16){
+                snprintf_P(lines[1],28,PSTR("SHOOTOUT %u ROUNDS"),copy[272]);
+                snprintf_P(lines[2],28,PSTR("%s WINS"),copy[6]>=copy[7]?ht:vt);
+                strcpy_P(lines[3],PSTR("START FOR REMATCH"));
+            }else{
+                snprintf_P(lines[1],28,PSTR("P1 %u-%u P2 %u-%u P3 %u-%u"),copy[273],copy[272],copy[275],copy[274],copy[277],copy[276]);
+                if(copy[2]&32){
+                    if(copy[14]>=4||copy[18]>=4)snprintf_P(lines[2],28,PSTR("CUP CHAMP %s %u-%u"),copy[14]>=4?ht:vt,copy[14]>=4?copy[14]:copy[18],copy[14]>=4?copy[18]:copy[14]);
+                    else snprintf_P(lines[2],28,PSTR("SER %s %u - %s %u"),vt,copy[18],ht,copy[14]);
+                }else if(copy[278]||copy[279])snprintf_P(lines[2],28,PSTR("OT %u-%u"),copy[279],copy[278]);
+                else lines[2][0]=0;
+                strcpy_P(lines[3],PSTR("SEL:STARS START:NEXT"));
+            }
+        }else if(final_page==1){
+            static const char ord_lbl[3][4] PROGMEM={"1ST","2ND","3RD"};
+            for(uint8_t s=0;s<3;s++){
+                uint8_t fl=copy[22+s*12],jn=copy[26+s*12],st=copy[30+s*12];
+                if(!(fl&128)){lines[s][0]=0;continue;}
+                const char *tt=(fl&1)?vt:ht;
+                if(fl&2)snprintf_P(lines[s],28,PSTR("%S %s G%u %uSV"),ord_lbl[s],tt,jn,st);
+                else snprintf_P(lines[s],28,PSTR("%S %s N%u %uG %uA"),ord_lbl[s],tt,jn,st>>4,st&15);
+            }
+            strcpy_P(lines[3],PSTR("SEL:STATS START:NEXT"));
         }else{
-            snprintf_P(lines[1],28,PSTR("P1 %u-%u P2 %u-%u P3 %u-%u"),copy[273],copy[272],copy[275],copy[274],copy[277],copy[276]);
-            if(copy[278]||copy[279])snprintf_P(lines[2],28,PSTR("OT %u-%u"),copy[279],copy[278]);
-            else lines[2][0]=0;
+            snprintf_P(lines[0],28,PSTR("SOG %s %u - %s %u"),vt,snap_word(102),ht,snap_word(100));
+            snprintf_P(lines[1],28,PSTR("HIT %u-%u FO %u-%u"),snap_word(106),snap_word(104),snap_word(118),snap_word(116));
+            snprintf_P(lines[2],28,PSTR("PP %u-%u %u-%u PIM %u-%u"),snap_word(130),snap_word(134),snap_word(128),snap_word(132),snap_word(126),snap_word(124));
+            strcpy_P(lines[3],PSTR("SEL:SCORE START:NEXT"));
         }
-        strcpy_P(lines[3],PSTR("START FOR REMATCH"));
     }
 }
 static void draw_puck_row(Object *o,uint8_t y){
@@ -276,7 +304,7 @@ static void compose(void){
     int camera=(int16_t)(copy[4]|((uint16_t)copy[5]<<8)),top=(368-camera)/2-48;
     if(top<0)top=0;if(top>244)top=244;
     int camera_x=(int16_t)snap_word(256),column=32+camera_x/2;if(column<0)column=0;if(column>64)column=64;column/=2;
-    uint8_t overlay=(copy[2]&5)|(stats_mode<<3)|(nhl_scene<<5);
+    uint8_t overlay=(copy[2]&5)|(stats_mode<<3)|(final_page<<3)|(nhl_scene<<5);
     uint8_t full=(nhl_scene!=1||old_overlay[back]!=overlay||(copy[2]&1)||old_top[back]!=top||old_x[back]!=column);
     if(!full){
         for(uint8_t y=8;y<96;y++){left[y]=64;right[y]=0;}
@@ -298,28 +326,29 @@ static void compose(void){
     uint8_t y_start=0;
     if(nhl_scene==1){
         y_start=8;
+        uint8_t hud_bg=(!(copy[2]&5)&&(copy[VIEW_FLAGS]&VIEW_STOPPED)&&copy[VIEW_WHISTLE]==14&&flash_phase)?0x44:0x11;
         uint8_t hlen=(uint8_t)strlen(hud);
-        uint32_t hhash=5381UL;
+        uint32_t hhash=5381UL^hud_bg;
         for(uint8_t i=0;i<hlen;i++)hhash=((hhash<<5)+hhash)^(uint8_t)hud[i];
         if(old_hud_len[back]!=hlen||old_hud_hash[back]!=hhash||old_overlay[back]!=overlay||old_top[back]<0){
             int hx=(128-(int)hlen*4)/2;
-            memset(strip[0],0x11,64);
-            memset(strip[1],0x11,64);work=strip[1];text_at(hud,hx,1,1,2);
+            memset(strip[0],hud_bg,64);
+            memset(strip[1],hud_bg,64);work=strip[1];text_at(hud,hx,1,1,2);
             write_row(0,0,strip[0],128);
-            memset(strip[0],0x11,64);work=strip[0];text_at(hud,hx,2,1,2);
-            memset(strip[1],0x11,64);work=strip[1];text_at(hud,hx,3,1,2);
+            memset(strip[0],hud_bg,64);work=strip[0];text_at(hud,hx,2,1,2);
+            memset(strip[1],hud_bg,64);work=strip[1];text_at(hud,hx,3,1,2);
             write_row(2,0,strip[0],128);
-            memset(strip[0],0x11,64);work=strip[0];text_at(hud,hx,4,1,2);
-            memset(strip[1],0x11,64);work=strip[1];text_at(hud,hx,5,1,2);
+            memset(strip[0],hud_bg,64);work=strip[0];text_at(hud,hx,4,1,2);
+            memset(strip[1],hud_bg,64);work=strip[1];text_at(hud,hx,5,1,2);
             write_row(4,0,strip[0],128);
-            memset(strip[0],0x11,128);
+            memset(strip[0],hud_bg,128);
             write_row(6,0,strip[0],128);
             old_hud_len[back]=hlen;old_hud_hash[back]=hhash;
         }
     }else{
         old_hud_len[back]=0;
     }
-    uint8_t has_over=(ui_icons||ui_banner||ui_face_now!=255);
+    uint8_t has_over=(ui_icons||ui_banner||ui_lc||ui_face_now!=255);
     uint8_t paused_or_final=(copy[2]&5);
     for(uint8_t y0=y_start;y0<96;y0+=2){
         uint8_t active=full?3:((left[y0]<right[y0]?1:0)|(left[y0+1]<right[y0+1]?2:0));
@@ -350,7 +379,7 @@ static void compose(void){
                 }
                 if(has_over)ui_over(y);
                 if(paused_or_final){
-                    if((copy[2]&1)&&!stats_mode&&!(copy[2]&8)){if(y>=48&&y<59)memset(work+20,0x11,24);text("PAUSED",y,51,2);}
+                    if((copy[2]&1)&&!stats_mode&&!(copy[2]&8)){if(y>=48&&y<59)memset(work+20,0x11,24);char ps[7];strcpy_P(ps,PSTR("PAUSED"));text(ps,y,51,2);}
                     if((copy[2]&4)||((copy[2]&1)&&(stats_mode||(copy[2]&8)))){
                         if(y>=25&&y<92)memset(work+4,0x11,56);
                         for(uint8_t l=0;l<4;l++)text(lines[l],y,31+l*16,2);
@@ -384,14 +413,14 @@ static void present(void){
     back^=1;
 }
 void NhlLobby(uint8_t mask,uint8_t ready){
-    nhl_scene=2;strcpy(lines[0],"UZENET NHL94");strcpy(lines[1],"PLAYERS ----");strcpy(lines[2],"READY   ----");strcpy(lines[3],"START WHEN READY");
+    nhl_scene=2;strcpy_P(lines[0],PSTR("UZENET NHL94"));strcpy_P(lines[1],PSTR("PLAYERS ----"));strcpy_P(lines[2],PSTR("READY   ----"));strcpy_P(lines[3],PSTR("START WHEN READY"));
     for(uint8_t i=0;i<4;i++){if(mask&(1<<i))lines[1][8+i]='1'+i;if(ready&(1<<i))lines[2][8+i]='1'+i;}
     present();
 }
 static void error_screen(void){
     NhlSfxSilence();
-    nhl_scene=3;strcpy(lines[0],"NHL94 STOPPED");snprintf(lines[1],28,"ERROR %u",nhl_error?nhl_error:nhl_net_error);if(nhl_model_fault){snprintf(lines[2],28,"MODEL %08lX",(unsigned long)nhl_model_fault);strcpy(lines[3],"RESET TO RETRY");}
-    else{strcpy(lines[2],"RESET TO RETRY");lines[3][0]=0;}
+    nhl_scene=3;strcpy_P(lines[0],PSTR("NHL94 STOPPED"));snprintf_P(lines[1],28,PSTR("ERROR %u"),nhl_error?nhl_error:nhl_net_error);if(nhl_model_fault){snprintf_P(lines[2],28,PSTR("MODEL %08lX"),(unsigned long)nhl_model_fault);strcpy_P(lines[3],PSTR("RESET TO RETRY"));}
+    else{strcpy_P(lines[2],PSTR("RESET TO RETRY"));lines[3][0]=0;}
     for(;;)present();
 }
 static uint8_t setup_menu(NhlMatchConfig *cfg,uint16_t *old_pad){
@@ -402,19 +431,20 @@ static uint8_t setup_menu(NhlMatchConfig *cfg,uint16_t *old_pad){
     for(;;){
         uint8_t base=row&4;
         for(uint8_t i=0;i<4;i++){
-            uint8_t item=base+i;const char *mark=item==row?"- ":"";
+            uint8_t item=base+i;const char *mark=item==row?PSTR("- "):PSTR("");
             char tag[4];
-            if(item==0){team_tag(cfg->home,tag);snprintf_P(lines[i],28,PSTR("%sHOME %s %u"),mark,tag,pgm_read_byte(team_ovr+cfg->home));}
-            else if(item==1){team_tag(cfg->away,tag);snprintf_P(lines[i],28,PSTR("%sAWAY %s %u"),mark,tag,pgm_read_byte(team_ovr+cfg->away));}
+            if(item==0){team_tag(cfg->home,tag);snprintf_P(lines[i],28,PSTR("%SHOME %s %u"),mark,tag,pgm_read_byte(team_ovr+cfg->home));}
+            else if(item==1){team_tag(cfg->away,tag);snprintf_P(lines[i],28,PSTR("%SAWAY %s %u"),mark,tag,pgm_read_byte(team_ovr+cfg->away));}
             else if(item==2){
-                if(cfg->shootout)snprintf_P(lines[i],28,PSTR("%sMODE SHOOTOUT"),mark);
-                else snprintf_P(lines[i],28,PSTR("%sPERIOD %u MIN"),mark,pgm_read_byte(per_mins+cfg->perlen));
+                if(cfg->mode==2)snprintf_P(lines[i],28,PSTR("%SMODE SHOOTOUT"),mark);
+                else if(cfg->mode==1)snprintf_P(lines[i],28,PSTR("%SPLAYOFF 7-GAME"),mark);
+                else snprintf_P(lines[i],28,PSTR("%SPERIOD %u MIN"),mark,pgm_read_byte(per_mins+cfg->perlen));
             }
-            else if(item==3)snprintf_P(lines[i],28,PSTR("%sPEN %S"),mark,pen_lbl[cfg->pen]);
-            else if(item==4)snprintf_P(lines[i],28,PSTR("%sLINES %S"),mark,line_lbl[cfg->line]);
-            else if(item==5)snprintf_P(lines[i],28,PSTR("%sGOALIE %S"),mark,cfg->goalie?PSTR("MANUAL"):PSTR("AUTO"));
-            else if(item==6)snprintf_P(lines[i],28,PSTR("%sICON PASS %S"),mark,cfg->icon_pass?PSTR("ON"):PSTR("OFF"));
-            else snprintf_P(lines[i],28,PSTR("%sAUDIO SFX %S"),mark,nhl_audio_on?PSTR("ON"):PSTR("OFF"));
+            else if(item==3)snprintf_P(lines[i],28,PSTR("%SPEN %S"),mark,pen_lbl[cfg->pen]);
+            else if(item==4)snprintf_P(lines[i],28,PSTR("%SLINES %S"),mark,line_lbl[cfg->line]);
+            else if(item==5)snprintf_P(lines[i],28,PSTR("%SGOALIE %S"),mark,cfg->goalie?PSTR("MANUAL"):PSTR("AUTO"));
+            else if(item==6)snprintf_P(lines[i],28,PSTR("%SICON PASS %S"),mark,cfg->icon_pass?PSTR("ON"):PSTR("OFF"));
+            else snprintf_P(lines[i],28,PSTR("%SAUDIO SFX %S"),mark,nhl_audio_on?PSTR("ON"):PSTR("OFF"));
         }
         present();
         uint16_t p=ReadJoypad(0),edge=p&~*old_pad;*old_pad=p;
@@ -425,8 +455,9 @@ static uint8_t setup_menu(NhlMatchConfig *cfg,uint16_t *old_pad){
             if(row==0)cfg->home=(uint8_t)((cfg->home+28+delta)%28);
             else if(row==1)cfg->away=(uint8_t)((cfg->away+28+delta)%28);
             else if(row==2){
-                uint8_t mode=(uint8_t)(((cfg->shootout?3:cfg->perlen)+4+delta)&3);
-                cfg->shootout=(mode==3);if(mode<3)cfg->perlen=mode;
+                uint8_t m=(uint8_t)(((cfg->mode?cfg->mode+2:cfg->perlen)+5+delta)%5);
+                if(m<3){cfg->mode=0;cfg->perlen=m;}
+                else{cfg->mode=(uint8_t)(m-2);cfg->perlen=0;}
             }
             else if(row==3)cfg->pen=(uint8_t)((cfg->pen+3+delta)%3);
             else if(row==4)cfg->line=(uint8_t)((cfg->line+3+delta)%3);
@@ -452,7 +483,7 @@ int main(void){
     back=0;uint8_t menu=0,online=1;uint16_t old=0;
     for(;;){
         char ht[4],vt[4];team_tag(cfg.home,ht);team_tag(cfg.away,vt);
-        snprintf_P(lines[0],28,cfg.shootout?PSTR("NHL94 SO %s-%s"):PSTR("NHL94 %s-%s"),vt,ht);
+        snprintf_P(lines[0],28,cfg.mode==2?PSTR("NHL94 SO %s-%s"):(cfg.mode==1?PSTR("NHL94 PO %s-%s"):PSTR("NHL94 %s-%s")),vt,ht);
         strcpy_P(lines[1],menu==0?PSTR("- UZENET 4"):PSTR("UZENET 4"));
         strcpy_P(lines[2],menu==1?PSTR("- LOCAL"):PSTR("LOCAL"));
         strcpy_P(lines[3],menu==2?PSTR("- MATCH SETUP"):PSTR("MATCH SETUP"));

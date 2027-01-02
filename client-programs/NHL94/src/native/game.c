@@ -18,6 +18,8 @@ uint8_t host_input[28],snapshot[NHL_SNAPSHOT_BYTES];
 uint8_t native_initialized,native_humans,native_start_block,native_finished,native_pause_state;
 uint8_t native_stoppage,native_sfx_cue,native_sfx_organ;
 uint8_t native_so_home[8],native_so_away[8],native_so_round,native_so_turn;
+uint8_t native_goal_flags,native_goal_scorer,native_goal_a1,native_goal_a2;
+uint8_t native_inj_flags,native_inj_num,native_series_w[2];
 uint8_t native_pen_count,native_pen_codes[32],native_pen_players[32],native_pen_numbers[32],native_pen_terms[32];
 uint16_t native_pen_mark;
 extern uint8_t native_period_pending;
@@ -51,6 +53,17 @@ static void native_start_period(void){
     g.recsfx=g.recsfx2=0xffff;g.percue=0xffff;
     if(g.OptPlayMode!=4)g.sflags&=(uint16_t)~0x10;
     g.Vcount[0]=g.Vcount[1]=0;g.OldVcount=0;FadeIn();
+}
+static uint8_t native_jersey_num(unsigned side,unsigned player){
+    if(side>1||player>=26)return 255;
+    uint32_t bank=SYM_TeamList&0xff0000;uint16_t team=g.tmdata[side];
+    uint16_t rec=(uint16_t)(team+m16(bank|team));
+    for(unsigned n=0;n<=player;n++){
+        uint16_t len=m16(bank|rec);if(len==2||len<2||len>64)return 255;
+        if(n==player){uint8_t b=m8(bank|(uint16_t)(rec+len));return (uint8_t)((b>>4)*10+(b&15));}
+        uint32_t sum=(uint32_t)rec+len;rec=(uint16_t)(sum+8+(sum>>16));
+    }
+    return 255;
 }
 static void native_init_shooters(uint16_t a2){
     uint8_t *dst=a2?native_so_away:native_so_home;
@@ -86,6 +99,8 @@ static void native_shootout_advance(void){
 static void native_reset(uint32_t seed){
     memset(&g,0,sizeof(g));cf=0;
     native_ticks=0;native_field_phase=0;native_sim_fields=0;native_wait_fields=0;native_stream_left=0;native_pause_state=0;native_finished=native_period_pending=0;native_start_block=15;native_stoppage=0;native_sfx_cue=0;native_sfx_organ=0;native_pen_count=0;
+    native_goal_flags=0;native_goal_scorer=native_goal_a1=native_goal_a2=255;native_inj_flags=0;native_inj_num=255;
+    if(host_input[8]==1){native_series_w[0]=native_series_w[1]=0;}
     memset(native_so_home,0,sizeof(native_so_home));memset(native_so_away,0,sizeof(native_so_away));native_so_round=0;native_so_turn=0;
     native_humans=host_input[9]&15;if(!native_humans)native_humans=1;
     g.seed[0]=seed;g.seed[1]=seed>>16;
@@ -111,6 +126,11 @@ static void native_reset(uint32_t seed){
         native_init_shooters(0);native_init_shooters(2);
         native_so_round=1;native_so_turn=1;
         native_shootout_turn(2);
+    }else if(host_input[25]&NHL_FEATURE_PLAYOFF){
+        if(native_series_w[0]>=4||native_series_w[1]>=4){native_series_w[0]=native_series_w[1]=0;}
+        g.OptPlayMode=1;g.playoffRoundIdx=3;g.gamenum=0;g.gsflags[0]=0;
+        g.gspotwins[0]=native_series_w[0];g.gspotwins[8]=native_series_w[1];
+        native_start_period();
     }else native_start_period();
     native_initialized=1;
 }
@@ -127,7 +147,11 @@ static void native_next_period(void){
     ResetClock();
     SetupTeamForIntermission();
     for(int i=0;i<16;i++)g.Xpos[i]=0;
-    if(g.gsp==4){native_finished=1;return;}
+    if(g.gsp==4){
+        if(g.OptPlayMode==1&&!native_finished&&g.tmscore[0]!=g.tmscore[1])
+            native_series_w[g.tmscore[0]>g.tmscore[1]?0:1]++;
+        native_finished=1;return;
+    }
     g.lastperiod=g.gsp;
     SoundInit();
     native_start_period();
@@ -175,6 +199,7 @@ static void native_game_step(uint16_t elapsed){
         return;
     }
     if(g.sflags&sfpz){native_pause();return;}
+    if(!g.gmclock){native_goal_scorer=255;native_inj_flags=0;}
     if(!g.gmclock){
         if(!g.shootoutmode&&g.PenShotActive){g.pstimer-=g.d7;if(!g.pstimer)EndPenaltyShotPlay(g.d7>>1);}
         else for(unsigned i=0;i<g.d7;i++)if(g.gameclock[0]){
@@ -316,11 +341,68 @@ static void native_presentation(void){
             unsigned at=VIEW_PENALTY_BASE+i*12,n=first+i;
             snapshot[at]=native_pen_codes[n];snapshot[at+4]=native_pen_numbers[n];snapshot[at+8]=native_pen_terms[n];
         }
+    }else if(g.gmclock&&!(g.sflags&(sfpz|0x100))){
+        if(native_stoppage==14&&native_goal_scorer!=255){
+            snapshot[VIEW_FLAGS]|=VIEW_STOP_DETAIL;
+            snapshot[26]=native_goal_flags;snapshot[30]=native_goal_scorer;snapshot[34]=native_goal_a1;snapshot[38]=native_goal_a2;
+        }else if(native_inj_flags&0x80){
+            snapshot[VIEW_FLAGS]|=VIEW_STOP_DETAIL;
+            snapshot[26]=native_inj_flags;snapshot[30]=native_inj_num;
+        }
+    }else if(!g.gmclock&&!(g.sflags&(sfpz|0x100))){
+        unsigned t=(g.tmflags[0]&8)?0:((g.tmflags[1]&8)?1:255);
+        if(t<2){
+            snapshot[VIEW_FLAGS]|=VIEW_LINE_CHANGE;
+            snapshot[30]=(uint8_t)((t<<7)|(g.tmline[t]&7));
+            for(unsigned k=0;k<3;k++){
+                uint16_t ch=getlchoice((uint16_t)(t*2),(uint16_t)k);
+                snapshot[34+k*4]=(ch&0x8000)?255:(uint8_t)ch;
+            }
+        }
+    }
+}
+static void native_three_stars(void){
+    uint16_t best_sc[3]={0,0,0};
+    uint8_t best_fl[3]={0,0,0},best_jn[3]={0,0,0},best_st[3]={0,0,0};
+    unsigned win_side=g.tmscore[0]>g.tmscore[1]?0:(g.tmscore[1]>g.tmscore[0]?1:2);
+    uint32_t bank=SYM_TeamList&0xff0000;
+    for(unsigned side=0;side<2;side++){
+        uint16_t team=g.tmdata[side],rec=(uint16_t)(team+m16(bank|team));
+        unsigned gc=GetGoalieCount((uint16_t)(side*2));
+        for(unsigned n=0;n<26;n++){
+            uint16_t len=m16(bank|rec);if(len==2||len<2||len>64)break;
+            uint8_t jb=m8(bank|(uint16_t)(rec+len)),jn=(uint8_t)((jb>>4)*10+(jb&15));
+            unsigned p=n+(side?26:0);
+            uint16_t sc=0;uint8_t fl=0,st=0;
+            if(n<gc){
+                uint8_t sa=g.tmpshots[p],ga=g.tmgoals[p];
+                if(sa>0){
+                    uint8_t sv=sa>ga?(uint8_t)(sa-ga):0;
+                    sc=(uint16_t)(sv/4+(ga==0?6:(ga==1?3:0))+(win_side==side?1:0));
+                    if(!sc&&sv>0)sc=1;
+                    fl=(uint8_t)(128|2|side);st=sv;
+                }
+            }else{
+                uint8_t gl=g.tmgoals[p],as=g.tmassists[p],sh=g.tmpshots[p];
+                sc=(uint16_t)(gl*3+as*2+(sh>=5?1:0));
+                if(sc&&win_side==side)sc++;
+                fl=(uint8_t)(128|side);st=(uint8_t)(((gl>15?15:gl)<<4)|(as>15?15:as));
+            }
+            if(sc>best_sc[2]){
+                unsigned pos=sc>best_sc[0]?0:(sc>best_sc[1]?1:2);
+                for(unsigned k=2;k>pos;k--){best_sc[k]=best_sc[k-1];best_fl[k]=best_fl[k-1];best_jn[k]=best_jn[k-1];best_st[k]=best_st[k-1];}
+                best_sc[pos]=sc;best_fl[pos]=fl;best_jn[pos]=jn;best_st[pos]=st;
+            }
+            uint32_t sum=(uint32_t)rec+len;rec=(uint16_t)(sum+8+(sum>>16));
+        }
+    }
+    for(unsigned s=0;s<3;s++){
+        snapshot[22+s*12]=best_fl[s];snapshot[26+s*12]=best_jn[s];snapshot[30+s*12]=best_st[s];
     }
 }
 static void native_publish(void){
     memset(snapshot,0,sizeof(snapshot));snapshot[0]=78;snapshot[1]=host_input[24];
-    snapshot[2]=((g.sflags&sfpz)?1:0)|(native_pause_state?8:0)|((g.sflags&0x100)?2:0)|(native_finished?4:0)|(g.shootoutmode?16:0);snapshot[3]=native_humans;
+    snapshot[2]=((g.sflags&sfpz)?1:0)|(native_pause_state?8:0)|((g.sflags&0x100)?2:0)|(native_finished?4:0)|(g.shootoutmode?16:0)|(g.OptPlayMode==1?32:0);snapshot[3]=native_humans;
     native_snapshot_word(4,(uint16_t)g.Vpos);snapshot[6]=g.tmscore[0];snapshot[7]=g.tmscore[1];
     snapshot[8]=g.shootoutmode?(native_so_round<10?native_so_round:9):(g.gsp<4?g.gsp+1:g.lastperiod+1);native_snapshot_word(9,g.gameclock[0]);snapshot[11]=(g.puckc&0x8000)?255:g.puckc/2;
     for(unsigned o=0;o<12;o++){
@@ -332,7 +414,10 @@ static void native_publish(void){
     snapshot[60]=(uint8_t)((g.Xpos[14]-g.Hpos)/2+64);snapshot[61]=screen_y(g.pucky[0],g.puckz>0?g.puckz:0,8);
     for(unsigned s=0;s<4;s++)snapshot[62+s]=g.c1playernum[s]<24?g.c1playernum[s]/2:255;
     native_presentation();
-    if(native_pause_state){
+    if(native_finished){
+        snapshot[14]=native_series_w[0];snapshot[18]=native_series_w[1];
+        if(!g.shootoutmode)native_three_stars();
+    }else if(native_pause_state){
         unsigned team=seta2()/2;snapshot[14]=native_pause_state-1;
         snapshot[18]=team?g.goaliemode2:g.goaliemode1;snapshot[22]=g.defcontrol[team];
         snapshot[26]=g.tmgoalie[team];snapshot[30]=g.tmtimeouts[team];
@@ -347,7 +432,9 @@ static void native_publish(void){
         hash=(hash^native_sim_fields)*16777619u;
         hash=(hash^native_wait_fields)*16777619u;
         hash=(hash^native_so_round)*16777619u;
-        hash=(hash^native_so_turn)*16777619u;native_checkpoint=hash;
+        hash=(hash^native_so_turn)*16777619u;
+        hash=(hash^native_series_w[0])*16777619u;
+        hash=(hash^native_series_w[1])*16777619u;native_checkpoint=hash;
     }
     for(unsigned i=0;i<4;i++)snapshot[68+i]=native_checkpoint>>(i*8);
     native_team_stats(0);native_team_stats(1);native_roster_stats();native_snapshot_word(256,(uint16_t)g.Hpos);
@@ -9478,7 +9565,12 @@ void PeriodOver(void)
 /* The injury box: its frame, the injured player (TempPlOffset) and whether he is out for the period
  * or the game (bit 14, cleared here) */
 void ShowInjuryBox(void)
-{g.TempPlOffset &= 0xbfff;}
+{
+    unsigned away=(g.TempPlOffset&0x8000)?1:0,out_game=(g.TempPlOffset&0x4000)?1:0;
+    native_inj_flags=(uint8_t)(0x80|away|(out_game?2:0));
+    native_inj_num=native_jersey_num(away,g.TempPlOffset&0xff);
+    g.TempPlOffset &= 0xbfff;
+}
 
 /* Erase the goal box: its position string (boxPos) printed, then 19 x 9 blank tiles */
 void box(void)
@@ -9490,8 +9582,15 @@ void box(void)
 void ShowGoalBox(void)
 {g.lcpad[0]=g.lcpad[1]=0xffff;lcfound_close(0);lcfound_close(2);
 uint32_t a4=(ScoreSum&0xff0000)|(uint16_t)((uint16_t)ScoreSum-6+g.ScoreSumbytes[0]);
-uint16_t away=m16(a4+2)&0x80?2:0;uint16_t player=m8(a4+3);
-if(r8(RAM_OFF_tmgoals+player+(away?0x1a:0))==3&&player>=GetGoalieCount(away)&&!away){StartHatTrick();g.PenCntDwn+=10;}
+uint16_t v=m16(a4+2);uint16_t away=(v&0x80)?2:0;uint16_t player=m8(a4+3);
+uint8_t hat=(r8(RAM_OFF_tmgoals+player+(away?0x1a:0))==3&&player>=GetGoalieCount(away))?1:0;
+uint8_t str=(uint8_t)(v&0x7f),ppsh=str>2?1:(str<2?2:0);
+uint8_t a1=m8(a4+4),a2=m8(a4+5);
+native_goal_flags=(uint8_t)((away?1:0)|(hat?2:0)|(ppsh<<2));
+native_goal_scorer=native_jersey_num(away?1:0,player);
+native_goal_a1=a1<26?native_jersey_num(away?1:0,a1):255;
+native_goal_a2=a2<26?native_jersey_num(away?1:0,a2):255;
+if(hat&&!away){StartHatTrick();g.PenCntDwn+=10;}
 }
 
 /* Set up the rink screen once the screen has faded out: the video mode, the rink palette (rows 0-7

@@ -3,8 +3,8 @@ static volatile uint8_t old_flash[2];
 static uint8_t flash_phase,old_icon_x[2][4],old_icon_y[2][4];
 static uint8_t ui_active,ui_shadow_on,ui_face_now,ui_icons,ui_icon_x[4],ui_icon_y[4];
 static const char *ui_banner;
-static uint8_t ui_pen_count;
-/* Penalty text reuses the existing menu/stats lines while play is stopped. */
+static uint8_t ui_pen_count,ui_lc;
+/* Penalty, goal, injury and line-change text reuse lines[] while live. */
 static uint8_t old_shadow_x[2],old_shadow_y[2],old_face_x[2],old_call[2];
 static uint8_t ui_live(void){return nhl_scene==1&&!(copy[2]&5);}
 static uint8_t ui_color(uint8_t seat){return flash_phase?2:(seat==0?4:seat==1?9:seat==2?15:3);}
@@ -43,9 +43,10 @@ static const char *ui_pen_name(uint8_t code){
         default:return PSTR("PENALTY");
     }
 }
+static const char lc_names[7][4] PROGMEM={"SC1","SC2","CHK","PP1","PP2","PK1","PK2"};
 static void ui_prepare(void){
     ui_active=ui_live();ui_shadow_on=ui_shadow();ui_face_now=ui_face();ui_banner=ui_call();ui_icons=0;
-    ui_pen_count=0;
+    ui_pen_count=0;ui_lc=0;
     if(ui_active&&(copy[VIEW_FLAGS]&VIEW_PENALTIES)){
         ui_pen_count=(copy[VIEW_FLAGS]>>VIEW_PENALTY_COUNT_SHIFT)&3;
         ui_banner=(copy[VIEW_FLAGS]&VIEW_PENALTY_MORE)?PSTR("PENALTIES MORE"):PSTR("PENALTIES");
@@ -53,6 +54,30 @@ static void ui_prepare(void){
             uint8_t at=VIEW_PENALTY_BASE+n*12,term=copy[at+8];
             snprintf_P(lines[n],28,PSTR("%S %u %S %u:00"),term&128?PSTR("AWAY"):PSTR("HOME"),copy[at+4],ui_pen_name(copy[at]),term&127);
         }
+    }else if(ui_active&&(copy[VIEW_FLAGS]&VIEW_STOP_DETAIL)){
+        char tag[4];
+        if(copy[VIEW_WHISTLE]==14){
+            uint8_t gf=copy[26],sc=copy[30],a1=copy[34],a2=copy[38];
+            team_tag(copy[(gf&1)?271:270],tag);
+            ui_banner=(gf&2)?PSTR("HAT TRICK"):((gf>>2)==1?PSTR("GOAL PPG"):((gf>>2)==2?PSTR("GOAL SHG"):PSTR("GOAL")));
+            ui_pen_count=1;
+            if(a1!=255&&a2!=255)snprintf_P(lines[0],28,PSTR("%s N%u A %u %u"),tag,sc,a1,a2);
+            else if(a1!=255)snprintf_P(lines[0],28,PSTR("%s N%u A %u"),tag,sc,a1);
+            else snprintf_P(lines[0],28,PSTR("%s N%u UNASSISTED"),tag,sc);
+        }else if(copy[26]&128){
+            team_tag(copy[(copy[26]&1)?271:270],tag);
+            ui_banner=PSTR("INJURY");ui_pen_count=1;
+            snprintf_P(lines[0],28,PSTR("%s N%u OUT %S"),tag,copy[30],(copy[26]&2)?PSTR("GAME"):PSTR("PERIOD"));
+        }
+    }else if(ui_active&&(copy[VIEW_FLAGS]&VIEW_LINE_CHANGE)&&!ui_banner){
+        char tag[4];team_tag(copy[(copy[30]&128)?271:270],tag);
+        uint8_t pos=(uint8_t)snprintf_P(lines[0],28,PSTR("%s"),tag);
+        static const char btn_c[3] PROGMEM={'Y','B','A'};
+        for(uint8_t k=0;k<3;k++){
+            uint8_t ch=copy[34+k*4];
+            if(ch<7&&pos<21)pos+=(uint8_t)snprintf_P(lines[0]+pos,28-pos,PSTR(" %c:%S"),pgm_read_byte(btn_c+k),lc_names[ch]);
+        }
+        ui_lc=1;
     }
     for(uint8_t slot=0;slot<4;slot++){
         int o=ui_target(slot);ui_icon_x[slot]=255;if(o<0)continue;
@@ -70,7 +95,7 @@ static void ui_mark(void){
     if(ui_shadow_on)mark((int)copy[60]-2,(int)copy[VIEW_GROUND_Y]-9,5,3);
     if(old_face_x[back]!=255)mark(old_face_x[back],19,52,52);
     uint8_t face=ui_face_now;if(face!=255)mark(face,19,52,52);
-    if(old_call[back]||ui_banner)mark(4,9,120,old_call[back]==2||ui_pen_count?31:9);
+    if(old_call[back]||ui_banner||ui_lc)mark(4,9,120,old_call[back]==2||ui_pen_count?31:9);
     for(uint8_t i=0;i<count;i++)if(objects[i].key==0xffff)mark(objects[i].x,objects[i].y,5,3);
 }
 static void ui_under(uint8_t y){
@@ -118,6 +143,8 @@ static void ui_over(uint8_t y){
         if(ui_pen_count)memset(work+2,0x11,60);else memset(work+16,0x11,32);
         int x=(128-(int)strlen_P(call)*4)/2;char c;for(; (c=pgm_read_byte(call));call++,x+=4)ui_glyph(c,x,y,11,2);
         for(uint8_t n=0;n<ui_pen_count;n++)text(lines[n],y,19+n*7,2);
+    }else if(ui_lc&&y>=9&&y<18){
+        memset(work+2,0x11,60);text(lines[0],y,11,2);
     }
     uint8_t face=ui_face_now;
     if(face!=255&&y>=19&&y<71){
@@ -138,5 +165,5 @@ static void ui_remember(void){
         old_icon_x[back][s]=ui_icon_x[s];old_icon_y[back][s]=ui_icon_y[s];
     }
     old_shadow_x[back]=ui_shadow_on?copy[60]:255;old_shadow_y[back]=copy[VIEW_GROUND_Y]-8;
-    old_face_x[back]=ui_face_now;old_call[back]=ui_pen_count?2:ui_banner!=0;
+    old_face_x[back]=ui_face_now;old_call[back]=ui_pen_count?2:(ui_banner||ui_lc?1:0);
 }

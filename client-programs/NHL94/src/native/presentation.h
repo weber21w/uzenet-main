@@ -1,6 +1,7 @@
 #pragma once
 #define NHL_FEATURE_ICON_PASS 1
 #define NHL_FEATURE_SHOOTOUT 2
+#define NHL_FEATURE_PLAYOFF 4
 /* The legacy atlas-byte slots are unused by the native pose renderer.
  * Reuse them for live presentation without enlarging the 120-byte packet.
  * Pause settings retain their existing overrides in these slots. */
@@ -23,6 +24,9 @@
 #define VIEW_PENALTIES 16
 #define VIEW_PENALTY_COUNT_SHIFT 5
 #define VIEW_PENALTY_MORE 128
+/* Non-penalty union flags in VIEW_FLAGS (valid only when !(VIEW_FLAGS & VIEW_PENALTIES)). */
+#define VIEW_STOP_DETAIL 32 /* Goal/injury detail in snapshot[26,30,34,38] during stoppage. */
+#define VIEW_LINE_CHANGE 64 /* Live on-ice line-change box in snapshot[30,34,38,42]. */
 #define VIEW_STOPPED 1
 #define VIEW_FACEOFF 2
 #define VIEW_AIRBORNE 4

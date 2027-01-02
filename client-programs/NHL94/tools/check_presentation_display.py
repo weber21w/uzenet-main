@@ -58,7 +58,10 @@ try:
        sx=23-xx if flip&1 else xx;sy=23-yy if flip&2 else yy;byte=packed[sy*13+sx//2];c=lut[palette*16+((byte&15) if sx&1 else byte>>4)]
        if c:point(ref,x+xx,y+yy,c)
     over(ref,snap,phase,ROOT/'assets',build,pucks)
-    ref[:8]=1;seconds=int.from_bytes(snap[9:11],'little');hud=f'V {snap[7]} H {snap[6]} P{snap[8]} {seconds//60}:{seconds%60:02}';x=(128-len(hud)*4)//2
+    teams=['ANH','BOS','BUF','CGY','CHI','DAL','DET','EDM','FLA','HFD','LA','MTL','NJ','NYI','NYR','OTW','PHI','PIT','QUE','SJ','STL','TB','TOR','VAN','WSH','WPG','ASE','ASW']
+    ht=teams[snap[270]] if snap[270]<28 else 'MTL';vt=teams[snap[271]] if snap[271]<28 else 'LA'
+    pl=['P1','P2','P3','OT'][snap[8]-1 if 1<=snap[8]<=4 else 0]
+    ref[:8]=1;seconds=int.from_bytes(snap[9:11],'little');hud=f'{vt} {snap[7]} {ht} {snap[6]} {pl} {seconds//60}:{seconds%60:02}';x=(128-len(hud)*4)//2
     for n,c in enumerate(hud):
      idx=ord(c)-48+1 if c.isdigit() else ord(c)-65+11 if 'A'<=c<='Z' else 37 if c==':' else 0
      for dy,row in enumerate(font[idx*5:idx*5+5]):

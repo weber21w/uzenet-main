@@ -10,7 +10,7 @@ uint8_t NhlTrySendByte(uint8_t b);
 uint8_t NhlStorage(void);
 uint8_t NhlReadData(uint32_t offset,void *p,uint16_t n);
 typedef struct{
-    uint8_t home,away,perlen,pen,line,goalie,icon_pass,shootout;
+    uint8_t home,away,perlen,pen,line,goalie,icon_pass,mode;
 } NhlMatchConfig;
 uint8_t NhlCoprocBoot(uint8_t online,uint8_t humans,uint32_t seed,const NhlMatchConfig *cfg);
 void NhlField(void);

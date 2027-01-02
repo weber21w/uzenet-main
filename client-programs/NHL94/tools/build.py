@@ -111,7 +111,7 @@ def main():
     objects=[]
     for i,s in enumerate(sources):
         obj=out/f'{i}-{s.stem}.o';objects.append(obj)
-        extra=['-x','assembler-with-cpp'] if s.suffix.lower()=='.s' else ['-std=gnu99','-Wall','-Wextra']
+        extra=['-x','assembler-with-cpp'] if s.suffix.lower()=='.s' else (['-std=gnu99','-Wall','-Wextra'] if s.name=='main.c' else ['-std=gnu99','-Wall','-Wextra','-mcall-prologues'])
         run(['avr-gcc',*flags,*extra,'-MMD','-MF',out/f'{i}-{s.stem}.d','-c',s,'-o',obj])
     elf=out/'NHL94.elf';run(['avr-gcc','-mmcu=atmega644','-Wl,--gc-sections,-Map='+str(out/'NHL94.map'),*objects,'-o',elf])
     symbols={line.split()[2]:int(line.split()[0],16) for line in run(['avr-nm','--defined-only',elf]).splitlines() if len(line.split())==3}

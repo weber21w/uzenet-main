@@ -165,7 +165,7 @@ static uint8_t cache_model(void){
 static uint8_t step_packet(uint8_t reset,uint8_t deferred){
     (void)reset;
     uint8_t packet[sizeof(coproc_cmd_native_model_t)+sizeof(input)];
-    uint16_t out=(input[8]||(nhl_snapshot[nhl_latest][2]&1))?280:120;
+    uint16_t out=(input[8]||(nhl_snapshot[nhl_latest][2]&5))?280:120;
     coproc_cmd_native_model_t step={NHL94_NATIVE_MODEL_ID,NHL94_NATIVE_COMPAT,sizeof(input),out};
     inflight_out=out;input[24]=nhl_stats_page;memcpy(packet,&step,sizeof(step));memcpy(packet+sizeof(step),input,sizeof(input));
     if(!deferred)return request(COPROC_CMD_NATIVE_MODEL,packet,sizeof(packet),COPROC_RSP_VM_RESULT);
@@ -196,7 +196,7 @@ uint8_t NhlCoprocBoot(uint8_t online,uint8_t humans,uint32_t seed,const NhlMatch
         input[18]=cfg->home<28?cfg->home:11;input[19]=cfg->away<28?cfg->away:10;
         input[20]=cfg->perlen<3?cfg->perlen:0;input[21]=cfg->pen<3?cfg->pen:1;
         input[22]=cfg->line<3?cfg->line:2;input[23]=cfg->goalie&1;
-        input[25]=(cfg->icon_pass?NHL_FEATURE_ICON_PASS:0)|(cfg->shootout?NHL_FEATURE_SHOOTOUT:0);
+        input[25]=(cfg->icon_pass?NHL_FEATURE_ICON_PASS:0)|(cfg->mode==2?NHL_FEATURE_SHOOTOUT:0)|(cfg->mode==1?NHL_FEATURE_PLAYOFF:0);
     }
     if(!step_packet(1,0))return 0;
     coproc_rsp_vm_result_t result;if(!result_status(&result))return 0;
