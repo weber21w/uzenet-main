@@ -11,7 +11,7 @@ import sys
 import time
 import subprocess
 from check import Emulator,ROOT,OUT,skip_presentation
-from check_game import Game
+from game_state import Game
 
 def close_and_rejoin(emus,report):
     reusable=[]
@@ -280,6 +280,9 @@ def main():
             align_states()
             from check_network_mouse import run_window
             report['physical_mouse_workload']=run_window(emus,args.mouse_ports,args.physical_fields,matched_steps,align_states)
+            if tuple(args.mouse_ports)==(2,1) and tuple(args.local_ports)==(1,0):
+                # Repeat later in combat with the same strict live gates.
+                report['physical_mouse_repeat_workload']=run_window(emus,args.mouse_ports,args.physical_fields,matched_steps,align_states)
             report['scope']='Native online controller polling and visible cadence; initial absolute-input/debug and resource fixtures are declared in the workload'
             (OUT/args.output).write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2));return
         # Observe the bank latched for each actual display, rather than a

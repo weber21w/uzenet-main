@@ -5,14 +5,8 @@ from pathlib import Path
 import subprocess
 from source_game import SourceGame,ROOT
 OUT=ROOT/'build/port'
-class Input(C.Structure):
-    _fields_=[(n,C.c_uint8) for n in ('x','y','buttons','reserved')]
-class Game(C.Structure):
-    _fields_=[('ram',C.c_uint8*0x580),('ticks',C.c_uint16),('fault_address',C.c_uint16),
-              ('fault',C.c_uint8),('previous_buttons',C.c_uint8),('first',C.c_uint8),
-              ('second_weapon',C.c_uint8*10),('second_buttons',C.c_uint8),
-              ('damage',C.c_uint8*2),('hurt_turn',C.c_uint8),('weapon_owner',C.c_uint8),('coop',C.c_uint8),
-              ('second_grenade',C.c_uint8*7),('pending',Input*2),('updates',C.c_uint16),('last_players',C.c_uint8)]
+from game_state import Game,Input
+
 def assert_equal(source,game,label):
     assert not game.fault,(label,game.fault,hex(game.fault_address))
     diffs=[(hex(0xc000+i),a,b) for i,(a,b) in enumerate(zip(source.sms.ram,game.ram)) if a!=b]

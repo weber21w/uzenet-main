@@ -1,7 +1,7 @@
 /* Project-local UART=3 variant: keep r1 zero before scanout/HUD math.
  * Derived from the shared Uzebox UART service (GPL-3.0-or-later).
- * RX, TX and full-ring paths retain exactly 66 cycles. */
-/* UART=3: fixed 66-cycle half-duplex service. Two RX slots, or two TX
+ * RX, TX and full-ring paths retain exactly 72 cycles. */
+/* UART=3: fixed 72-cycle half-duplex service. Two RX slots, or two TX
  * slots when RX is idle. Only r0,r1,r18,Z are clobbered; mixer owns saves.
  * RX faults are sticky: UPE/FE/DOR bits and bit 7 for software-ring overflow.
  */
@@ -67,6 +67,12 @@ uart_fast_begin:
  sbrs r18, RXC0
  rjmp .Luart3_tx
  uart3_rx_body /* first RX: 4 + 28 = 32 cycles */
+ lds r18,wolf_net_flow_pause
+ tst r18
+ breq .Luart3_legacy_rx
+ rjmp .Luart3_network_flow
+.Luart3_legacy_rx:
+ nop
  lds r18, _SFR_MEM_ADDR(UCSR0A)
  sbrs r18, RXC0
  rjmp .Luart3_empty
@@ -80,13 +86,45 @@ uart_fast_begin:
  rjmp .Luart3_done
 .Luart3_tx:
  uart3_tx_slot
- uart3_tx_slot /* 5 + 23 + 23 = 51 */
+ lds r18,wolf_net_flow_pause
+ tst r18
+ breq .Luart3_legacy_tx
+ clr r1
+ lpm r0,Z
+ rjmp .Luart3_network_flow
+.Luart3_legacy_tx:
+ nop
+ uart3_tx_slot /* Including dispatch: 5 + 23 + 6 + 23 = 57. */
  lpm r0, Z
  lpm r0, Z
  lpm r0, Z
  lpm r0, Z
- rjmp .
- clr r1 /* +15 = 66, including the two-cycle jump */
+ clr r1
+ rjmp .Luart3_done /* Same 15-cycle legacy tail. */
+.Luart3_network_flow:
+ /* Entered endpoints use one RX/TX slot at 115200 baud. Only pause here;
+  * foreground um_flow owns resumption, including deliberate baud holds.
+  * reserve includes the negotiated tail and hardware FIFO headroom. */
+ lds r18,uart_rx_head
+ lds r0,uart_rx_tail
+ sub r18,r0
+ andi r18,127
+ lds ZL,wolf_serial+37
+ ldi ZH,127
+ sub ZH,ZL
+ cp r18,ZH
+ brlo .Luart3_network_idle
+ sts wolf_serial+35,r1
+ cbi _SFR_IO_ADDR(DDRA),7
+ rjmp .Luart3_network_pad
+.Luart3_network_idle:
+ lpm r0,Z
+ rjmp .Luart3_network_pad
+.Luart3_network_pad:
+ .rept 5
+ lpm r0,Z
+ .endr
+ nop
 .Luart3_done:
 #if UART3_PA7_FLOW
 /* Optional open-drain PA7 receive pause, 16 cycles on every path. A nonzero

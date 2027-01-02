@@ -1,0 +1,307 @@
+{
+  "status": "passed",
+  "uze_sha256": "9b2d35408f50026c0d69fad5834ff8fd651319f5d4aad6a359ccb122e3bf7235",
+  "emulator_sha256": "c442345117a050469fd2e9448ca25338e54b85ec978dd0834acd75fc72caee07",
+  "measurement_driver_sha256": "8c1aa8c9169b95587a10f1d51cfee15d9fd83fc37fc8e97c4f9fd5f1338bc9e1",
+  "scope": "Identical-artifact private loopback qualification on an isolated low-priority maintenance host; original accuracy checks remain local; not physical hardware testing",
+  "bundle_sha256": "1cd9570beda2a1801ef2791ea0cd64a11bfb46610ada4c620507cc79fe175194",
+  "results_sha256": "51ebf51ded69597c97aac3f30d3bc9e5b9aedb7cc3f61b64ff4ec9817105e968",
+  "host": {
+    "scope": "Private loopback qualification on existing idle maintenance host; no production configuration or databases used",
+    "uid": 1000,
+    "cpu_affinity": [
+      0,
+      1
+    ],
+    "initial_load_average": [
+      0.0703125,
+      0.05419921875,
+      0.00830078125
+    ],
+    "mem_available_kib": 786708,
+    "bundle_sha256": "1cd9570beda2a1801ef2791ea0cd64a11bfb46610ada4c620507cc79fe175194",
+    "python": "3.12.3 (main, Dec 15 2026, 18:28:39) [GCC 13.3.0]",
+    "original_roms_included": false,
+    "limits": {
+      "nice": 19,
+      "wall_seconds": 1800,
+      "cpu_seconds_per_process": 120,
+      "virtual_memory_kib_per_process": 1572864
+    },
+    "shared_state_layout_verified": true,
+    "final_load_average": [
+      0.4052734375,
+      0.40380859375,
+      0.31884765625
+    ]
+  },
+  "bundle_manifest": {
+    "build": 2027010105,
+    "uze_sha256": "9b2d35408f50026c0d69fad5834ff8fd651319f5d4aad6a359ccb122e3bf7235",
+    "emulator_sha256": "c442345117a050469fd2e9448ca25338e54b85ec978dd0834acd75fc72caee07",
+    "state_layout": {
+      "Input": {
+        "size": 4,
+        "alignment": 1,
+        "fields": [
+          [
+            "x",
+            0,
+            1
+          ],
+          [
+            "y",
+            1,
+            1
+          ],
+          [
+            "buttons",
+            2,
+            1
+          ],
+          [
+            "reserved",
+            3,
+            1
+          ]
+        ]
+      },
+      "Game": {
+        "size": 1450,
+        "alignment": 2,
+        "fields": [
+          [
+            "ram",
+            0,
+            1408
+          ],
+          [
+            "ticks",
+            1408,
+            2
+          ],
+          [
+            "fault_address",
+            1410,
+            2
+          ],
+          [
+            "fault",
+            1412,
+            1
+          ],
+          [
+            "previous_buttons",
+            1413,
+            1
+          ],
+          [
+            "first",
+            1414,
+            1
+          ],
+          [
+            "second_weapon",
+            1415,
+            10
+          ],
+          [
+            "second_buttons",
+            1425,
+            1
+          ],
+          [
+            "damage",
+            1426,
+            2
+          ],
+          [
+            "hurt_turn",
+            1428,
+            1
+          ],
+          [
+            "weapon_owner",
+            1429,
+            1
+          ],
+          [
+            "coop",
+            1430,
+            1
+          ],
+          [
+            "second_grenade",
+            1431,
+            7
+          ],
+          [
+            "pending",
+            1438,
+            8
+          ],
+          [
+            "updates",
+            1446,
+            2
+          ],
+          [
+            "last_players",
+            1448,
+            1
+          ]
+        ]
+      }
+    },
+    "files": {
+      "game/build/emulator-coproc/cuzebox": "c442345117a050469fd2e9448ca25338e54b85ec978dd0834acd75fc72caee07",
+      "game/build/port/OPWOLF.UZE": "9b2d35408f50026c0d69fad5834ff8fd651319f5d4aad6a359ccb122e3bf7235",
+      "game/build/port/OPWOLF.elf": "521d4be73f4be9adae408551102d21aa2b6528eefffbf834579abf300b85ae84",
+      "game/build/port/OPWOLF.sym": "f7d6c6d0361512704172131596e904aac2abc3b2af4f33adbecb954150a0541e",
+      "game/build/port/build.json": "fbb4ea294843f599bc9807b4a2798432768b799cd0e491846543a86e261285e4",
+      "game/default/OPWOLF.UZE": "9b2d35408f50026c0d69fad5834ff8fd651319f5d4aad6a359ccb122e3bf7235",
+      "game/tools/check.py": "19d95131677b5f302f3cb7e131b36ac00e42525b49e02c3848da91999ae192d8",
+      "game/tools/check_network.py": "06c54f86e034d019cc8c646b833307ecf2b54b75b5c3d0d7193e9658967fa7fb",
+      "game/tools/check_network_mouse.py": "8c1aa8c9169b95587a10f1d51cfee15d9fd83fc37fc8e97c4f9fd5f1338bc9e1",
+      "game/tools/emulator_api.py": "33f8a2baa27d08ac7137f152debc330445b03642dfea1e32dd7a2298e19bae42",
+      "game/tools/game_state.py": "6b758c60072fe94cbf97458419225419f23181cc4e484f2b78f452bb1478fdd0",
+      "sdk/tools/CUzeboxEX/tools/cuzebox_api.py": "a9baf324f54751789ab8239bf2fde6e0b592a3e21ae01c8d4bd849868f0d0fe5",
+      "sdk/tools/CUzeboxEX/tools/test_uzenet_room.py": "d025322c2bbda33b65c81213da16b76afade716be62e131c7a1ac02e49af6748",
+      "sdk/tools/CUzeboxEX/tools/uzenet_local.py": "27b987713ef522a3bcaf71f16dac5bbfe793234ea8b9481ce42e0d5ad203f71d",
+      "server/custom-firmware/include/un_beacon_trace.h": "b0b14b284929c79d0bf83296f7119f4b637a4e2ac97f6cda6e687c09ca38226e",
+      "server/custom-firmware/include/un_boot6_host.h": "eb69ccfb8218c6cff498e234c8b7fb05f7f04bd8049da847a59f361859909ba4",
+      "server/custom-firmware/include/un_boot_pace.h": "a9887b4972a1fdcbed5db22774969b04d7fbc3af5e92f2e7b69043bd9de752ac",
+      "server/custom-firmware/include/un_boot_stream.h": "02ff8127452a854d47f2da396aa8a6fca5d8d2f695b71facb0be45d33207a015",
+      "server/custom-firmware/include/un_browser.h": "36550c649d5bf7a39593045360d0fa44803597eda771b36288ee0bda34480fd6",
+      "server/custom-firmware/include/un_client.h": "b60dd03519acef712ebc6c471fda2a407c1568261c925768014972f9cf2fc79b",
+      "server/custom-firmware/include/un_close_record.h": "6aaea179c84dc512b7b0380c752598bd4b017114157a27d1f73dec07707fbf18",
+      "server/custom-firmware/include/un_diagnostics.h": "5641a0deea9384a37f1facaa7124a455a342f49acc068bba8435795a35992e86",
+      "server/custom-firmware/include/un_endpoint.h": "55310cc95ccb9c6fdde0ba3af1d005c987477e60a6dbdf23dbb1ba676933bc9c",
+      "server/custom-firmware/include/un_failure_record.h": "7bf45aced2c9cbbf8dd1e9926583bc6fac70862c068044d84feb3406c0d35aeb",
+      "server/custom-firmware/include/un_flow.h": "e4cfcfbe1fe7e1708da05764e9340c15c5814015170c33eae03c6f4b3b1730c7",
+      "server/custom-firmware/include/un_game.h": "cfafce675b9f3b84d98f17b56cbd239d6d4b0501b35a20483829f0d72bef233d",
+      "server/custom-firmware/include/un_jnb_arena.h": "a25e27dacaff59a1beaf6a8ce1f89ca1cd8abf992642f9a56b500fd46ad210e0",
+      "server/custom-firmware/include/un_link_liveness.h": "43046733e93ce535db23b71d1a4485401723b7e47d96bc077c803e962e133951",
+      "server/custom-firmware/include/un_mux_core.h": "8285049c7dd81bacf10bf3f9e9c8c9f68d2db01b522a3c414b379e44a360996b",
+      "server/custom-firmware/include/un_network_bench.h": "9ec718daa232ae91e5d11be10d358d4f68732224e875c0a611fd33dd0ad56eee",
+      "server/custom-firmware/include/un_network_policy.h": "f7368ed6513350d611d7ec5846ceb06b24ebf07a560faae874e1a44297500021",
+      "server/custom-firmware/include/un_oob.h": "2f5eeaa98224c17770ff7ef084e1c288cf90c4b91812669b9b5c4f370a0e2456",
+      "server/custom-firmware/include/un_pace.h": "0802b52ffee8b849a91031c74c935aa9ca069a1c5105e125ff3750f99b5fded7",
+      "server/custom-firmware/include/un_radio_pace.h": "1a540c1c1f93944edc9c2311fdb14f60ff449711555a743f48aad67beebd5239",
+      "server/custom-firmware/include/un_recovery.h": "068c02da7b9194abdcedd7ace03223752f17d2de1bf3d499cb44c0fed392f4f5",
+      "server/custom-firmware/include/un_relay.h": "65e3fee868d074a4a7d392fc296ff90bbd48f73a48798d386aff188a1b56ba57",
+      "server/custom-firmware/include/un_room_core.h": "fde9c6b7177d6b235f25ce636c6abccdc0f322f039713d9401792585294a3e42",
+      "server/custom-firmware/include/un_round.h": "83f0e2fe554b7bd8b14fa4d640daff6b71a6e017c16ac023b358dbf0d779fd66",
+      "server/custom-firmware/include/un_runtime_trace.h": "34e86ff952609da84975ba70f4660866a08e74ddd00cb89de660ea96af2ff307",
+      "server/custom-firmware/include/un_rx_filter.h": "9a2e47e8f954625f124da387b1326ccd77586f13b51d88a4bdba12b31974da07",
+      "server/custom-firmware/include/un_rx_path.h": "86da82d21de023ddcbc665461be329eb47a4ec48ad54f1d5f7b3df5549a82d5c",
+      "server/custom-firmware/include/un_saved_link.h": "8388d571a29294e52c49bb433d5b32e17e51019c0854a199bdd91927a3bbccd4",
+      "server/custom-firmware/include/un_scores.h": "8059e4041e2fe6803c4345044e46589de3bd45d48a00438fcdf2c749640f814d",
+      "server/custom-firmware/include/un_services.h": "54d8c51728c9548400dfa795d9c44e8a5005d7375c4b23ed60539cc5bb46e422",
+      "server/custom-firmware/include/un_session.h": "783821f8028c946842e8866fd745d78639c715cc95dcbc5008c5936706e00b6d",
+      "server/custom-firmware/include/un_snapshot.h": "b5d9f28e775bc1f2b9647165e6769cfbaaee45f1a072d54d57c5617a730ac3b6",
+      "server/custom-firmware/include/un_startup_trace.h": "9130b33a2c4dd8c7a231eae254e36e55816d615159690807ebdb0d3791013ba4",
+      "server/custom-firmware/include/un_stream_record.h": "006ec4a8a54a1fdfac86177b66d1dcc3cc696896fb76bb1fc3d3be5c0795f5cd",
+      "server/custom-firmware/include/un_tls_session.h": "c915524f506f43d0024a955a150cb9cd9344229d29ff7f9d3a0cab44bb63c28a",
+      "server/custom-firmware/include/un_uart0_fast.h": "9098d53240baeea2b21f9edfa66211ab98f47ddf878a97ed17d6704ba6eb6b7f",
+      "server/custom-firmware/include/un_uart_handoff.h": "c1d479a2559d86d860ab3382204ed558938e33cbd49f7098ad3874003aac2c12",
+      "server/custom-firmware/include/un_uart_path.h": "2a2221bee74eba219d76afd15f12add5a3a3ae83203a7c4ad848b21bb597610c",
+      "server/custom-firmware/include/un_voice_core.h": "7a8ca50723f2cfc2f4afc4b959e40252aca0ef3a8559efdb71e2ba6455b268e4",
+      "server/custom-firmware/include/un_wifi_fast.h": "62aa6ccc99aae227f6c88b91e2d5e57ddaa56b4f67dc4a9e1d1721eda053f868",
+      "server/custom-firmware/include/un_wire.h": "3a42ecc6a0e1ab0b2b3b530348afc84bafb8ab816765b7a45105244b67f19a99",
+      "server/custom-firmware/include/uzenet_coproc.h": "918ed914cdf6cde9a2d75f1cbd7d9bdc5ade65efc197de5f8a65b34c17628205",
+      "server/custom-firmware/server/un_browser.inc": "03b4d13358071106b1c1824002561988a8db07aa6977d6c71c6f133ea728b5a3",
+      "server/custom-firmware/server/un_room.inc": "969200a8e4623505fa1d169ed97f81297e1e6b51c0fd5b63e547fe66f35aeb1f",
+      "server/custom-firmware/server/un_room_arena.inc": "c031d7488386fbdb24ff08a4cdbe74b9ce325a5d4d5279b30f1115608a897c67",
+      "server/custom-firmware/server/un_room_rate.h": "eb8e536f93fd60a3e66a47679225e934484f9f4e4409a88a72e7468861bc98a1",
+      "server/custom-firmware/server/un_room_recovery.inc": "8c421f215eb84e395e74cfb4296c3de4460ab3500897a0cc202aa672a6a1db9f",
+      "server/custom-firmware/server/un_room_rejoin.inc": "cf9d84d4c99e8c02c41b73314ee46ac92b5a721ad358d1f4935d83bfc9e78180",
+      "server/custom-firmware/src/un_boot6_host.c": "a482757c449a76e8f0e5a395aa116d5bf97cf63658dc4665b68ae4e0f0f84c31",
+      "server/custom-firmware/src/un_boot_pace.c": "beeea2ff9f64f78a8085f7991a265c81ccb587f065179c805f6f3fb9e03d465e",
+      "server/custom-firmware/src/un_boot_stream.c": "32810a42caddd189a0f020b2eeccba78e3d29346d85013dd02f219bb8b3bd7e1",
+      "server/custom-firmware/src/un_client.c": "da725a5ffbcbe568fd409613ba210fd4d6220602d38e1d86273e305050f372d1",
+      "server/custom-firmware/src/un_direct.c": "102613a190f34c77ec7e1711d3e687d7a694b377528e16dff622320462675b55",
+      "server/custom-firmware/src/un_endpoint.c": "9d8b64fc030e604f17252316d1fd94ddab7291935a3c956c4635164de89a1c8c",
+      "server/custom-firmware/src/un_feature_policy.c": "30bbfd611dd75e9caef4bcd1946ef5ecd6c7ac2e09dd56c9635c8ed30ac82da9",
+      "server/custom-firmware/src/un_game.c": "029665d799a2f93ab52e0270ebeeb256bcdae5613cf7198fe09bf8128227c2ba",
+      "server/custom-firmware/src/un_mux_core.c": "f3773ed750e893ef0210fe4ac5b148059f903a870f4fb08068fa4ae43b25c5dc",
+      "server/custom-firmware/src/un_oob.c": "d753ddc3fa239485653ce287ffebd4568db37666db6a96751d90030c1f3448df",
+      "server/custom-firmware/src/un_pace.c": "cfee26ad11ceb9d16632556d6165b19f9f3861c394e4f1902b277fb458ab149e",
+      "server/custom-firmware/src/un_relay.c": "be28f3984ab2af75c93b07fb02aaec5bb083b65cd5c7fc4a040935855bdd7ed5",
+      "server/custom-firmware/src/un_room_core.c": "1ea9b1872005ee85c4732995048b84a625bc77216b8362e692a4cd2ea0bd82b8",
+      "server/custom-firmware/src/un_round.c": "66418994575cee6df471c6de906532868801d034949d5e525a169c3e27e6f85e",
+      "server/custom-firmware/src/un_rx_filter.c": "0c9c7691771653da944036ea43b1bcf39cbb1be7072db0cb63d447b68b859420",
+      "server/custom-firmware/src/un_rx_filter_at.c": "8d16a774f7fe876c8db90a226c22786db91165bbec5172b54ec9dc6a12334347",
+      "server/custom-firmware/src/un_rx_path.c": "9d403521a1f200e11d09c252c460d408c627ae016dbc861e88f98763a7e08b08",
+      "server/custom-firmware/src/un_scores.c": "6ab26292053101ba4332f8a9ea8958b37a91f716641ddc849d2e4597106258a0",
+      "server/custom-firmware/src/un_services.c": "ae9375fb4a009e5f6f63d42c9ccb37b351fb0efa58a357d739403f3bc996a983",
+      "server/custom-firmware/src/un_session.c": "ebf4f726c7260108659b09a6b4b8686cbca6bb80a9ef5186bbcae69ab1e92126",
+      "server/custom-firmware/src/un_uart_path.c": "4c9e567a6a52d893624b70e4964d11dea6085e482407dea30a23a1b010675a0f",
+      "server/custom-firmware/src/un_voice_core.c": "be21499de0d186434ec481c8c84eea0b81f123f23c8b18a285f632193466f188",
+      "server/custom-firmware/src/un_wire.c": "f0d49c00e9167a00d17d3644b6505d5f0faaff23f9e1b724379446051ba47840",
+      "server/custom-firmware/src/uzenet_coproc.c": "63364779ea4b9ce2fb3ade110517ac35052d44ccd6ff4213bc9e78f74f11f1f1",
+      "server/custom-firmware/src/uzenet_coproc_cpu.c": "3871fb254201596534879948f87ed351b1b39891f9925fe75311f1a1a338de14",
+      "server/uzenet-api/schema.sql": "c511fb9818b4a15d69e00ab8cb8aecd38eb37ef955c984df9fa77978055d5407",
+      "server/uzenet-audit/native.c": "49c5c599e9c44f1b63ad43b03ffa0ff5adcde95c6295fd7679f1c322c55e6cc1",
+      "server/uzenet-audit/native.h": "11a37177a091d07df40cf1ccfc5b3ca09722070f003d24790c0e9b479712fd86",
+      "server/uzenet-common/lan_terminal.h": "5929abc0f7cf33aceadde6725562b8565eac9a91da7ab3edc5f8e3ba9315cb77",
+      "server/uzenet-common/remote_help.h": "6dec4fc5b98d7b3f7f12279277bb167d385162d57bd50be753ffed97496a90cb",
+      "server/uzenet-common/tests/test_preferences.c": "da12030a7d0ade9be8b20efefc18f6dff7377dac9532f4030b32494b5be74d44",
+      "server/uzenet-common/unfs_protocol.h": "7a9a134ebdf5a660435ba760ae0523d5f5fa91feeefc125cdb353d64a9696a9b",
+      "server/uzenet-common/uzenet-pref.c": "96cb8e1e162eeea1c981cdca17f20d2d4cd157af00f5110617d31d594e942119",
+      "server/uzenet-common/uzenet-preferences.c": "292ddb466c8459fa07966171f4e5d182039e3001e79fc17be0a4dca491dad66d",
+      "server/uzenet-common/uzenet-preferences.h": "396b5cab6beceb7a49faf539b21f148aafeee1313f5fc878c43de8804bd49f48",
+      "server/uzenet-common/uzenet-radio-pcm.h": "ef3512957cb264be60fb274e9a6861ef0e9518688db4e76b3f3e06eaeffede28",
+      "server/uzenet-common/uzenet-radio-refill.h": "d03cf44f0c22ab679b3c883a64c7a9c0407eeffedd428ee1456f2416027f77ba",
+      "server/uzenet-identity/tests/include/sqlite3.h": "dfa3ea4dbaf42c677d82253288cf131134bd3c4273f1e5b09c135de408c2b944",
+      "server/uzenet-identity/uzenet-identity-client.c": "d6f9659f9bd15692c6cb5c764f782e9240b8f91ab6c828c4f0289322b8bf8b11",
+      "server/uzenet-identity/uzenet-identity-client.h": "499d4ab70ac3bab125f9b485a60613673e9c87762ab1ae4cb79c693e2caf295c",
+      "server/uzenet-identity/uzenet-identity-server.c": "46f2f0f72ae098ea4d24955470ed7a9ca39a5b30edd3a39eaf0728309e4db9df",
+      "server/uzenet-identity/uzenet-permissions.h": "fec1a789b2c3ca25f09c680851066c8548ef3f3e6c1985b06c50d6df86f58d82",
+      "server/uzenet-room/boot_install.inc": "9216d8753452a74fdcb768d7baf7785f33bdc3004ae58a68694c537743bbf78e",
+      "server/uzenet-room/boot_request.inc": "35d8aeeaf6ad1765f230eb138dd6c2e1269add07e5c88834cd3019a4f3603205",
+      "server/uzenet-room/boot_service.inc": "d6711d5439b7291761fc50e2c8aec11ae4812b4811782464eb1d9cbaefc1aa9a",
+      "server/uzenet-room/boot_stream.c": "ab4250ba30b6f246a787c0918df585ef0151a11bcc95949d71026d76a17d5800",
+      "server/uzenet-room/boot_stream.h": "7b2015653132cf7e1663c2d56e15a5a5ebb1e9daa526bb5da8b94548405fa383",
+      "server/uzenet-room/rcf1_avr_fixture.c": "a6548758227c368e80e04025b147f28a878e2e098798a2f883bdebf65c0e779a",
+      "server/uzenet-room/rcf1_browser_fixture.c": "a275e55fcaf89f4106b7a190a11d7bd605bc5c7df784fa0e3fee35b1f892818e",
+      "server/uzenet-room/room_radio_batch.h": "d440f1049685a9001d64e2c42db784c0e57801417babca2d90ccbd0db0e9661a",
+      "server/uzenet-room/room_tls_diagnostics.h": "77b50aebad3e80709783226995f6501dec77f4638c527c21d07c6b6c899489aa",
+      "server/uzenet-room/room_tunnel_queue.h": "3838f217d8ae1e6510aa4f952daae6b7cd76937de48e2373953ab3e14fc50986",
+      "server/uzenet-room/score_control.inc": "fdc771fb3ce0d70eb23f71f4b0b51cc4967b8b706e73fd2225b769e5a62be7cb",
+      "server/uzenet-room/support_service.inc": "0ae01c78ccd8f99c95a5a737face3101f33c557e38d235fea906dc37a092e762",
+      "server/uzenet-room/support_store.c": "b8abba2edee302d028291c04b58679bfcabbbe0388950a90b05dbbf254766ff5",
+      "server/uzenet-room/support_store.h": "0a93331b2ebce9a34d18dfa5253f7cf7a91ed0184aeee0b413f8858e09b15e28",
+      "server/uzenet-room/test_browser_guests.c": "14fd7c1ebec6f2008104eeeebab27bbe4fe24b8bc0f7199699a05e6c5969ba16",
+      "server/uzenet-room/test_doom_bots.c": "d0668587f0d16aa1014d2d504f0fb69e4383b9a1f355a4c786e457ffffb7c209",
+      "server/uzenet-room/test_jnb_arena.c": "8a81d618ccd80fb090c4af4949564315e3f28fa2d7febec89a52886745905341",
+      "server/uzenet-room/test_output_rate.c": "d132915f61c47fe4679530c58ccd47f7540ec25040975c8f99ab39e07593c2c2",
+      "server/uzenet-room/test_rcf1_recovery.c": "222865a9fd9d72b7d5329e797f945927c7eb8aec9f1d2c1ba669d5a5135e6b2a",
+      "server/uzenet-room/test_rcf1_recovery_game.c": "81477250fccf77f119cf8452a334a8c57c07cd2c385ced59d1d0490b9f3013fd",
+      "server/uzenet-room/test_tcp_liveness.c": "bb84bbe11467ea52d3309ff2bbd23d5d3977a576fb662f0bc49d13ebd700fa6e",
+      "server/uzenet-room/test_tls_error_queue.c": "dbc6b45baf9e1b00403cbbab85dad8dacb40274feb01ced9214749e41eb6ea2b",
+      "server/uzenet-room/test_un_browser.c": "e4f202970f5827aba19b2bd6f6636b5b80cf092c5176a6b0eccd4b8575e90198",
+      "server/uzenet-room/test_waiting_seats.c": "863e3fbc2fa5455dcb934552d06a75384ce7975dfc6bc8a801fca0e975675333",
+      "server/uzenet-room/tests/test_boot_exclusive.c": "16f212c026ea244c30e733e0e0bb5b94b1120aacc8d78877f1c4165316cfe15f",
+      "server/uzenet-room/tests/test_radio_batch.c": "01e3a54f1625d2f75aeb576dc7d705a4f83e7979a65ed0c194b60e1445e3ea33",
+      "server/uzenet-room/tests/test_radio_queue.c": "296f9fca4e655f7a114702c15b4cbde7417ba52b91df3f70021ed0a24360c011",
+      "server/uzenet-room/tests/test_score_control.c": "65c7930f27b6cf9dd18c405f3d6af7d24882c9815a9f76849dd3e0beb36b9b8c",
+      "server/uzenet-room/tests/test_tls_handshake_deadline.c": "1b99d3e301203a5702f9575ac7fb6bed0f386df0780ca4180d1562ff81c1acb7",
+      "server/uzenet-room/tests/test_unfs_queue.c": "c690613b7dadb9b9ccce589285b501ec8aeb1f5b0042badd432a16ea95e9831d",
+      "server/uzenet-room/uzenet-room-server.c": "2c794f5b88e27a8b86506d6cc850e22dc3ae76c48054fc0cc035c9ab2dac9346",
+      "server/uzenet-room/uzenet-room-server.h": "91c41e2eb4ed1e8546f7db2e2aa51667bcbce742ad7f95734ff2a4465774351d",
+      "server/uzenet-room/uzenet_compact_protocol.h": "ac420de799ad82d85c1b85b01df72ae2ecd69891bb0b6d339a1050d80408db22",
+      "server/uzenet-unfs/external_client.inc": "d298b7cf924c8e80dc3d38814a43dc1d527ac568ec0d7af68acfbc86cb781c68",
+      "server/uzenet-unfs/tests/ffi.c": "e620fba73ad143f2798dd848163dfc5b5ba52bdc76987183262b73af5d485cc2",
+      "server/uzenet-unfs/unfs_service.c": "3326308b16802a360307b2396ad6b002996f0d84e5bfe9af022bddbaf869f035",
+      "server/uzenet-unfs/unfs_service.h": "bb072c0a202af006e9dd75eba38fbfcbf1d78f8e78cf1567fddb34a151448580"
+    },
+    "original_roms_included": false,
+    "scope": "Same immutable UZE and pinned emulator; private low-priority loopback network qualification only"
+  },
+  "original_case_sha256": [
+    "f90a6fa6f61f19e1d9273e0f933dacb58f89981d1bf7386fde21202c1df45958",
+    "32c0c5be441d24efff5f6cf38cdd73169d64586b97b1cd94ecc871bb5b27f2b9",
+    "71906fc7be56bb45da15be051d76bdaf1a20720b9d593d4af246f2644939889e"
+  ]
+}

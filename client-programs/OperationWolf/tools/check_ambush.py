@@ -126,16 +126,31 @@ def avr_case(lib,variant,players):
             e.write('wolf_test_inputs',[120,72,4,0,160,72,0,0]);a.frames(90)
             e.write('wolf_test_inputs',[120,72,0,0,160,72,0,0]);a.frames(4)
         assert e.read('wolf_scene')and a.memory('SRAM',e.sym['wolf_game']+0x102,1)==b'\1'
+        # RUN_FRAMES can stop inside P2's temporary swap_weapon workspace.
+        # Observe persistent resources after the production sample returns.
+        before_boundary={'primary':list(a.memory('SRAM',e.sym['wolf_game']+0x116,4)),
+                         'secondary':list(a.memory('SRAM',e.sym['wolf_game']+Game.second_weapon.offset,3)),
+                         'pc':a.command('READ_REGS')['pc'],
+                         'callstack':a.command('CALLSTACK 6')}
+        a.command('STEP_INTO');a.command(f'RUN_TO {sample//2}');a.wait()
+        a.command('STEP_OUT');a.wait()
+        print('Ambush resource observation',variant,players,before_boundary,
+              'after sample',list(a.memory('SRAM',e.sym['wolf_game']+0x116,4)),
+              list(a.memory('SRAM',e.sym['wolf_game']+Game.second_weapon.offset,3)),flush=True)
         assert a.memory('SRAM',e.sym['wolf_game']+0x105,2)==bytes(2)
         assert a.memory('SRAM',e.sym['wolf_game']+Game.damage.offset,2)==bytes(2)
-        assert a.memory('SRAM',e.sym['wolf_game']+0x118,2)==bytes([3,2])
+        primary=list(a.memory('SRAM',e.sym['wolf_game']+0x116,4));secondary=list(a.memory('SRAM',e.sym['wolf_game']+Game.second_weapon.offset,3))
+        assert primary[2:]==[3,2],('Ambush resources',variant,players,primary,secondary,
+                                      list(a.memory('SRAM',e.sym['wolf_game']+0x5a,2)),
+                                      list(a.memory('SRAM',e.sym['wolf_game']+0x008,1)))
         assert a.memory('SRAM',e.sym['wolf_game']+Game.second_weapon.offset,3)==bytes([7,6,1])
         atlas=b''.join(a.memory('SPIRAM',(row<<9)+320,192)for row in range(80,112))
         assert atlas==(OUT/'stage-1-atlas.bin').read_bytes(),'Normal atlas not restored'
         assert not e.read('wolf_error')and not e.read('video_misses')and not e.read('wolf_lost_inputs')
         return {'variant':variant,'players':players,'input_samples':400,'source_rom_compared':source is not None,
                 'warning_and_same_mission_return':True,'normal_atlas_restored':True,'independent_resources_preserved':True,
-                'full_health_on_return':True,'raster_misses':0,'lost_input_fields':0}
+                'full_health_on_return':True,'resource_snapshot_after_sample_return':True,
+                'pre_boundary_snapshot':before_boundary,'raster_misses':0,'lost_input_fields':0}
     finally:e.close()
 
 def avr_retry():

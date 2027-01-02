@@ -58,7 +58,7 @@ wolf_hud_line:
     lpm r8,Z+
     lpm r9,Z+
     ldi r16,26
-    WAIT r19,33
+    WAIT r19,27
 wolf_hud_pixels:
     out VIDEO_PORT,r2
     ld r20,X+

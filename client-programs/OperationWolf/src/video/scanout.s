@@ -1,4 +1,4 @@
-/* 128x72 doubled SPI playfield followed by a 28x3 ROM-tile HUD.
+/* 128x72 doubled SPI playfield followed by a 26x3 ROM-tile HUD (28-cell storage stride).
  * Adapted from SFA2's SPI scanout. GPL-3.0-or-later.
  * Sprite composition is independent of video scanout and internal RAM tiles.
  */
@@ -53,19 +53,8 @@ WolfVideo:
     mov r8,r16
     clr r9
     clr r2
-    /* Pause the entered endpoint before scanout, without truncating the
-     * preceding 33 ms custom-mode entry pulse. Both paths cost 8 clocks. */
-    lds r16,wolf_net_flow_pause
-    tst r16
-    breq .Lflow_skip
-    cbi _SFR_IO_ADDR(DDRA),7
-    rjmp .Lflow_done
-.Lflow_skip:
-    nop
-    nop
-    nop
-.Lflow_done:
-    WAIT r19,1238
+    /* Per-line UART backpressure protects RX while scanout runs. */
+    WAIT r19,1246
     ldi r16,3
 wolf_line:
     cbi _SFR_IO_ADDR(PORTA),4
@@ -102,7 +91,7 @@ wolf_line:
     .endr
     ldi XL,lo8(wolf_overlay)
     ldi XH,hi8(wolf_overlay)
-    WAIT r19,37
+    WAIT r19,31
     ldi ZH,hi8(wolf_palette)
 wolf_pixels:
     /* Generated unrolled pixels: stable 11 cycles per pixel, 22 per byte. */

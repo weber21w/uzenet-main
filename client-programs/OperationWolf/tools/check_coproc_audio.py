@@ -52,7 +52,7 @@ PROGRAM = (OUT/'OPWOLF.bin').read_bytes()
 
 def instruction_checks():
     cases = 0
-    for phase, total, edge in ((1,145,60),(2,208,127),(4,123,None)):
+    for phase, total, edge in ((1,151,60),(2,214,127),(4,129,None)):
         for receive, skip, tx_at, empty, loaded, primed in itertools.product(
                 (0,1,2),(0,1,2,10),(0,5,73,74,83,84),(False,True),(0,1),(False,True)):
             incoming = [0x45,0xa6][:receive]

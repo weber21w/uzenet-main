@@ -5,7 +5,7 @@
   "entry_baud": 9600,
   "saved_link_profile": "UNTool-held",
   "identity": "real private test database",
-  "uze_sha256": "b00d567e7f8239bf037136aef009b70007ba3c762f2bd00101acc18a09a41224",
+  "uze_sha256": "9b2d35408f50026c0d69fad5834ff8fd651319f5d4aad6a359ccb122e3bf7235",
   "emulator_sha256": "c442345117a050469fd2e9448ca25338e54b85ec978dd0834acd75fc72caee07",
   "room": "real loopback TLS/authenticated UDP",
   "lossless_aim_and_buttons": [
@@ -18,9 +18,9 @@
     3,
     6
   ],
-  "gameplay_compatibility_checked": "e3f38cf5",
+  "gameplay_compatibility_checked": "2b927b94",
   "network_frames": [
-    640,
+    641,
     640
   ],
   "seats": [
@@ -35,17 +35,17 @@
     0,
     0
   ],
-  "completed_gameplay_states_compared": 512,
+  "completed_gameplay_states_compared": 511,
   "bytes_compared_per_game_state": 1449,
   "server": {
     "source": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/audit/server-source",
-    "commit": "68aac37a20727ca1359b12779c7e404caea49979",
+    "commit": null,
     "udp_protocol": "UV3"
   },
   "online_combat_render_windows": [
     {
       "wolf_fields": 513,
-      "wolf_presented": 257,
+      "wolf_presented": 256,
       "wolf_late_draws": 0
     },
     {
@@ -59,11 +59,11 @@
     "picture_intervals_fields": 2,
     "pictures_per_console": [
       120,
-      120
+      119
     ]
   },
   "missing_remote_input_stalls_simulation": true,
-  "confirmed_restart_fixture_state_matches": 23,
+  "confirmed_restart_fixture_state_matches": 24,
   "confirmed_retry_presentation": [
     [
       26,
@@ -93,7 +93,7 @@
     {
       "from_stage": 0,
       "to_stage": 1,
-      "matching_states": 22,
+      "matching_states": 23,
       "presentation_cards": [
         [
           14,
@@ -201,7 +201,7 @@
     {
       "from_stage": 4,
       "to_stage": 5,
-      "matching_states": 23,
+      "matching_states": 22,
       "presentation_cards": [
         [
           14,
@@ -241,7 +241,7 @@
     ]
   ],
   "full_health_on_campaign_transitions": true,
-  "completed_campaign_replay_state_matches": 23,
+  "completed_campaign_replay_state_matches": 22,
   "confirmed_ending_and_replay_presentation": [
     [
       14,

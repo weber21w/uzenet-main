@@ -124,6 +124,7 @@ WolfCoprocMix:
  WAIT_NOPS 6
 .Lcpafter:
  rcall .Lcpuart
+ WAIT_NOPS 6
  pop r18
  ret
 .Lcpempty:

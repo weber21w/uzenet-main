@@ -53,13 +53,14 @@ def main():
         'check_warning_reference', 'check_presentation', 'check_pause_continue',
         'check_controls', 'check_options', 'check_attract', 'check_ambush',
         'check_mode_menu', 'check_retry_graphics', 'check_controller_timing',
-        'check_transition_audio', 'check_graphics', 'check_spi_timing',
+        'check_transition_audio', 'check_graphics', 'check_spi_timing', 'check_scanout_flow',
         'check_vertical_uart', 'check_network_lifecycle', 'check_storage',
         'check_coproc_audio', 'check_native_redraw', 'check_scenery', 'check_atlas_address', 'check_scenery_geometry',
     ]
     lanes = {
         'functional': [(name, []) for name in functional]+[
-            ('check_transition_audio',['--enhanced']),('check_retry_graphics',['--enhanced'])],
+            ('check_transition_audio',['--enhanced']),('check_retry_graphics',['--enhanced']),
+            ('check_presentation',['--supplies-only'])],
         'timing': [
             ('check_performance', []), ('check_campaign_performance', []),
             ('check_endurance', ['--jobs', '2']), ('check_mouse_performance', []),

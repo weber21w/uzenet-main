@@ -28,8 +28,14 @@ class Emulator:
         exe=emulator_path()
         self.exe=exe
         self.log=(folder/'emulator.log').open('w')
-        self.proc=subprocess.Popen([str(exe),'--config',str(folder/'config.cfg'),'--headless','--paused',*([]if realtime else ['--unthrottled']),'--api-port',str(port),
-                                   '--data-dir',str(folder/'user-data'),str(folder/'OPWOLF.UZE')],
+        command=[str(exe),'--config',str(folder/'config.cfg'),'--headless','--paused',*([]if realtime else ['--unthrottled']),'--api-port',str(port),
+                 '--data-dir',str(folder/'user-data'),str(folder/'OPWOLF.UZE')]
+        pair=os.environ.get('OPWOLF_REALTIME_CPU_PAIR')
+        if realtime and pair and folder.name in ('player-1','player-2'):
+            cpus=[int(n)for n in pair.split(',')]
+            assert len(cpus)==2 and len(set(cpus))==2 and set(cpus)<=os.sched_getaffinity(0)
+            command=['taskset','-c',str(cpus[int(folder.name[-1])-1]),*command]
+        self.proc=subprocess.Popen(command,
              cwd=folder,env={**os.environ,'SDL_VIDEODRIVER':'dummy','SDL_AUDIODRIVER':'dummy'},stdout=self.log,stderr=self.log)
         for _ in range(100):
             try:self.api=Api(port);break
@@ -44,6 +50,12 @@ class Emulator:
         self.api.command(f'WRITE_MEM SRAM {self.sym[name]&4095} '+' '.join(map(str,data)))
     def close(self):
         self.api.close();self.proc.terminate();self.proc.wait(timeout=10);self.log.close()
+def put_game(e,offset,values):
+    """Write an explicitly declared fixture into the source-addressed state."""
+    data=bytes(values)
+    for at in range(0,len(data),128):
+        e.api.command('WRITE_MEM SRAM '+str((e.sym['wolf_game']+offset+at)&4095)+' '+' '.join(map(str,data[at:at+128])))
+
 def choose_mode(e,mode=0,port=0,physical=False):
     def press(button):
         if physical:

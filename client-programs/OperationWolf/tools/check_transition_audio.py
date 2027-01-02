@@ -93,7 +93,9 @@ def main():
             e.write('wolf_test_inputs',[120,72,0,0,160,72,0,0]);a.frames(4)
             e.write('wolf_test_inputs',[120,72,button,0,160,72,0,0])
             run_to('show_card')
-            outer=return_address('*')
+            # Match the observed show_card call, rather than any call site:
+            # an unrelated address can equal the byte-swapped stack value.
+            outer=return_address('show_card')
             transition(expected,outer)
         assert any(c['muted_fields_observed'] for c in checks)
         assert not e.read('wolf_error') and not e.read('video_misses') and not e.read('wolf_lost_inputs')

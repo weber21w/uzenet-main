@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "uze_sha256": "b00d567e7f8239bf037136aef009b70007ba3c762f2bd00101acc18a09a41224",
+  "uze_sha256": "9b2d35408f50026c0d69fad5834ff8fd651319f5d4aad6a359ccb122e3bf7235",
   "scope": "Executed SMS and native AVR surprise attacks; health/ammo refills and completed-stage/death fixtures explicitly seeded; not unassisted playthroughs",
   "plan": {
     "rng_seeds": 262,
@@ -50,6 +50,38 @@
       "normal_atlas_restored": true,
       "independent_resources_preserved": true,
       "full_health_on_return": true,
+      "resource_snapshot_after_sample_return": true,
+      "pre_boundary_snapshot": {
+        "primary": [
+          18,
+          0,
+          3,
+          2
+        ],
+        "secondary": [
+          7,
+          6,
+          1
+        ],
+        "pc": 10538,
+        "callstack": {
+          "ok": 1,
+          "sp": 4312,
+          "max_frames": 6,
+          "frames": [
+            {
+              "depth": 0,
+              "stack_addr": 4325,
+              "return_addr": 18957,
+              "call_addr": 18956,
+              "kind": "RCALL",
+              "text": "RCALL 475A  ; call 475A"
+            }
+          ],
+          "count": 1,
+          "heuristic": 1
+        }
+      },
       "raster_misses": 0,
       "lost_input_fields": 0
     },
@@ -62,6 +94,70 @@
       "normal_atlas_restored": true,
       "independent_resources_preserved": true,
       "full_health_on_return": true,
+      "resource_snapshot_after_sample_return": true,
+      "pre_boundary_snapshot": {
+        "primary": [
+          7,
+          0,
+          6,
+          1
+        ],
+        "secondary": [
+          18,
+          3,
+          2
+        ],
+        "pc": 10538,
+        "callstack": {
+          "ok": 1,
+          "sp": 4292,
+          "max_frames": 6,
+          "frames": [
+            {
+              "depth": 0,
+              "stack_addr": 4309,
+              "return_addr": 23101,
+              "call_addr": 23100,
+              "kind": "RCALL",
+              "text": "RCALL 57BC  ; call 57BC"
+            },
+            {
+              "depth": 1,
+              "stack_addr": 4315,
+              "return_addr": 23528,
+              "call_addr": 23527,
+              "kind": "RCALL",
+              "text": "RCALL 5A04  ; call 5A04"
+            },
+            {
+              "depth": 2,
+              "stack_addr": 4319,
+              "return_addr": 18164,
+              "call_addr": 18162,
+              "kind": "CALL",
+              "text": "CALL 5BCC"
+            },
+            {
+              "depth": 3,
+              "stack_addr": 4325,
+              "return_addr": 18794,
+              "call_addr": 18793,
+              "kind": "RCALL",
+              "text": "RCALL 45B0  ; call 45B0"
+            },
+            {
+              "depth": 4,
+              "stack_addr": 4349,
+              "return_addr": 12579,
+              "call_addr": 12577,
+              "kind": "CALL",
+              "text": "CALL 33FA"
+            }
+          ],
+          "count": 5,
+          "heuristic": 1
+        }
+      },
       "raster_misses": 0,
       "lost_input_fields": 0
     },
@@ -74,6 +170,38 @@
       "normal_atlas_restored": true,
       "independent_resources_preserved": true,
       "full_health_on_return": true,
+      "resource_snapshot_after_sample_return": true,
+      "pre_boundary_snapshot": {
+        "primary": [
+          18,
+          0,
+          3,
+          2
+        ],
+        "secondary": [
+          7,
+          6,
+          1
+        ],
+        "pc": 10538,
+        "callstack": {
+          "ok": 1,
+          "sp": 4312,
+          "max_frames": 6,
+          "frames": [
+            {
+              "depth": 0,
+              "stack_addr": 4325,
+              "return_addr": 18957,
+              "call_addr": 18956,
+              "kind": "RCALL",
+              "text": "RCALL 475A  ; call 475A"
+            }
+          ],
+          "count": 1,
+          "heuristic": 1
+        }
+      },
       "raster_misses": 0,
       "lost_input_fields": 0
     },
@@ -86,6 +214,70 @@
       "normal_atlas_restored": true,
       "independent_resources_preserved": true,
       "full_health_on_return": true,
+      "resource_snapshot_after_sample_return": true,
+      "pre_boundary_snapshot": {
+        "primary": [
+          7,
+          0,
+          6,
+          1
+        ],
+        "secondary": [
+          18,
+          3,
+          2
+        ],
+        "pc": 10538,
+        "callstack": {
+          "ok": 1,
+          "sp": 4292,
+          "max_frames": 6,
+          "frames": [
+            {
+              "depth": 0,
+              "stack_addr": 4309,
+              "return_addr": 23101,
+              "call_addr": 23100,
+              "kind": "RCALL",
+              "text": "RCALL 57BC  ; call 57BC"
+            },
+            {
+              "depth": 1,
+              "stack_addr": 4315,
+              "return_addr": 23528,
+              "call_addr": 23527,
+              "kind": "RCALL",
+              "text": "RCALL 5A04  ; call 5A04"
+            },
+            {
+              "depth": 2,
+              "stack_addr": 4319,
+              "return_addr": 18164,
+              "call_addr": 18162,
+              "kind": "CALL",
+              "text": "CALL 5BCC"
+            },
+            {
+              "depth": 3,
+              "stack_addr": 4325,
+              "return_addr": 18794,
+              "call_addr": 18793,
+              "kind": "RCALL",
+              "text": "RCALL 45B0  ; call 45B0"
+            },
+            {
+              "depth": 4,
+              "stack_addr": 4349,
+              "return_addr": 12579,
+              "call_addr": 12577,
+              "kind": "CALL",
+              "text": "CALL 33FA"
+            }
+          ],
+          "count": 5,
+          "heuristic": 1
+        }
+      },
       "raster_misses": 0,
       "lost_input_fields": 0
     }

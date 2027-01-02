@@ -524,21 +524,38 @@ WolfNetStart:
 .global	WolfNetPoll
 	.type	WolfNetPoll, @function
 WolfNetPoll:
-/* RUN holds a complete reply until explicit consumption. With TX empty,
- * polling cannot progress it. Preserve timer refresh and READY servicing. */
-	lds r18,wolf_net_state
-	cpi r18,5
-	brne .Lpoll_full
-	lds r18,pad
-	cpi r18,5
-	brne .Lpoll_full
-	lds r18,wolf_serial+40
-	lds r19,uart_rx_faults
-	or r18,r19
-	brne .Lpoll_full
-	sts wolf_serial+32,r24
-	sts wolf_serial+33,r25
-	jmp flow
+/* Idle established waits have no producer work until RX arrives or the
+ * first retry becomes due. Thereafter use the full path, preserving the
+ * independent pending-request timeout. Keep READY and RUN timer refresh. */
+ lds r18,wolf_net_state
+ cpi r18,5
+ brne .Lpoll_full
+ lds r18,wolf_serial+40
+ lds r19,uart_rx_faults
+ or r18,r19
+ brne .Lpoll_full
+ lds r18,pad
+ cpi r18,5
+ breq .Lpoll_held
+ cpi r18,3
+ brne .Lpoll_full
+ lds r18,uart_rx_head
+ lds r19,uart_rx_tail
+ cp r18,r19
+ brne .Lpoll_full
+ movw r30,r24
+ lds r18,requested
+ lds r19,requested+1
+ sub r30,r18
+ sbc r31,r19
+ cpi r30,250
+ cpc r31,__zero_reg__
+ brsh .Lpoll_full
+ jmp flow
+.Lpoll_held:
+ sts wolf_serial+32,r24
+ sts wolf_serial+33,r25
+ jmp flow
 .Lpoll_full:
 	push r14
 	push r15

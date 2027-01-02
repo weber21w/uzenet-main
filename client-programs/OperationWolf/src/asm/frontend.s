@@ -200,7 +200,8 @@ accuracy_percent:
 	.section	.text.hud_text,"ax",@progbits
 	.type	hud_text, @function
 hud_text:
- movw r26,r24
+/* Private presentation ABI: map in Y. */
+ movw r26,r28
  add r26,r22
  adc r27,r1
  movw r30,r20
@@ -232,6 +233,12 @@ hud_bcd:
 /* stack size = 0 */
 .L__stack_usage = 0
 	movw r30,r24
+	rjmp .Lhud_bcd_digits
+	.type hud_bcd16,@function
+hud_bcd16:
+/* Private presentation ABI: map in r16:r17. */
+	movw r30,r16
+.Lhud_bcd_digits:
 	add r30,r22
 	adc r31,__zero_reg__
 	mov r25,r20
@@ -244,6 +251,20 @@ hud_bcd:
 	std Z+1,r20
 	ret
 	.size	hud_bcd, .-hud_bcd
+	.size hud_bcd16,.-hud_bcd16
+	.section .text.hud_score,"ax",@progbits
+	.type hud_score,@function
+/* Private presentation ABI: map in r16:r17, column in r22. */
+hud_score:
+ lds r20,wolf_game+402
+ call hud_bcd16
+ subi r22,-2
+ lds r20,wolf_game+401
+ call hud_bcd16
+ subi r22,-2
+ lds r20,wolf_game+400
+ jmp hud_bcd16
+	.size hud_score,.-hud_score
 	.section	.text.hud_aim,"ax",@progbits
 	.type	hud_aim, @function
 hud_aim:
@@ -316,7 +337,7 @@ options_hud:
  tst r16
  breq 2f
  ldi r22,28
-2:movw r24,r28
+2:
  ldi r20,lo8(.Lspeed_label)
  ldi r21,hi8(.Lspeed_label)
  call hud_text
@@ -360,7 +381,6 @@ options_hud:
  cpi r16,2
  breq .+2
  rjmp .Lspeed_player
- movw r24,r28
  ldi r22,56
  ldi r20,lo8(__c.2818)
  ldi r21,hi8(__c.2818)
@@ -1095,20 +1115,8 @@ show_card:
 	ldi r24,lo8(34)
 	mov r14,r24
 .L127:
-	lds r20,wolf_game+402
 	mov r22,r14
-	movw r24,r16
-	call hud_bcd
-	ldi r22,lo8(2)
-	add r22,r14
-	lds r20,wolf_game+401
-	movw r24,r16
-	call hud_bcd
-	ldi r22,lo8(4)
-	add r22,r14
-	lds r20,wolf_game+400
-	movw r24,r16
-	call hud_bcd
+	call hud_score
 	ldi r31,lo8(25)
 	cpse r15,r31
 	rjmp .L128
@@ -1145,20 +1153,16 @@ show_card:
 	rjmp .L131
 	lds r20,wolf_game+385
 	ldi r22,lo8(4)
-	movw r24,r16
-	call hud_bcd
+	call hud_bcd16
 	lds r20,wolf_game+386
 	ldi r22,lo8(6)
-	movw r24,r16
-	call hud_bcd
+	call hud_bcd16
 	lds r20,wolf_game+388
 	ldi r22,lo8(13)
-	movw r24,r16
-	call hud_bcd
+	call hud_bcd16
 	lds r20,wolf_game+389
 	ldi r22,lo8(15)
-	movw r24,r16
-	call hud_bcd
+	call hud_bcd16
 	ldi r24,lo8(-127)
 	ldi r25,lo8(-63)
 	call counter_value
@@ -1181,24 +1185,19 @@ show_card:
 	add r20,r0
 	clr __zero_reg__
 	ldi r22,lo8(23)
-	movw r24,r16
-	call hud_bcd
+	call hud_bcd16
 	lds r20,wolf_game+391
 	ldi r22,lo8(32)
-	movw r24,r16
-	call hud_bcd
+	call hud_bcd16
 	lds r20,wolf_game+392
 	ldi r22,lo8(34)
-	movw r24,r16
-	call hud_bcd
+	call hud_bcd16
 	lds r20,wolf_game+394
 	ldi r22,lo8(41)
-	movw r24,r16
-	call hud_bcd
+	call hud_bcd16
 	lds r20,wolf_game+395
 	ldi r22,lo8(43)
-	movw r24,r16
-	call hud_bcd
+	call hud_bcd16
 	ldi r24,lo8(-121)
 	ldi r25,lo8(-63)
 	call counter_value
@@ -1221,20 +1220,9 @@ show_card:
 	add r20,r0
 	clr __zero_reg__
 	ldi r22,lo8(51)
-	movw r24,r16
-	call hud_bcd
-	lds r20,wolf_game+402
-	ldi r22,lo8(62)
-	movw r24,r16
-	call hud_bcd
-	lds r20,wolf_game+401
-	ldi r22,lo8(64)
-	movw r24,r16
-	call hud_bcd
-	lds r20,wolf_game+400
-	ldi r22,lo8(66)
-	movw r24,r16
-	call hud_bcd
+	call hud_bcd16
+	ldi r22,62
+	call hud_score
 	rjmp .L129
 .L131:
 	ldi r27,lo8(29)
@@ -1249,32 +1237,37 @@ show_card:
 	ldi r24,lo8(3)
 .L134:
 	movw r30,r16
-	std Z+1,r24
+	std Z+3,r24
+	adiw r30,28
 	lds r24,wolf_game+280
 	subi r24,lo8(-(1))
 	std Z+9,r24
 	lds r24,wolf_game+281
 	subi r24,lo8(-(1))
-	std Z+20,r24
+	std Z+39,r24
 	lds r24,wolf_players
 	cpi r24,lo8(3)
 	brne .L135
 	lds r24,wolf_game+1416
 	subi r24,lo8(-(1))
-	std Z+37,r24
+	std Z+21,r24
 	lds r24,wolf_game+1417
 	subi r24,lo8(-(1))
-	std Z+48,r24
+	std Z+51,r24
 	rjmp .L129
 .L135:
-	movw r30,r16
-	adiw r30,28
-	ldi r24,lo8(28)
-	movw r26,r30
-	0:
+	movw r26,r16
+	adiw r26,14
+	ldi r19,3
+.Lsupplies_row:
+	ldi r24,12
+.Lsupplies_clear:
 	st X+,__zero_reg__
 	dec r24
-	brne 0b
+	brne .Lsupplies_clear
+	adiw r26,16
+	dec r19
+	brne .Lsupplies_row
 .L129:
 	sts wolf_hud_front,r13
 	ldi r24,lo8(16)
@@ -1394,7 +1387,6 @@ hud:
 	ldi r20,lo8(__c.2825)
 	ldi r21,hi8(__c.2825)
 	ldi r22,0
-	movw r24,r28
 	call hud_text
 	lds r24,wolf_players
 	cpi r24,lo8(2)
@@ -1484,7 +1476,6 @@ hud:
 	ldi r20,lo8(__c.2827)
 	ldi r21,hi8(__c.2827)
 	ldi r22,lo8(40)
-	movw r24,r28
 	call hud_text
 	lds r24,wolf_game+258
 	subi r24,lo8(-(2))
@@ -1496,7 +1487,6 @@ hud:
 	ldi r20,lo8(__c.2829)
 	ldi r21,hi8(__c.2829)
 	ldi r22,lo8(14)
-	movw r24,r28
 	call hud_text
 	lds r25,wolf_game+1427
 	cpi r25,lo8(27)
@@ -1569,7 +1559,6 @@ hud:
 	ldi r20,lo8(__c.2831)
 	ldi r21,hi8(__c.2831)
 	ldi r22,lo8(80)
-	movw r24,r28
 	call hud_text
 	lds r24,wolf_game+258
 	cpi r24,lo8(4)
@@ -1612,7 +1601,6 @@ hud:
 	ldi r21,hi8(__c.2835)
 .L181:
 	ldi r22,lo8(66)
-	movw r24,r28
 	call hud_text
 .L180:
 	lds r24,wolf_game+8
@@ -1629,7 +1617,6 @@ hud:
 	ldi r20,lo8(__c.2839)
 	ldi r21,hi8(__c.2839)
 	ldi r22,lo8(38)
-	movw r24,r28
 	call hud_text
 .L182:
 	sts wolf_hud_front,r17
@@ -3887,15 +3874,7 @@ compose:
 	ldd r11,Y+2
 	rjmp .L507
 .L654:
-	call clock_fields
-	ldi r18,lo8(17)
-	movw r20,r24
-	mul r18,r20
-	movw r24,r0
-	mul r18,r21
-	add r25,r0
-	clr __zero_reg__
-	call WolfNetPoll
+	call net_poll
 	rjmp .L537
 .L525:
 	cp r4,__zero_reg__

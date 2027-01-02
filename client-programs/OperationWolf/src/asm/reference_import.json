@@ -9,7 +9,7 @@
     {
       "reference": "src/main.c",
       "assembly": "src/asm/frontend.s",
-      "reference_sha256": "006229f1cb144cd472ff7ce70ab523d76aea06a559437c56659b2a14ecd9f2a0"
+      "reference_sha256": "7abbbfa0942ce484af9d63a7372e86a37d20065208dd5604a4811297b37dc073"
     },
     {
       "reference": "src/input.c",
@@ -19,7 +19,7 @@
     {
       "reference": "src/net/network.c",
       "assembly": "src/asm/network.s",
-      "reference_sha256": "b4f215b78e6d45030fb863c2599dee11cf56a4fe5cf6c076ebe14df3eb0d687e"
+      "reference_sha256": "b9e30262140a2b38b1251d6cc4757a3088ccdb87021de4328e055c7ba8e0172b"
     }
   ],
   "api_sha256": "93323dcf3d42fb01596ff966b327f5b9d02f5eda634195c6c070c0bb7ea2fd58",

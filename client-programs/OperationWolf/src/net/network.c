@@ -133,11 +133,13 @@ static void retry_entry(uint16_t now){
 }
 void WolfNetPoll(uint16_t now){
 #ifdef __AVR__
-    /* RUN holds a complete reply until explicit consumption. Refresh the
-     * retry origin as ump_poll does, and retain READY servicing. */
-    if(wolf_net_state==WNET_PLAY&&pad.phase==UMP_RUN&&
-       !wolf_serial.length&&!faults()){
-        wolf_serial.since=now;flow();return;
+    /* Empty established waits need READY servicing but no producer work
+     * until RX arrives or the first retry becomes due. Thereafter keep
+     * the full path, including its independent pending-request timeout. */
+    if(wolf_net_state==WNET_PLAY&&!wolf_serial.length&&!faults()){
+        if(pad.phase==UMP_RUN){wolf_serial.since=now;flow();return;}
+        if(pad.phase==UMP_WAIT&&!UartUnreadCount()&&
+           (uint16_t)(now-requested)<250){flow();return;}
     }
 #endif
 

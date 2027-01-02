@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "uze_sha256": "b00d567e7f8239bf037136aef009b70007ba3c762f2bd00101acc18a09a41224",
+  "uze_sha256": "9b2d35408f50026c0d69fad5834ff8fd651319f5d4aad6a359ccb122e3bf7235",
   "scope": "Actual AVR original-quota clears; every consumed sample compared with C; solo commits also compared with executed SMS instructions",
   "unassisted_playthrough": false,
   "hardware_tested": false,
@@ -32,21 +32,21 @@
         "wolf_error": 0
       },
       "counter_start": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "counter_end": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 109.35
+      "elapsed_seconds": 109.7
     },
     {
       "stage": 0,
@@ -75,21 +75,21 @@
         "wolf_error": 0
       },
       "counter_start": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "counter_end": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 81.4
+      "elapsed_seconds": 83.58
     },
     {
       "stage": 1,
@@ -130,21 +130,21 @@
         "wolf_error": 0
       },
       "counter_start": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "counter_end": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 143.53
+      "elapsed_seconds": 134.95
     },
     {
       "stage": 1,
@@ -185,21 +185,21 @@
         "wolf_error": 0
       },
       "counter_start": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "counter_end": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 98.06
+      "elapsed_seconds": 97.3
     },
     {
       "stage": 2,
@@ -228,21 +228,21 @@
         "wolf_error": 0
       },
       "counter_start": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "counter_end": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 101.87
+      "elapsed_seconds": 102.38
     },
     {
       "stage": 2,
@@ -271,21 +271,21 @@
         "wolf_error": 0
       },
       "counter_start": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "counter_end": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 72.67
+      "elapsed_seconds": 70.63
     },
     {
       "stage": 3,
@@ -314,21 +314,21 @@
         "wolf_error": 0
       },
       "counter_start": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "counter_end": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 85.83
+      "elapsed_seconds": 74.18
     },
     {
       "stage": 3,
@@ -357,21 +357,21 @@
         "wolf_error": 0
       },
       "counter_start": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "counter_end": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 63.75
+      "elapsed_seconds": 56.02
     },
     {
       "stage": 4,
@@ -412,21 +412,21 @@
         "wolf_error": 0
       },
       "counter_start": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "counter_end": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 184.93
+      "elapsed_seconds": 150.48
     },
     {
       "stage": 4,
@@ -467,21 +467,21 @@
         "wolf_error": 0
       },
       "counter_start": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "counter_end": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 125.66
+      "elapsed_seconds": 98.37
     },
     {
       "stage": 5,
@@ -528,21 +528,21 @@
         "wolf_error": 0
       },
       "counter_start": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "counter_end": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 164.6
+      "elapsed_seconds": 129.64
     },
     {
       "stage": 5,
@@ -589,21 +589,21 @@
         "wolf_error": 0
       },
       "counter_start": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "counter_end": {
-        "wolf_late_draws": 2,
+        "wolf_late_draws": 1,
         "wolf_audio_underruns": 0,
         "video_misses": 0,
         "wolf_lost_inputs": 0,
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 128.21
+      "elapsed_seconds": 100.39
     }
   ]
 }

@@ -1,5 +1,44 @@
-Operation Wolf - Uzebox assembly campaign prototype
-============================================
+Operation Wolf - Uzebox assembly port
+====================================
+
+Current release: v0.9.9
+----------------------
+Release build 2027010105 passes all 63 exact-build release commands. UART
+receive-space checks run every scanline and pause entered endpoints before
+the buffer fills. Foreground code controls resumption, preserving startup and
+baud holds. The service takes 72 cycles on every path, restores r1 and performs
+no SPI accesses; video sync edges and pixel positions are preserved. Empty
+network waits now take 44 or 93 cycles in the linked fixtures, down from
+324 or 422, while preserving READY and retry deadlines. The P2-only mouse
+case includes two consecutive live windows. Program
+size is 61428 bytes with unchanged 3328-byte static SRAM. A clean source build
+must be byte-identical before publication. The previous supplies candidate
+(build 2027010101) remained undeployed after its combined mouse/Uzenet gate
+failed; its reports and scope are retained in SPI-UZENET-AUDIT.md.
+Both online consoles must update to this matching release.
+
+The BEGIN ROUND WITH screen uses compact player, CLIPS and GRENADES rows.
+LOCAL 2P and Uzenet co-op show independent P1/P2 tables side by side;
+single-player shows only the active player. Supplies-screen text stays clear
+of the outer eight logical pixels at either edge for NTSC overscan. This
+margin is checked on this screen; it is not a claim that every screen has
+been qualified for the same safe area. The gameplay rules are unchanged.
+
+The port includes 32 cosmetic breakable glass/wood sites across five missions,
+full life at mission entry, independent co-op resources, either-port mouse or
+joypad input, 30 Hz pictures/world commits and 60 Hz aiming/cursors/audio.
+Local enhanced sound is automatic when a compatible coprocessor is available;
+Uzenet uses the native Contra mixer. Only OPWOLF.UZE is required on the SD card;
+the 128 KiB SPI RAM expansion remains required.
+
+Validation covers assisted campaign comparisons, native presentation flow,
+exact two-field visible pictures, mouse polling, enhanced sound and private
+two-console Uzenet workloads. Real-time network qualification can run on an
+idle host using the identical UZE, pinned emulator and checked shared state
+layout; imported results include host/file provenance and retain the same
+strict gates. Physical hardware and unassisted campaign play remain
+unqualified. Hash-matched release reports accompany the download.
+The versioned notes below preserve development history, not extra setup steps.
 
 This build runs all six missions from the supplied Master System ROM:
 Communication Center, Jungle, Village, Ammunition Dump, Concentration Camp and
@@ -12,8 +51,10 @@ endings and final score tally are connected to the campaign. The defeat screens
 include injury, empty supplies and failure to rescue anyone. All text is
 re-rendered for this display. Start/fire advances each presentation screen;
 holding a button does not skip later screens. LOCAL 2P activates both players
-before the opening briefings. These are native presentation routines, not combat
-playback. NES-derived music and effects use Contra's DDS mixer.
+before the opening briefings. The supplies screen shows a three-row player,
+clips and grenades table, with independent P1/P2 tables side by side in co-op.
+Single-player mode shows only the active player. These are native presentation
+routines, not combat playback. NES-derived music and effects use Contra's DDS mixer.
 
 A successful ending keeps the accumulated score and begins another campaign
 with the SMS difficulty byte advanced modulo four. Pause and the original
@@ -103,7 +144,7 @@ The four-voice synthesizer is Contra's small DDS mixer adapted to share
 HSYNC with the fixed-cost UART. Noise runs before the sync edge. Exact
 HSYNC/EQ edge and return budgets are tested across noise branches.
 The UART continues through vertical sync to prevent hardware RX overrun.
-Its local 66-cycle service restores r1 before cursor and ROM-HUD math;
+Its local 72-cycle service restores r1 before cursor and ROM-HUD math;
 nonzero ring indices are included in the DAC and linked-branch fixtures.
 Pulse and triangle are synthesized at scanline rate; noise above that sample rate
 is clamped. This is not cycle-accurate NES APU emulation. SFX channels take
@@ -502,8 +543,8 @@ Its successful execution alone does not mean the 30 fps target was reached.
 Real Uzebox hardware and physical SNES mice have not yet been validated.
 The campaign performance report measures source ticks 300..900 in each
 mission, solo/co-op, with physical joypad polling and combat inputs. It is not
-an exhaustive late-phase worst-case proof. NES-derived audio is enabled. Original
-the explicit title chooser is implemented. Ending
+an exhaustive late-phase worst-case proof. NES-derived audio is enabled. The
+explicit title chooser is implemented. Ending
 artwork and the repeat-campaign difficulty loop are implemented.
 
 Provenance
@@ -515,8 +556,9 @@ UART-v4 client files are pinned to uzenet-main commit
 vendor/uzenet/snapshot.json. The cartridge uses its AVR assembly transport
 and shared three-byte lockstep policy. Optional voice, streaming snapshots
 and rollback are not enabled. GPL notices are retained in LICENSE and sources.
-Extracted game artwork remains part of the supplied ROM. Legacy Duck Hunt
-files already present in this directory are unused by this build.
+Extracted game artwork remains part of the supplied ROM. Legacy research
+material under data/ is unused by the cartridge build; old output binaries
+have been removed.
 
 Development controls (v0.3.0)
 ---------------------------
@@ -540,8 +582,7 @@ Native foreground jumps/calls are shortened only within range; cycle-shaped
 video, sound and UART routines are excluded from this optimization.
 
 Title lettering is drawn afresh at 128-pixel logical resolution using the
-port font, rather than shrinking source letters. The original WOLF and TAITO
-logo artwork is retained. Defeat messages use native HUD tiles beneath the
+port font, rather than shrinking source letters. The WOLF wordmark is retained; the TAITO text is removed. Defeat messages use native HUD tiles beneath the
 original portrait, preserving readable text within the same 167-line mode.
 
 Presentation verification

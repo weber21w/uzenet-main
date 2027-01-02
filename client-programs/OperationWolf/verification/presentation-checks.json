@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "uze_sha256": "b00d567e7f8239bf037136aef009b70007ba3c762f2bd00101acc18a09a41224",
+  "uze_sha256": "9b2d35408f50026c0d69fad5834ff8fd651319f5d4aad6a359ccb122e3bf7235",
   "scope": "Real AVR presentation paths with explicit completed-mission fixtures; not unassisted campaign completion",
   "intro_visible_picture_intervals_fields": {
     "2": 163
@@ -95,6 +95,12 @@
     }
   ],
   "native_text_and_artwork": true,
+  "supplies_tables_modes": [
+    1,
+    2,
+    3
+  ],
+  "independent_supplies_values": true,
   "explicit_coop_through_briefing": true,
   "failed_camp_ends_game": true,
   "full_health_on_all_mission_transitions": true,

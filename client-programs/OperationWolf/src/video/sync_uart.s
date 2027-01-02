@@ -1,6 +1,6 @@
 /* Four-voice DDS synthesis adapted from Contra's 2a03_inline.s.
- * GPL-3.0-or-later. Noise is scheduled before SYNC to retain our fixed 66-cycle
- * UART service. HSYNC edge 127, return 208; pre/post EQ edge 60, return 145.
+ * GPL-3.0-or-later. Noise is scheduled before SYNC to retain our fixed 72-cycle
+ * UART service. HSYNC edge 127, return 214; pre/post EQ edge 60, return 151.
  * Native mode does no SPI, SD, division or register conversion here. The
  * optional local backend substitutes a fixed-cost PCM ring consumer.
  */
@@ -87,7 +87,7 @@ update_sound:
 .Lnormal:
  push r18
  /* Measured with the cartridge's actual kernel and SPI scanout: one cycle
-  * of padding gives the physical 136-cycle edge and 208-cycle call. */
+  * of padding gives the physical 136-cycle edge and 214-cycle call. */
  lds ZL,ApuDac
 	/* Pulse 1: phase += step, output amp while phase < duty_limit. */
 	lds  ZH, ApuPulse1PhaseLo

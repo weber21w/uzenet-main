@@ -558,3 +558,253 @@ sprite footprints, the assembly no-work guard, 60 Hz aiming/cursors/audio and
 SPI-free interrupt audio remain intact. Physical mouse/UART/SPI margins remain
 unqualified. Runtime distribution requires only the single embedded-data UZE;
 source packages exclude the supplied SMS/NES ROMs.
+
+## v0.9.9 candidate validation (not published)
+
+Build 2027010101, UZE SHA-256
+`b4517a05de7b84e34097e144bd8b919e12720f6314adae4d2cc72a9e101f50f4`.
+Program 61390 bytes, static SRAM 3328 bytes. The supplies screen now uses
+independent player/CLIPS/GRENADES tables, with P2 at right only in co-op.
+Supplies text clears the outer eight logical pixels on either side; other
+screens have not been qualified for the same margin. Solo P2 labeling,
+independent quantities and advancement into combat pass native AVR checks.
+
+The complete 62-command suite ran. Sixty-one commands pass; the combined
+mouse/Uzenet command remains failed, so the official v0.9.8 release is retained.
+Several online attempts recorded isolated late pictures (paired one/three-field
+intervals despite a 30-fps average), and some free-running windows missed the
+95% confirmed-input throughput requirement. No assertion was relaxed and the
+candidate has not been staged or deployed as a passing release.
+
+The audio-transition fixture now matches the observed show_card call rather
+than every possible call site, avoiding ambiguity from byte-swapped return
+addresses. Its native and enhanced checks pass. The free-running mouse test
+now takes final counters before pausing either peer and sends controller
+updates without periodic debugger reads during a six-second steady interval.
+The original minimum 300 emulated fields, zero-late, audio and 95% throughput
+gates remain. Measurements using the old boundary are invalidated in cache.
+The latest single-mouse cases pass with this method. The latest two-mouse
+field-by-field window shows 300 pictures/600 fields with no late draws, but
+its free-running consoles show 294/322 and 289/312 confirmed inputs per field
+window respectively, below the gate. All six available host CPUs were busy;
+host contention may contribute, but the underlying timing issue is unresolved.
+Compacted frontend comparison shows only supplies-card instruction changes,
+without changed combat/scheduler instruction sequences. Physical hardware
+and unassisted campaign play remain unqualified.
+
+## v0.9.9 timing investigation: build 2027010103 (not deployed)
+
+Candidate UZE SHA-256
+`8b76b695f8d4c98c780335079f3814bd04ee57dba0f2fe1c390b45f39deeffe1`.
+The scanout-return experiment in build 2027010102 was superseded before
+publication. Build 2027010103 instead checks receive space in each scanline
+UART service. Entered endpoints use one RX/TX slot and can only be paused by
+the ISR; foreground um_flow remains responsible for resumption. Unarmed
+legacy and enhanced-coprocessor paths retain their two-slot services.
+The native service is balanced at 72 cycles. Mixer budgets and bitmap/HUD
+waits compensate the added cycles. A private score-rendering helper removes
+duplicated presentation code to fit 61432 program bytes; static SRAM remains
+3328 bytes. Runtime packaging is one padded 716800-byte UZE.
+
+Focused linked fixtures passed 2048 receive-space cases, 512 queued-second-byte
+cases, 144 vertical UART cases, native mixer sync timing and the SPI audit.
+The focused two-mouse Uzenet run completed 600 consecutive fields on each
+console: 300 visible pictures, exclusively two-field intervals, 600 confirmed
+inputs and audio frames, and zero late draws. Its separate free-running
+throughput gate failed: console deltas were 388 fields / 317 confirmed inputs
+and 418 fields / 313 confirmed inputs (49.02 and 44.93 inputs per nominal
+60-Hz second). Both retained zero late draws and one audio update per field.
+The six allowed host CPUs were heavily contended; emulators were pinned to
+separate CPUs 0 and 1. These observations do not establish whether the
+throughput shortfall is a game regression or host/network scheduling effect.
+The required 95-percent throughput gate remains in place. The failed log is
+`build/v099-release/line-flow-pinned-two-mouse.log`; it is not a passing
+release qualification. Official publication remains held pending the full
+exact-build suite and resolution of any failed gates. Instruction fixtures
+and synthetic controller packets are not physical-hardware qualification.
+
+The first build-2027010103 full-suite ambush command stopped at a resource
+assertion after returning to the normal mission in co-op. The fixture used
+RUN_FRAMES, which can stop in an IRQ while P2 temporarily owns the primary
+weapon workspace. The diagnostic read primary rounds/clips/grenades as
+7/6/1 and secondary as 18/3/2; after the native WolfGameSample returned, they
+were the expected 18/3/2 and 7/6/1. No game bytes were changed for this
+correction. The check now observes resources after a completed sample,
+retains the exact original quantity assertions, and records the pre-boundary
+snapshot. The complete ambush check is rerun; the original failed command is
+retained in release-suite history. Diagnostic log:
+`build/v099-flow-release/ambush-boundary-diagnostic.log`.
+
+The completed build-2027010103 release suite has 62/63 passing commands after
+the stable-boundary ambush rerun. Its remaining combined mouse/Uzenet failure
+is a real visible deadline miss in case 1 (mouse masks 2/1, local ports 1/0),
+console 0: 600 fields, 600 confirmed inputs, 300 world updates and pictures,
+600 audio frames, but two late draws. Visible intervals were 297 two-field,
+one three-field and one one-field interval. The gap occurred around fields
+1733, 1736, 1738 and 1739. The full suite does not pass on an average of 30.
+
+Case 0 passed with free-running field/input deltas 367/367 and 366/366.
+Case 2 (both mouse ports on both consoles) passed with 366/366 on each peer.
+All four free-running peers recorded zero late draws. Case 1 stopped at its
+strict visible-interval assertion, before the free-running phase. The
+baseline reports are preserved in
+`build/v099-flow-release/baseline-103-reports/`; the full-suite failure remains
+in `build/release-checks/2027010103/checks.json`. A longer case-1 diagnostic
+window captures the first missed publication's foreground PC and stack.
+These results do not satisfy the release gates. GitHub main, the catalog,
+download and web emulator have not been updated; the public release remains
+build 2026123103.
+
+## Build 2027010104 poll optimization: pre-release measurements
+
+UZE SHA-256 `fe4331e88634ab5add3ccf05c474031cab3476ee9809e343764a4040bb74f14a`.
+Program 61428 bytes, static SRAM 3328 bytes, padded UZE 716800 bytes. The entire
+embedded asset payload is byte-identical to build 2027010103. The per-line
+72-cycle UART service, video waits, sprite footprints and scheduler no-work
+assembly guard remain intact.
+
+WolfNetPoll now takes its foreground fast path in established WAIT only when
+there is no RX data, no producer length, no UART fault and the original
+250 ms retry deadline is not due. It still calls the shared READY service.
+RUN retains its existing retry-origin refresh. New RX, producer work, faults,
+cold/failed states and due retries enter the original full path. No SPI or
+static storage was added. Its C behavior reference and import hash were
+updated alongside the direct assembly implementation.
+
+Linked-instruction measurements, without interrupts or physical hardware,
+show complete established empty-wait paths falling from 324 to 44 cycles
+outside the atomic READY window, and from 422 to 93 inside it. The initial
+250/348-cycle baseline fixture left link-entry flags unset; the established
+measurement sets connection.entry to 3 (encoded flags 6). Both are archived. The new 768-case guard
+fixture includes 249/250 ms boundaries, 16-bit wrap, RX/TX work, faults,
+non-playing states, RUN refresh and callee/zero-register preservation. The
+existing 2048 per-line flow cases and 512 queued-second-byte cases still pass.
+These instruction fixtures establish a reduced polling cost, not a new FPS
+qualification. The complete release suite is running against this new hash.
+
+Private HUD map registers remove 21 repeated map-pointer copies; a shared
+foreground poll wrapper removes another duplicate sequence. These cold HUD
+changes preserve the text and BCD semantics and pay for the new guard while
+reducing total flash by four bytes. Local enhanced play bypasses the changed
+network-only wrapper branch. The P2-only online check now repeats its full
+live window later in combat, with a declared initial resource refill before
+each window, unchanged quotas, no simulation writes during either window,
+and the same zero-late/exact-two-field/95-percent throughput requirements.
+Neither the earlier 1200-field non-reproduction nor these cost fixtures clear
+the failed build-2027010103 release gate. That failure remains archived.
+
+## Build 2027010105: preserve independent pending timeout
+
+Build 2027010104 was superseded before qualification; its partial suite is
+explicitly marked interrupted, with eleven completed commands retained.
+Review found its guard could defer a five-second pending-request timeout
+following a recent retry. A linked fixture with request age 5000 ms and
+retry age 10 ms left it in PLAY instead of entering error 7.
+
+Build 2027010105 uses the original request timestamp for the fast-path window.
+After the first retry becomes due it conservatively keeps the original full
+path, including the independent pending timeout. Eight complete native cases
+now assert error 7 at request age 5000/5001 ms despite a retry only 10 ms ago,
+including 16-bit wraparound. All 768 guard-selection fixtures still pass.
+Established empty paths remain 44/93 cycles compared with the corrected
+324/422-cycle baseline. Program size remains 61428 bytes, SRAM 3328 bytes,
+and per-line UART service remains 72 cycles. Both original timing policies
+are retained without new state. New UZE SHA-256:
+`9b2d35408f50026c0d69fad5834ff8fd651319f5d4aad6a359ccb122e3bf7235`.
+The complete 63-command suite, including two P2-only live windows, is rerun
+against this immutable artifact. Publication remains held until it passes.
+
+## Build 2027010105 local throughput limit and isolated qualification
+
+The local full suite completed with 62/63 commands passing. All three
+600-field controller configurations recorded zero late draws and exclusively
+two-field pictures, including the previously failing P2-only configuration.
+The remaining command failed its free-running throughput gate under severe
+host contention: the first pair advanced 334/341 fields and 297 confirmed
+inputs each over 14.31 wall seconds, with host load averages over 40 on six
+available CPUs. The first peer advanced only 23.33 guest fields per wall
+second. READY stayed asserted, UART faults stayed zero and its RX/TX queues
+were empty in the post-pause diagnostic. This is not a passing throughput
+qualification. Original reports and helper sources remain in
+`build/v099-flow-release/local-105-reports/` and `local-105-harness/`.
+
+The same UZE and pinned emulator are therefore checked on the existing idle
+maintenance host using unprivileged, low-priority, bounded processes and
+private loopback services. Production database, audit, filesystem and service
+paths are excluded from the test environment. The bundle includes no original
+SMS/NES ROM. Network checks now share the unchanged ctypes state layout and a
+lightweight fixture-write helper instead of importing ROM-reference tools.
+The shared type sizes, offsets and aliases were verified; the runtime UZE is
+unchanged. Host limits, source/file checksums and original reports accompany
+any imported qualification. Importing checks artifact identities, and staging
+independently rechecks every cadence/throughput gate, including both P2-only
+windows. The failed local command stays in release-suite history.
+
+The isolated network qualification passed all three configurations, including
+two consecutive P2-only windows. Across four workload windows on each console,
+every 600-field window produced 300 pictures, 299 measured two-field gaps and
+zero late draws. Free-running field/input deltas were 367/367 and 366/367;
+366/367 and 366/366; the repeated P2 window 368/368 and 366/366; and both-mouse
+358/354 and 360/354. All retained zero late draws and met the unchanged
+95-percent throughput requirement. Audio continued once per field without
+UART, raster or controller faults. The remote job returned success, and all
+file, model, UZE and pinned-emulator identities were verified on import.
+
+The release runner reused these qualified identical-artifact cases and now
+records all 63 commands passed, retaining the failed local throughput run in
+history. `network-qualification-provenance.json` contains the bounded host
+context, bundle/source identities and original report hashes. The idle-host
+source bundle contains no original SMS/NES ROM or production credentials.
+This is private loopback emulation, not physical Hyperkin/SPI qualification or
+a claim that arbitrary internet links never stall confirmed game inputs.
+A clean source rebuild and staged-file review remain required before release.
+
+## v0.9.9 release build 2027010105: per-scanline UART backpressure
+
+UZE SHA-256 `9b2d35408f50026c0d69fad5834ff8fd651319f5d4aad6a359ccb122e3bf7235`. Program 61428 bytes, static SRAM 3328 bytes,
+single padded UZE 716800 bytes. All 63 exact-artifact release commands pass;
+staging also requires a byte-identical source rebuild. Earlier candidate
+attempts above retain their own hashes, failures and measurement scope.
+
+Entered endpoints now check receive space after each scanline UART slot and
+pause PA7 before the software ring fills. The reserve includes negotiated ESP
+tail bytes and hardware FIFO headroom. ISR code can only pause; foreground
+um_flow controls resumption, preserving intentional startup and baud holds.
+Entered network mode services one RX/TX slot per line: at 115200 baud a byte
+needs 2480 CPU cycles, longer than the 1820-cycle line. Unarmed legacy mode
+and enhanced PCM retain their two-slot services. All native paths take 72
+cycles and restore r1. Mixer budgets and scanout waits compensate the six
+added cycles, retaining sync edges, pixel positions and scanline length.
+
+The linked service fixture checks 2048 armed/held/ring/reserve/RX/TX cases and
+512 queued-second-byte cases, including full rings and wraparound. It checks
+15- and 57-byte reserves, exact cycles, pause-only behavior and untouched sync
+pins. Linked audio and video checks separately cover sync timing. The SPI
+call-graph audit traverses WolfFinish and existing IRQ callbacks; no SPI was
+added there. Score rendering shares a private presentation-only BCD helper
+to recover flash. Combat code, full sprite footprints, static SRAM and the
+scheduler no-work guard remain unchanged by that deduplication.
+
+Empty established waits use a foreground fast path while RX is empty and
+no producer work, UART fault or due retry requires the full path. Its 768
+linked fixtures cover cold/failed states, RX/TX work, faults, the 249/250 ms
+boundary and 16-bit timer wrap. Eight complete native cases also verify
+the independent five-second pending timeout after a recent retry. The fast
+path uses the original request timestamp; retried requests use the full path.
+Empty-path costs fell from 324/422 cycles
+to 44/93 for the tested timer windows. Private HUD map registers and a shared
+poll wrapper recover flash without changing combat or adding static SRAM.
+The P2-only mouse case repeats its complete live window later in combat,
+including a new declared initial resource refill and unchanged strict gates.
+
+The supplies screen retains independent player/CLIPS/GRENADES tables, a P2
+table at right only in co-op, and eight logical pixels of edge clearance.
+Other screens have not been qualified for the same safe margin. Local
+native/enhanced audio, all missions, ambush variants, either-port/two-mouse
+polling and exact visible two-field intervals are checked. Uzenet mouse
+measurements retain zero-late and 95% throughput thresholds, with live end
+snapshots before pausing, no per-field debugger reads, at least 300 observed
+fields and a 30-second host timeout. Emulator CPU affinity is recorded.
+Controlled inputs, refills, completed-stage and pixel fixtures are not
+unassisted playthroughs. Physical Hyperkin, UART and SPI electrical margins
+remain unqualified. Runtime distribution requires only OPWOLF.UZE.

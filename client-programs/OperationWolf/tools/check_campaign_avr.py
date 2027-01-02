@@ -1,7 +1,7 @@
 """Execute all mission kernels on AVR, with ROM and co-op reference checks."""
 import argparse,ctypes as C,hashlib,json,shutil
 from concurrent.futures import ThreadPoolExecutor
-from check import Emulator,OUT,skip_presentation
+from check import Emulator,OUT,skip_presentation,put_game as put
 from check_game import Game,Input
 from check_game_30 import logical_diffs
 from check_campaign import compile_reference,SourceGame
@@ -21,10 +21,6 @@ def enter_stage(e,stage,players=1):
     initial=(OUT/f'stage-{stage}-initial.bin').read_bytes()
     assert a.memory('SRAM',e.sym['wolf_game'],0x580)==initial,('AVR mission init',stage)
     return sample
-
-def put(e,offset,values):
-    data=bytes(values)
-    for at in range(0,len(data),128):e.api.command('WRITE_MEM SRAM '+str((e.sym['wolf_game']+offset+at)&4095)+' '+' '.join(map(str,data[at:at+128])))
 
 def enter_ambush(e,variant,players=1,stage=1):
     """Use a completed-mission fixture, then the real map/warning/entry path."""

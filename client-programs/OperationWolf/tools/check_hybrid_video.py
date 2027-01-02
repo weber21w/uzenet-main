@@ -19,7 +19,7 @@ def main():
   from check_game import Game
   put(e,Game.damage.offset,[13,21]);put(e,Game.second_weapon.offset,[0x07,6,1])
   e.write('wolf_test_inputs',[120,72,0,0,160,72,0,0]);a.frames(24)
-  font=(OUT/'hud_tiles.bin').read_bytes();assert len(font)==51*64
+  font=(OUT/'hud_tiles.bin').read_bytes();assert len(font)==52*64
   from source_game import SourceGame
   from extract_assets import rgb332
   source=SourceGame().sms.render()

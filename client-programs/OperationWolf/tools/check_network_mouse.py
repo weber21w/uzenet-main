@@ -13,9 +13,8 @@ from pathlib import Path
 import subprocess
 import sys
 import time
-from check import ROOT, OUT
-from check_campaign_avr import put
-from check_game import Game
+from check import ROOT, OUT, put_game as put
+from game_state import Game
 
 
 def packet(motion, buttons):
@@ -33,20 +32,23 @@ def run_window(emus, masks, fields, matched_steps, align_states):
     for e in emus:
         put(e,0x105,[0,0]);put(e,Game.damage.offset,[0,0])
         put(e,0x116,[0x99]);put(e,0x118,[7,7]);put(e,Game.second_weapon.offset,[0x99,7,7])
+    owners=[e.read('wolf_net_port')for e in emus]
     def drive(step,grenades=True):
         for i,e in enumerate(emus):
-            owner=e.read('wolf_net_port')
+            owner=owners[i]
+            commands=[]
             for p in range(2):
                 if masks[i]&(1<<p):
                     dx=1 if (step//4+p)%2==0 else 129
                     dy=1 if (step//3+p)%2==0 else 129
                     buttons=(512|(256 if grenades and step%8==i else 0))if p==owner else 0
                     value=packet(dx|(dy<<8),buttons)
-                    e.api.command(f'PACKET_INPUT {p} {value} 32')
+                    commands.append(f'PACKET_INPUT {p} {value} 32')
                 else:
                     directions=(128 if step%8<4 else 64)|(16 if step%6<3 else 32)
                     value=(1|directions|(256 if grenades and step%8==i else 0))if p==owner else 0
-                    e.api.command(f'PACKET_INPUT {p} {value} 16')
+                    commands.append(f'PACKET_INPUT {p} {value} 16')
+            e.api.commands(commands)
     # Warm up with fire alone, avoiding the mouse pause/speed/network chord.
     drive(4)
     for e in emus:e.write('wolf_test_override',0)
@@ -103,6 +105,18 @@ def run_window(emus, masks, fields, matched_steps, align_states):
                 wait_states[i][reason]+=1
             last_net[i]=state['wolf_net_frame']
             last_fields[i]=now
+            if os.environ.get('OPWOLF_TRACE_LATE') and events[i] and bank==previous[i] and (now-events[i][-1])&65535>=2:
+                regs=e.api.command('READ_REGS');sp=regs['sp']
+                stack=e.api.memory('SRAM',sp+1,0x1100-sp-1)
+                # At WolfVideo entry: CALL PC, r1..r29, ISR saves, IRQ PC.
+                irq_pc=int.from_bytes(stack[36:38],'big')
+                diagnostic={'scope':'Diagnostic missed-picture capture; not a performance qualification',
+                    'field':now,'last_picture_field':events[i][-1],'state':state,'registers':regs,
+                    'stack':list(stack),'foreground_pc_word':irq_pc,
+                    'foreground_disassembly':e.api.command(f'DISASM {max(0,irq_pc-12)} 24'),
+                    'callstack':e.api.command('CALLSTACK 24')}
+                path=OUT/f'network-late-trace-{i}.json';path.write_text(json.dumps(diagnostic,indent=2)+'\n')
+                raise AssertionError(('Diagnostic missed-picture capture',str(path)))
             if bank!=previous[i]:events[i].append(now);previous[i]=bank
             assert state['wolf_mouse_ports']==masks[i]
             assert not state['wolf_test_override']and not state['wolf_net_error']
@@ -152,7 +166,7 @@ def run_window(emus, masks, fields, matched_steps, align_states):
     align_states()
     result={'fields_per_console':fields,'windows':windows,'post_workload_matching_game_states':len(matches),
             'initial_absolute_input_and_debug_stage_entry':True,'initial_resource_refill_fixture':True,
-            'simulation_memory_writes_during_measurement':False,'hardware_tested':False}
+            'simulation_memory_writes_during_measurement':False,'hardware_tested':False,'measurement_driver_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
     # Compare with a free-running observation on each controller
     # configuration. Field-by-field debugger stops distort real TLS/UDP
     # timing even though the emulated video clock remains exact.
@@ -195,27 +209,53 @@ def run_window(emus, masks, fields, matched_steps, align_states):
     start=together(counters)
     settling=[difference(resumed[i],row)for i,row in enumerate(start)]
     assert all(d['wolf_late_draws']==0 for d in settling),settling
-    deadline=started+30;step=-1
+    # Keep debugger reads out of the steady free-running interval. At high
+    # host load, repeated synchronous reads perturb the two emulators unevenly.
+    # Only normal controller packet updates are sent while both consoles run.
+    deadline=started+30;checkpoint=started+6;step=-1;observations=[]
     while True:
-        elapsed=[(e.read('wolf_fields',2)-start[i]['wolf_fields'])&65535 for i,e in enumerate(emus)]
+        while time.monotonic()<checkpoint:
+            current=int((time.monotonic()-started)*60)//16
+            if current!=step:drive(current,False);step=current
+            time.sleep(.02)
+        # Coarse live checkpoints retain the original >=300-field/30-second
+        # workload even when a loaded host cannot emulate at wall-clock 60 Hz.
+        end=together(counters)
+        elapsed=[difference(start[i],row)['wolf_fields']for i,row in enumerate(end)]
+        observations.append({'wall_seconds':time.monotonic()-started,'fields':elapsed,
+                             'confirmed_inputs':[difference(start[i],row)['wolf_net_frame']for i,row in enumerate(end)],
+                             'host_load_average':list(os.getloadavg())})
         if min(elapsed)>=300:break
-        assert time.monotonic()<deadline,'Free-running input workload did not advance'
-        current=min(elapsed)//16
-        if current!=step:drive(current,False);step=current
-        assert all(not e.read('wolf_net_error')for e in emus)
-        time.sleep(.02)
-    together(lambda e:e.api.command('PAUSE'))
+        assert time.monotonic()<deadline,('Host did not advance minimum observation fields',observations)
+        checkpoint=min(deadline,time.monotonic()+2)
     finished=time.monotonic()
+    together(lambda e:e.api.command('PAUSE'))
     continuous=[]
     for i,e in enumerate(emus):
-        delta=difference(start[i],counters(e))
+        delta=difference(start[i],end[i])
         continuous.append({'console':i,'deltas':delta,
                            'confirmed_inputs_per_second_at_60_hz':60*delta['wolf_net_frame']/delta['wolf_fields']})
     # Save both consoles before asserting, so a failed first peer cannot
     # leave the second peer's diagnostic file from an older run.
     digest=hashlib.sha256((OUT/'OPWOLF.UZE').read_bytes()).hexdigest()
     for i,row in enumerate(continuous):
-        (OUT/f'network-mouse-free-{masks[0]}-{masks[1]}-{i}.json').write_text(json.dumps({'uze_sha256':digest,'deltas':row['deltas'],'clock_settle_deltas':settling[i],'wall_seconds':finished-started,'emulation_settings':emulation_settings[i]},indent=2)+'\n')
+        e=emus[i]
+        names=('uart_rx_head','uart_rx_tail','uart_tx_head','uart_tx_tail','uart_rx_faults','wolf_net_state','wolf_net_error','pad')
+        replies=e.api.commands([f'READ_MEM SRAM {e.sym[k]&4095} 1'for k in names])
+        transport={k:r['values'][0]for k,r in zip(names,replies)}
+        serial=e.api.memory('SRAM',e.sym['wolf_serial']+34,7)
+        transport.update(phase=serial[0],ready=serial[1],reserve=serial[3],pending=serial[5],tx_remaining=serial[6])
+        transport.update(rx_queued=(transport['uart_rx_head']-transport['uart_rx_tail'])&127,
+                         tx_queued=(transport['uart_tx_head']-transport['uart_tx_tail'])&127)
+        row['transport_after_pause']=transport
+        diagnostic={'uze_sha256':digest,'deltas':row['deltas'],'clock_settle_deltas':settling[i],
+                    'wall_seconds':finished-started,'emulation_settings':emulation_settings[i],
+                    'measurement_driver_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                    'counter_checkpoints':observations,'transport_after_pause':transport,
+                    'emulator_host_cpu_affinity':sorted(os.sched_getaffinity(e.proc.pid)),
+                    'guest_fields_per_wall_second':row['deltas']['wolf_fields']/(finished-started),
+                    'hardware_tested':False}
+        (OUT/f'network-mouse-free-{masks[0]}-{masks[1]}-{i}.json').write_text(json.dumps(diagnostic,indent=2)+'\n')
     for i,(e,row)in enumerate(zip(emus,continuous)):
         delta=row['deltas']
         assert delta['wolf_fields']>=300 and delta['wolf_late_draws']==0,delta
@@ -228,7 +268,11 @@ def run_window(emus, masks, fields, matched_steps, align_states):
         'no_per_field_debugger_stops':True,'initial_resource_refill_fixture':True,
         'resume_clock_settle_fields_minimum':60,'resume_clock_settle_deltas':settling,
         'resume_clock_settle_wall_seconds':started-settle_started,'emulation_settings':emulation_settings,
-        'synchronized_peer_boundaries':True}
+        'synchronized_peer_boundaries':True,'counters_sampled_before_pausing':True,
+        'no_per_field_debugger_reads':True,'controller_update_clock':'host 60 Hz / 16',
+        'steady_observation_wall_seconds_minimum':6,'observation_fields_minimum':300,
+        'observation_timeout_seconds':30,'counter_checkpoints':observations,
+        'emulator_host_cpu_affinity':[sorted(os.sched_getaffinity(e.proc.pid))for e in emus]}
     assert len(matched_steps(64))>=52
     align_states()
     for w in windows:
@@ -264,6 +308,10 @@ def main():
                 and exe.exists()and cached.get('emulator_sha256')==hashlib.sha256(exe.read_bytes()).hexdigest()
                 and cached.get('controller_ports')==list(ports)
                 and workload.get('fields_per_console')==args.fields
+                and workload.get('free_running_all_mouse_check',{}).get('counters_sampled_before_pausing')
+                and workload.get('free_running_all_mouse_check',{}).get('no_per_field_debugger_reads')
+                and workload.get('measurement_driver_sha256')==hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+                and (index!=1 or cached.get('physical_mouse_repeat_workload',{}).get('measurement_driver_sha256')==hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
                 and [w.get('mouse_ports')for w in workload.get('windows',[])]==list(masks)):
                 print('Reusing completed identical-ROM mouse/network case',index,flush=True)
                 report['reused_completed_cases'].append(index)

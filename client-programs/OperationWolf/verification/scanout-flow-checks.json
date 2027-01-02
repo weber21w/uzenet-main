@@ -1,0 +1,34 @@
+{
+  "status": "passed",
+  "uze_sha256": "9b2d35408f50026c0d69fad5834ff8fd651319f5d4aad6a359ccb122e3bf7235",
+  "scope": "Linked UART receive-space pause fixtures; not gameplay or hardware testing.",
+  "foreground_idle_poll": {
+    "guard_cases": 768,
+    "pending_timeout_after_retry_cases": 8,
+    "pending_timeout_ms": 5000,
+    "idle_cycles_by_timer_low": {
+      "0": 44,
+      "32": 93
+    },
+    "retry_deadline_ms": 250,
+    "retry_wraparound_tested": true,
+    "nonempty_rx_tx_and_faults_use_full_path": true,
+    "cold_and_failed_states_use_full_path": true,
+    "zero_register_and_callee_registers_preserved": true,
+    "scope": "Linked branch and complete empty-wait paths; no interrupts or physical hardware modeled"
+  },
+  "cases": 2048,
+  "service_cycles": 72,
+  "pause_only": true,
+  "legacy_slots": 2,
+  "entered_slots": 1,
+  "reserve_bytes_tested": [
+    15,
+    57
+  ],
+  "all_ring_occupancies": true,
+  "zero_register_restored": true,
+  "sync_pin_untouched": true,
+  "queued_second_byte_cases": 512,
+  "physical_hardware_tested": false
+}

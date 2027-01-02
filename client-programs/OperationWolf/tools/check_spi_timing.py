@@ -216,7 +216,7 @@ def main():
         _, op, arg, _ = c.code[pc]
         assert op in ('push','in','sub','sbc','cli','out'), (hex(pc), op)
         assert op in ('push','cli','out') or arg.split(',')[0].strip() not in ('r30','r31')
-    for root in ('field_tick', 'WolfAudioTick', 'hsync_pulse'):
+    for root in ('field_tick', 'WolfAudioTick', 'hsync_pulse', 'WolfFinish'):
         seen = set()
         pending = [sym[root]]
         verified_prologue = False
