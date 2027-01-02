@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 PROJECT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT))
 
-from account_store import AccountStore, decrypt_phone_secret  # noqa: E402
+from account_store import DEFAULT_PHONE_BLOCKED_PREFIXES, AccountStore, decrypt_phone_secret  # noqa: E402
 from app import UzeNetApplication  # noqa: E402
 
 
@@ -167,6 +167,39 @@ def main() -> None:
         raw_trunk = app.store.get_phone_shared_trunk(include_password=True)
         assert decrypt_phone_secret(raw_trunk["password_ciphertext"], secret) == "super-secret-voipms-pass"
 
+        # A save that omits the dial-policy fields keeps them instead of clearing the
+        # toll-fraud block list, and an empty allow list is stored as NANP-only ("1").
+        partial = {
+            "enabled": True,
+            "provider_label": "VoIP.ms Shared",
+            "sip_host": "chicago1.voip.ms",
+            "sip_port": 5060,
+            "sip_username": "100001_uzenet",
+            "caller_id": "13125550199",
+            "daily_limit_sec": 420,
+            "max_call_sec": 180,
+            "max_concurrent": 2,
+        }
+        st, _, res = req(app, "PUT", "/api/admin/phone", partial, cookie=admin_cookie, csrf=admin_csrf)
+        assert st == 200, (st, res)
+        assert res["trunk"]["allowed_prefixes"] == "1", res["trunk"]
+        assert res["trunk"]["blocked_prefixes"] == "911,1900,1976", res["trunk"]
+        st, _, res = req(
+            app, "PUT", "/api/admin/phone", {**partial, "allowed_prefixes": " , "},
+            cookie=admin_cookie, csrf=admin_csrf,
+        )
+        assert st == 200 and res["trunk"]["allowed_prefixes"] == "1", res["trunk"]
+        defaults = DEFAULT_PHONE_BLOCKED_PREFIXES.split(",")
+        for npa in ("1264", "1658", "1721", "1876", "1809",
+                    "1500", "1521", "1529", "1533", "1600", "1700", "1710", "1880", "1882", "1456",
+                    "1670", "1671", "1684"):
+            assert npa in defaults, npa
+        with app.store.connect() as db:
+            schema_default = db.execute(
+                "SELECT dflt_value FROM pragma_table_info('phone_shared_trunk') WHERE name='blocked_prefixes'"
+            ).fetchone()[0]
+        assert schema_default.strip("'") == DEFAULT_PHONE_BLOCKED_PREFIXES, "schema.sql default drifted"
+
         # 4. Registered user sees shared VoIP.ms trunk & daily allowance
         st, _, info = req(app, "GET", "/api/phone", cookie=alice_cookie)
         assert st == 200
@@ -224,6 +257,31 @@ def main() -> None:
             csrf=alice_csrf,
         )
         assert st == 400, st
+
+        # Personal SIP servers must be public: the gateway sits inside UzeNet's
+        # network, so loopback, private, link-local and numeric shorthand for
+        # them are refused (the gateway re-checks DNS names when it dials).
+        for bad_host in ("127.0.0.1", "127.1", "2130706433", "0x7f.1", "10.0.0.5", "172.20.1.1",
+                         "192.168.1.10", "169.254.169.254", "100.64.0.1", "0.0.0.0",
+                         "localhost", "pbx.localhost", "pbx.local", "voip.internal", "router.home.arpa"):
+            st, _, err = req(
+                app, "POST", "/api/phone/sip",
+                {"sip_host": bad_host, "sip_port": 5060, "sip_username": "222333_alice",
+                 "sip_password": "pw"},
+                cookie=alice_cookie, csrf=alice_csrf,
+            )
+            assert st == 400, (bad_host, st, err)
+        for good_host in ("8.8.8.8", "atlanta1.voip.ms"):
+            st, _, _ = req(
+                app, "POST", "/api/phone/sip",
+                {"sip_host": good_host, "sip_port": 5060, "sip_username": "222333_alice",
+                 "sip_password": "alice-sip-secret-pw", "caller_id": "14045550100"},
+                cookie=alice_cookie, csrf=alice_csrf,
+            )
+            assert st in (200, 201), (good_host, st)
+        # Local tests may still point the store at 127.0.0.1 explicitly.
+        app.store.set_phone_sip_account(alice_id, "127.0.0.1", 5060, "222333_alice", None, "", "", secret,
+                                        allow_private_host=True)
 
         # 6. Guest is strictly denied from PSTN phone & BYO SIP
         st, _, ginfo = req(app, "GET", "/api/phone", cookie=guest_cookie)

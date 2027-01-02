@@ -26,8 +26,14 @@ all: $(PROJECT)
 $(PROJECT): $(SRCS) $(HDRS)
 	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ $(SRCS) $(LDFLAGS) $(LDLIBS)
 
-test: $(PROJECT)
+tests/test_phone_policy: tests/test_phone_policy.c $(SRCS) $(HDRS)
+	$(CC) $(CFLAGS) -Werror $(CPPFLAGS) -o $@ tests/test_phone_policy.c ../uzenet-audit/native.c $(LDFLAGS) $(LDLIBS)
+
+test: $(PROJECT) tests/test_phone_policy
+	@./tests/test_phone_policy
 	@python3 test_phone_gateway.py
+	@python3 test_phone_teardown.py
+	@python3 test_phone_spoofing.py
 
 install: all
 	@chmod +x install-uzenet-phone.sh
@@ -44,4 +50,4 @@ status:
 	@./status-uzenet-phone.sh
 
 clean:
-	rm -f $(PROJECT) *.o
+	rm -f $(PROJECT) *.o tests/test_phone_policy

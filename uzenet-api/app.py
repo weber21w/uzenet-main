@@ -2216,6 +2216,9 @@ class UzeNetApplication:
             if path == "/api/admin/phone" and method == "PUT":
                 session, _ = self._require_admin(environ, csrf=True)
                 data = self._read_json(environ)
+                # A request that leaves out a dial-policy field keeps the stored
+                # value; it must never silently clear the toll-fraud lists.
+                current_trunk = self.store.get_phone_shared_trunk()
                 trunk = self.store.set_phone_shared_trunk(
                     enabled=bool(data.get("enabled", False)),
                     provider_label=str(data.get("provider_label", "VoIP.ms")),
@@ -2228,8 +2231,8 @@ class UzeNetApplication:
                     daily_limit_sec=data.get("daily_limit_sec", 300),
                     max_call_sec=data.get("max_call_sec", 180),
                     max_concurrent=data.get("max_concurrent", 2),
-                    allowed_prefixes=str(data.get("allowed_prefixes", "1")),
-                    blocked_prefixes=str(data.get("blocked_prefixes", "")),
+                    allowed_prefixes=str(data.get("allowed_prefixes", current_trunk["allowed_prefixes"])),
+                    blocked_prefixes=str(data.get("blocked_prefixes", current_trunk["blocked_prefixes"])),
                     encryption_secret=self.session_secret,
                 )
                 self.store.audit(

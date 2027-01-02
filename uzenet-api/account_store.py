@@ -3,9 +3,11 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import ipaddress
 import json
 import re
 import secrets
+import socket
 import sqlite3
 import threading
 import time
@@ -56,11 +58,25 @@ SIP_HOST_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,126}[A-Za-z0-9])?$")
 SIP_USER_RE = re.compile(r"^[A-Za-z0-9._!~*'()+-]{1,64}$")
 SIP_CID_RE = re.compile(r"^[0-9A-Za-z +().-]{0,32}$")
 SIP_PREFIX_RE = re.compile(r"^[0-9]{1,12}$")
+# Toll-fraud defaults for the shared trunk. The phone gateway also enforces a
+# built-in floor even if an admin edits or clears this list: 900 numbers, the
+# 976 exchange and NPA-555-1212 under any area code, reserved area codes, all
+# non-US/Canada NANP area codes, and the paid non-geographic ones (456, 500,
+# 52x, 533, 544, 566, 577, 588, 600, 622, 700, 710, 880-882). The list below
+# repeats that floor so admins can see it, and adds the Pacific US territories
+# (Guam 671, Northern Marianas 670, American Samoa 684), which bill like
+# international calls but are not in the floor, so an admin may allow them.
 DEFAULT_PHONE_BLOCKED_PREFIXES = (
     "911,1911,988,1988,411,1411,1900,1976,"
-    "1809,1829,1849,1876,1242,1246,1268,1284,"
-    "1345,1441,1473,1649,1664,1758,1767,1784,1868,1869"
+    "1809,1829,1849,1876,1658,1242,1246,1264,1268,1284,"
+    "1345,1441,1473,1649,1664,1721,1758,1767,1784,1868,1869,"
+    "1456,1500,1521,1522,1523,1524,1525,1526,1527,1528,1529,"
+    "1533,1544,1566,1577,1588,1600,1622,1700,1710,1880,1881,1882,"
+    "1670,1671,1684"
 )
+# Personal SIP servers are user-supplied, so they must be public: the gateway
+# runs inside UzeNet's network and must not be pointed at it.
+_LOCAL_HOST_SUFFIXES = (".localhost", ".local", ".internal", ".lan", ".home.arpa")
 RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 INVITE_RANDOM_CHARS = 16
@@ -798,6 +814,22 @@ class AccountStore:
         return cleaned
 
     @staticmethod
+    def _validate_public_sip_host(host: str) -> str:
+        cleaned = AccountStore._validate_sip_host(host)
+        refusal = "Your SIP server must be a public internet host, not a local or private address."
+        if cleaned == "localhost" or cleaned.endswith(_LOCAL_HOST_SUFFIXES):
+            raise ValidationError(refusal)
+        try:
+            # inet_aton reads every numeric form the resolver does ("127.1",
+            # "2130706433", "0x7f.1"), so none of them slips past as a "name".
+            packed = socket.inet_aton(cleaned)
+        except OSError:
+            return cleaned  # a DNS name: the gateway checks where it resolves at dial time
+        if not ipaddress.IPv4Address(packed).is_global:
+            raise ValidationError(refusal)
+        return cleaned
+
+    @staticmethod
     def _validate_sip_port(port: object) -> int:
         try:
             value = int(port)
@@ -905,8 +937,15 @@ class AccountStore:
         caller_id: str,
         provider_label: str,
         encryption_secret: str,
+        *,
+        allow_private_host: bool = False,
     ) -> dict:
-        host = self._validate_sip_host(sip_host)
+        # allow_private_host is for local tests only; the API never passes it.
+        host = (
+            self._validate_sip_host(sip_host)
+            if allow_private_host
+            else self._validate_public_sip_host(sip_host)
+        )
         port = self._validate_sip_port(sip_port)
         username = self._validate_sip_username(sip_username)
         cid = self._validate_caller_id(caller_id)
@@ -1025,7 +1064,9 @@ class AccountStore:
             raise ValidationError("Max call length must be between 15 and 3600 seconds.")
         if conc < 1 or conc > 32:
             raise ValidationError("Max concurrent calls must be between 1 and 32.")
-        allowed = self._validate_prefix_csv(allowed_prefixes)
+        # An empty allow list is stored as the safe default (NANP only), which is
+        # also what the gateway enforces for it; it never means "any number".
+        allowed = self._validate_prefix_csv(allowed_prefixes) or "1"
         blocked = self._validate_prefix_csv(blocked_prefixes)
         now = int(time.time())
         with self.connect() as db:
