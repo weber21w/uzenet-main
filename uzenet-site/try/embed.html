@@ -253,6 +253,8 @@
   let romFsPath = '';
   let started = false;
   let running = false;
+  let mainLoopSeen = false;
+  let quitting = false;
 
   // Audio state (matches audio.js: mute via GainNode without pausing emulation)
   let audioCtx = null, audioProc = null, audioGain = null, audioMuted = false;
@@ -273,6 +275,44 @@
     }
   }
   new MutationObserver(updateCanvasAspect).observe(canvas, { attributes: true, attributeFilter: ['width', 'height'] });
+
+  async function handleEmulatorQuit() {
+    if (quitting) return;
+    quitting = true;
+    running = false;
+    if (audioGain) try { audioGain.gain.value = 0; } catch (_) {}
+    if (audioCtx) try { audioCtx.suspend().catch(() => {}); } catch (_) {}
+    if (document.fullscreenElement) {
+      try { await document.exitFullscreen(); } catch (_) {}
+    }
+    if (window.Module && window.Module.storageFlush) {
+      try {
+        await Promise.race([
+          window.Module.storageFlush,
+          new Promise(r => setTimeout(r, 800))
+        ]);
+      } catch (_) {}
+    }
+    if (audioCtx) try { audioCtx.close().catch(() => {}); } catch (_) {}
+    const cleanParams = new URLSearchParams(location.search);
+    if (cleanParams.has('autoplay')) {
+      cleanParams.delete('autoplay');
+      const qs = cleanParams.toString();
+      location.replace('embed.html' + (qs ? '?' + qs : ''));
+    } else {
+      location.reload();
+    }
+  }
+
+  function pollRuntime() {
+    if (window.MainLoop && window.MainLoop.func) {
+      mainLoopSeen = true;
+    } else if (running && mainLoopSeen && window.MainLoop && !window.MainLoop.func) {
+      handleEmulatorQuit();
+      return;
+    }
+    syncAudioNode();
+  }
 
   function syncAudioNode() {
     const M = window.Module;
@@ -502,7 +542,8 @@
       updateCanvasAspect();
       focusCanvas();
       tryResumeAudio();
-      setInterval(syncAudioNode, 150);
+      pollRuntime();
+      setInterval(pollRuntime, 150);
     } catch (err) {
       started = false;
       playBtn.disabled = false;
