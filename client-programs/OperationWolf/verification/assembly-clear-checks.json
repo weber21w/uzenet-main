@@ -1,0 +1,42 @@
+{
+  "status": "passed",
+  "uze_sha256": "b4517a05de7b84e34097e144bd8b919e12720f6314adae4d2cc72a9e101f50f4",
+  "scope": "Actual assembly primitive vs executed ROM; includes overlapping Y/X ranges and zero meaning 256",
+  "cases": [
+    {
+      "count_byte": 1,
+      "slot": 0,
+      "ram_bytes_compared": 1408
+    },
+    {
+      "count_byte": 4,
+      "slot": 56,
+      "ram_bytes_compared": 1408
+    },
+    {
+      "count_byte": 64,
+      "slot": 0,
+      "ram_bytes_compared": 1408
+    },
+    {
+      "count_byte": 128,
+      "slot": 0,
+      "ram_bytes_compared": 1408
+    },
+    {
+      "count_byte": 255,
+      "slot": 10,
+      "ram_bytes_compared": 1408
+    },
+    {
+      "count_byte": 0,
+      "slot": 0,
+      "ram_bytes_compared": 1408
+    },
+    {
+      "count_byte": 0,
+      "slot": 52,
+      "ram_bytes_compared": 1408
+    }
+  ]
+}
