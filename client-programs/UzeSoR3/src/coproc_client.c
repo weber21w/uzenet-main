@@ -611,20 +611,22 @@ static uint8_t cp_try_pa7_enter(void) {
     cp_pa7_set_low(1u);
 
     uint8_t rep[28];
-    /* Drain automatic UN_ENTERED (0x80) banner */
-    (void)boot_recv_7e(rep, sizeof(rep), 80u);
-
-    /* Verify UN_CAPS (0x01 -> 0x81) */
-    uint8_t caps_ok = 0u;
-    for (uint8_t t = 0u; t < 2u; t++) {
-        boot_send_7e(UN_CAPS, NULL, 0u);
-        uint8_t rn = boot_recv_7e(rep, sizeof(rep), 120u);
-        if (rn >= 2u && rep[0] == (uint8_t)(UN_CAPS | 0x80u)) {
-            caps_ok = 1u;
-            break;
+    /* Receive automatic UN_ENTERED (0x80 'U' 'N' ...) banner emitted by both
+     * native ESP8266 firmware AND the uzenet.us browser WASM backend! */
+    uint8_t rn = boot_recv_7e(rep, sizeof(rep), 120u);
+    uint8_t entered_ok = (rn >= 4u && rep[0] == 0x80u && rep[1] == 'U' && rep[2] == 'N');
+    if (!entered_ok) {
+        /* Fallback: probe UN_CAPS (0x01 -> 0x81) if UN_ENTERED was already drained */
+        for (uint8_t t = 0u; t < 2u; t++) {
+            boot_send_7e(UN_CAPS, NULL, 0u);
+            rn = boot_recv_7e(rep, sizeof(rep), 120u);
+            if (rn >= 2u && rep[0] == (uint8_t)(UN_CAPS | 0x80u)) {
+                entered_ok = 1u;
+                break;
+            }
         }
     }
-    if (!caps_ok) { cp_pa7_set_low(0u); return 0u; }
+    if (!entered_ok) { cp_pa7_set_low(0u); return 0u; }
 
     /* 6. Upgrade PA7 session to 1,789,772 bps + LINK_START warm-up! */
     static const uint32_t k_baud = 1789772UL;
@@ -637,7 +639,7 @@ static uint8_t cp_try_pa7_enter(void) {
         UN_SET_BAUD_FLAG_LINK_START
     };
     boot_send_7e(UN_SET_BAUD, breq, 6u);
-    uint8_t rn = boot_recv_7e(rep, sizeof(rep), 140u);
+    rn = boot_recv_7e(rep, sizeof(rep), 140u);
     if (!(rn >= 2u && rep[0] == UN_SET_BAUD_REP)) {
         /* Fallback to 4-byte UN_SET_BAUD payload on older firmware */
         boot_send_7e(UN_SET_BAUD, breq, 4u);
@@ -929,9 +931,12 @@ void cp_load_stage1_assets(void) {
     cp_service_audio();
 }
 
+static uint8_t cp_configure_session(void);
+
 uint8_t cp_init_and_load_pack(void) {
     /* 1. Try unified PA7 online UzeNet + Coprocessor mux (12 KiB arena, 1.79 Mbaud).
-     *    If PA7 session is unavailable, fall back cleanly to standalone binary PING! */
+     *    If PA7 session is unavailable (e.g. browser before clicking Connect online),
+     *    fall back cleanly to standalone binary PING! */
     g_pa7_online = 0u;
     if (!cp_try_pa7_enter()) {
         uint8_t br = ucp_boot_open_exact(UCP_BAUD_1790K, 12288u, 0u, NULL);
@@ -940,7 +945,42 @@ uint8_t cp_init_and_load_pack(void) {
             return 0u;
         }
     }
+    return cp_configure_session();
+}
 
+uint8_t cp_upgrade_to_pa7_online(void) {
+    if (g_pa7_online) return 1u;
+
+    /* Pause video/audio/RX ISR cleanly while upgrading offline standalone coproc -> PA7 online mux.
+     * Lets web-emulator users load STOFRAGE.UZE first, then click "Connect online" / "Play as guest",
+     * then choose 2P UZENET without reloading the ROM! */
+    cli();
+    g_video_enable = 0u;
+    g_audio_enable = 0u;
+    UCSR0B &= (uint8_t)~(1 << RXCIE0);
+    g_uart_rx_head = 0u;
+    g_uart_rx_tail = 0u;
+    g_wr_row_ready = 0u;
+
+    /* Exit standalone coprocessor cleanly before PA7 trigger pulse */
+    cp_send_pkt(0xFFu, UCP_FLAG_NO_ACK, NULL, 0u);
+    _delay_ms(6);
+
+    if (!cp_try_pa7_enter()) {
+        /* Still offline -> restore standalone coprocessor session seamlessly */
+        (void)ucp_boot_open_exact(UCP_BAUD_1790K, 12288u, 0u, NULL);
+    }
+
+    (void)cp_configure_session();
+    g_uart_rx_head = 0u;
+    g_uart_rx_tail = 0u;
+    g_wr_row_ready = 0u;
+    g_video_enable = 1u;
+    sei();
+    return g_pa7_online;
+}
+
+static uint8_t cp_configure_session(void) {
     /* 2. Ensure SOR3DATA.BIN is cached in ESP8266 4 MiB FLASH_SLOT (streaming from SD on miss) */
     g_flash_base = cp_ensure_flash_pack();
     if (g_flash_base == 0xFFFFFFFFUL) return 0u;

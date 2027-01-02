@@ -47,6 +47,8 @@ static uint8_t  g_pend_op = 0u;
 static uint8_t  g_pend_ticks = 0u;
 static uint8_t  g_retry_wait = 0u;    /* ticks before retrying START / POLL / EXCHANGE */
 static uint8_t  g_need_start = 0u;
+static uint8_t  g_need_cancel = 0u;
+static uint8_t  g_ever_started = 0u;
 static uint8_t  g_name_seat = 0u;
 static uint16_t g_lobby_ticks = 0u;
 
@@ -111,6 +113,7 @@ static uint8_t send_start_req(void) {
     p[19] = (uint8_t)(UM_AUTO_DELAY | 4u);
     p[20] = 0u;                  /* strict lockstep (rollback = 0) */
     if (!send_um(UM_START, p, 21u)) return 0u;
+    g_ever_started = 1u;
     g_need_start = 0u;
     return 1u;
 }
@@ -128,9 +131,16 @@ void uzenet_coop_on_frame(const uint8_t *v, uint8_t n) {
     if (v[0] == 0x80u) return;
 
     if (g_pending == 2u && v[0] == UN_CANCEL_REPLY && n >= 2u) {
+        g_pending = 0u;
         if (v[1] == 1u) {
-            g_pending = 0u;
+            g_need_cancel = 0u;
             g_tag = 0u;
+        } else if (v[1] == 0u) {
+            /* Web emulator closing prior Room lease asynchronously -> poll UN_CANCEL again */
+            g_need_cancel = 1u;
+            g_retry_wait = 2u;
+        } else {
+            fail_net(0xE1u, PSTR("UZENET RESET FAILED"));
         }
         return;
     }
@@ -252,6 +262,7 @@ void unet_init(void) {
     g_pending = 0u;
     g_retry_wait = 0u;
     g_need_start = 0u;
+    g_need_cancel = 0u;
     g_ex_ready = 0u;
     g_latched_valid = 0u;
     g_chk_pending = 0u;
@@ -262,19 +273,30 @@ void unet_init(void) {
 uint8_t unet_begin_match(void) {
     unet_init();
     if (!cp_is_pa7_online()) {
-        fail_net(0xE0u, PSTR("UZENET NOT AVAILABLE"));
-        return 0u;
+        /* Try live upgrade into PA7 online mux (e.g. web user clicked Connect online after boot!) */
+        if (!cp_upgrade_to_pa7_online()) {
+            fail_net(0xE0u, PSTR("CLICK CONNECT ONLINE"));
+            return 0u;
+        }
+        g_ever_started = 0u;
+        g_tag = 0u;
     }
     g_unet_st = UNET_ST_CONNECTING;
     g_lobby_ticks = 0u;
     g_need_start = 1u;
     g_retry_wait = 0u;
     set_status_P(PSTR("CONNECTING UZENET..."));
-    /* Reset any leftover endpoint state before sending UM_START */
-    cp_net_send_7e(UN_CANCEL, NULL, 0u);
-    g_pending = 2u;
-    g_pend_ticks = 0u;
-    cp_net_wait_reply(&g_pending, 6u);
+    if (g_ever_started) {
+        /* Reset any prior endpoint state cleanly before sending UM_START */
+        g_need_cancel = 1u;
+        cp_net_send_7e(UN_CANCEL, NULL, 0u);
+        g_pending = 2u;
+        g_pend_ticks = 0u;
+        cp_net_wait_reply(&g_pending, 6u);
+    } else {
+        g_need_cancel = 0u;
+        g_tag = 0u;
+    }
     return 1u;
 }
 
@@ -307,6 +329,7 @@ void unet_tick_lobby(void) {
                 return;
             }
             cp_net_send_7e(UN_CANCEL, NULL, 0u);
+            g_need_cancel = 1u;
             g_need_start = 1u;
             g_pending = 2u;
             cp_net_wait_reply(&g_pending, 6u);
@@ -318,7 +341,12 @@ void unet_tick_lobby(void) {
         return;
     }
     if (g_unet_st == UNET_ST_CONNECTING) {
-        if (g_need_start) {
+        if (g_need_cancel) {
+            cp_net_send_7e(UN_CANCEL, NULL, 0u);
+            g_pending = 2u;
+            g_pend_ticks = 0u;
+            cp_net_wait_reply(&g_pending, 6u);
+        } else if (g_need_start) {
             (void)send_start_req();
         } else {
             (void)send_um(UM_POLL, NULL, 0u);

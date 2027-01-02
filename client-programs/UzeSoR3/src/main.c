@@ -15,11 +15,11 @@
 #include "uzenet_coop.h"
 #include "game.h"
 
-/* Embedded 20-byte UzeNet ROM identity (UZROMID1 | UZSOR301 | build=2) */
+/* Embedded 20-byte UzeNet ROM identity (UZROMID1 | UZSOR301 | build=3) */
 static const uint8_t k_uzesor3_rom_id[20] PROGMEM __attribute__((used)) = {
     'U','Z','R','O','M','I','D','1',
     'U','Z','S','O','R','3','0','1',
-    0x02u, 0x00u, 0x00u, 0x00u
+    0x03u, 0x00u, 0x00u, 0x00u
 };
 
 #define SYNC_PORT        PORTB
