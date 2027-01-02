@@ -72,6 +72,20 @@ config UN_RELAY
     help
         Use the provisioned TLS passthrough socket for match tickets and a
         separate authenticated UDP socket for up to four player seats.
+config UN_MATCH_RETRY_LIMIT
+    int "Wi-Fi tries per packet during a match (0: leave at 32)"
+    depends on UN_RELAY && IDF_TARGET_ESP8266
+    range 0 32
+    default 8
+    help
+        The Wi-Fi library sends an unanswered frame up to 32 times, or for
+        about one second, and holds back everything behind it. Game packets
+        repeat recent history, so a lower limit turns one long stall into a
+        lost packet the next one repairs. The normal limit returns whenever
+        the match ends, fails or is cancelled.
+        Use 0 to turn this off, or 5 to 32. Keep it above 6: the library moves
+        to slower, sturdier rates from the fifth try and lowers the link rate
+        after frames that needed six or more retries.
 config UN_NANO
     bool "Reduced AT services: omit MQTT, mDNS, WPS and SmartConfig"
     depends on UN_ENABLE && IDF_TARGET_ESP8266

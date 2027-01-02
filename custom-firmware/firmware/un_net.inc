@@ -79,6 +79,28 @@ void esp_sleep_unlock(void);
 static bool un_sleep_acquire(void){esp_sleep_lock();return true;}
 static void un_sleep_release(void){esp_sleep_unlock();}
 #endif
+/* Game packets are UDP and carry recent history, so a fresh packet beats a
+ * late one. By default the closed Wi-Fi library tries an unanswered frame 32
+ * times (or for 1 s) and holds everything behind it. Use fewer tries during a
+ * match only: TCP wants the normal limit. Both library counters are set; zero
+ * leaves the frame lifetimes alone. lmacSetRetryLimit() cannot be used here,
+ * because it stops at 20 and could not restore 32. */
+#if CONFIG_UN_MATCH_RETRY_LIMIT
+#if CONFIG_UN_MATCH_RETRY_LIMIT < 5 || CONFIG_UN_MATCH_RETRY_LIMIT > 32
+#error "CONFIG_UN_MATCH_RETRY_LIMIT must be 0 (off) or 5-32"
+#endif
+#define UN_WIFI_RETRY_DEFAULT 32
+void esp_wifi_internal_set_tx_param(uint32_t,uint32_t,uint32_t,uint8_t,uint8_t);
+static bool un_retry_held;
+static void un_retry_set(bool match) {
+    if(match==un_retry_held)return;
+    uint8_t limit=match?CONFIG_UN_MATCH_RETRY_LIMIT:UN_WIFI_RETRY_DEFAULT;
+    esp_wifi_internal_set_tx_param(0,0,0,limit,limit);
+    un_retry_held=match;
+}
+#else
+#define un_retry_set(match) ((void)0)
+#endif
 static wifi_ps_type_t un_saved_ps;
 static bool un_power_held;
 static bool un_power_begin(void) {
@@ -89,6 +111,7 @@ static bool un_power_begin(void) {
     un_power_held=true;return true;
 }
 static bool un_power_end(void) {
+    un_retry_set(false); /* Every way out of a match ends here. */
     if(!un_power_held)return true;
     if(esp_wifi_set_ps(un_saved_ps)!=ESP_OK)return false;
     un_sleep_release();un_power_held=false;return true;
@@ -292,7 +315,8 @@ uint8_t ue_start(const uint8_t p[19],uint32_t now) {
         if(rc<0){uc_restart(&un_client);return UE_BACKEND;}
         if(rc==0 && !uc_ticket(&un_client,tkt,now)){uc_restart(&un_client);return UE_BACKEND;}
         un_score_mode=false;un_cancelling=0;ug_reset(&un_game);un_inject_pos=0;un_inject_count=0;
-        un_capture=un_ticket_pending=false;un_peer_query_at=now;un_peer_query=0;return 0;
+        un_capture=un_ticket_pending=false;un_peer_query_at=now;un_peer_query=0;
+        un_retry_set(true);return 0;
     }
 #endif
     if(!un_transparent || (un_capture && !un_score_mode) || un_control_used || un_inject_count || un_client.state!=UC_IDLE)return UE_NOT_READY;
@@ -304,7 +328,8 @@ uint8_t ue_start(const uint8_t p[19],uint32_t now) {
     memcpy(un_open_req,un_inject,25);
     un_score_mode=false;un_cancelling=0;ug_reset(&un_game);un_inject_pos=0;un_inject_count=25;
     un_open_sent_at=now;un_open_retries=0;
-    un_capture=un_ticket_pending=true;un_peer_query_at=now;un_peer_query=0;return 0;
+    un_capture=un_ticket_pending=true;un_peer_query_at=now;un_peer_query=0;
+    un_retry_set(true);return 0;
 }
 static uint8_t un_net_extension(uint8_t type,const uint8_t *p,uint8_t n) {
     if(!un_client_ready())return 0;
