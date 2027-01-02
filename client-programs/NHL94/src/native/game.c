@@ -20,6 +20,9 @@ uint8_t native_stoppage,native_sfx_cue,native_sfx_organ;
 uint8_t native_so_home[8],native_so_away[8],native_so_round,native_so_turn;
 uint8_t native_goal_flags,native_goal_scorer,native_goal_a1,native_goal_a2;
 uint8_t native_inj_flags,native_inj_num,native_series_w[2];
+uint8_t native_edit_line,native_edit_slot,native_intermission;
+uint16_t native_interm_timer;
+uint8_t native_cup_mode,native_cup_round,native_cup_user,native_cup_teams[16];
 uint8_t native_pen_count,native_pen_codes[32],native_pen_players[32],native_pen_numbers[32],native_pen_terms[32];
 uint16_t native_pen_mark;
 extern uint8_t native_period_pending;
@@ -65,6 +68,53 @@ static uint8_t native_jersey_num(unsigned side,unsigned player){
     }
     return 255;
 }
+static const uint8_t native_slot_off[5]={3,4,5,1,2}; /* LW, C, RW, LD, RD */
+static void native_cup_init(uint8_t user,uint32_t seed){
+    native_cup_mode=1;native_cup_round=0;native_cup_user=user<28?user:11;
+    uint8_t pool[26],n=0;
+    for(uint8_t t=0;t<26;t++)if(t!=native_cup_user)pool[n++]=t;
+    uint32_t s=seed?seed:1;
+    native_cup_teams[0]=native_cup_user;
+    for(uint8_t i=1;i<16;i++){
+        s=s*1664525u+1013904223u;
+        uint8_t pick=(uint8_t)((s>>16)%n);
+        native_cup_teams[i]=pool[pick];
+        pool[pick]=pool[--n];
+    }
+}
+static void native_cup_advance(uint32_t seed){
+    if(native_cup_round>=3){native_cup_init(native_cup_user,seed);return;}
+    native_cup_round++;
+    uint8_t rem=(uint8_t)(16>>native_cup_round);
+    uint32_t s=seed^((uint32_t)native_cup_round*2654435761u);
+    native_cup_teams[0]=native_cup_user;
+    for(uint8_t i=1;i<rem;i++){
+        s=s*1664525u+1013904223u;
+        native_cup_teams[i]=native_cup_teams[i*2+((s>>24)&1)];
+    }
+}
+static void native_edit_cycle(uint16_t a2,uint8_t line,uint8_t slot,int dir){
+    if(line>=7||slot>=5)return;
+    uint16_t gc=GetGoalieCount(a2),pc=GetPlayerCount(a2);
+    if(pc<=gc)return;
+    uint16_t base=(uint16_t)((uint16_t)GetTeamLines(a2)+(uint16_t)line*8);
+    uint8_t off=native_slot_off[slot],cur=m8(base+off);
+    uint16_t skaters=pc-gc;
+    uint16_t idx=(cur>gc&&cur<=pc)?(uint16_t)(cur-gc-1):0;
+    uint8_t chosen=cur;
+    for(uint16_t step=0;step<skaters;step++){
+        idx=(uint16_t)((idx+skaters+(dir<0?skaters-1:1))%skaters);
+        uint8_t cand=(uint8_t)(gc+1+idx);
+        uint16_t st=r16(RAM_OFF_tmpdst+(uint16_t)((a2?0x34:0)+(uint16_t)((cand-1)<<1)));
+        if(st!=rosterNone){chosen=cand;break;}
+    }
+    if(chosen==cur||!chosen)return;
+    for(uint8_t k=0;k<5;k++){
+        if(k!=slot&&m8(base+native_slot_off[k])==chosen){w8((uint16_t)(base+native_slot_off[k]),cur);break;}
+    }
+    w8((uint16_t)(base+off),chosen);
+    setpersonel(a2);
+}
 static void native_init_shooters(uint16_t a2){
     uint8_t *dst=a2?native_so_away:native_so_home;
     uint32_t bank=SYM_TeamList&0xff0000;
@@ -100,12 +150,16 @@ static void native_reset(uint32_t seed){
     memset(&g,0,sizeof(g));cf=0;
     native_ticks=0;native_field_phase=0;native_sim_fields=0;native_wait_fields=0;native_stream_left=0;native_pause_state=0;native_finished=native_period_pending=0;native_start_block=15;native_stoppage=0;native_sfx_cue=0;native_sfx_organ=0;native_pen_count=0;
     native_goal_flags=0;native_goal_scorer=native_goal_a1=native_goal_a2=255;native_inj_flags=0;native_inj_num=255;
-    if(host_input[8]==1){native_series_w[0]=native_series_w[1]=0;}
+    native_edit_line=0;native_edit_slot=0;native_intermission=0;native_interm_timer=0;
+    if(host_input[8]==1){
+        native_series_w[0]=native_series_w[1]=0;native_cup_mode=0;native_cup_round=0;
+        if(host_input[25]&NHL_FEATURE_CUP)native_cup_init(host_input[18]<28?host_input[18]:11,seed);
+    }
     memset(native_so_home,0,sizeof(native_so_home));memset(native_so_away,0,sizeof(native_so_away));native_so_round=0;native_so_turn=0;
     native_humans=host_input[9]&15;if(!native_humans)native_humans=1;
     g.seed[0]=seed;g.seed[1]=seed>>16;
-    g.HomeTeam=host_input[18]<28?host_input[18]:11;
-    g.VisTeam[0]=host_input[19]<28?host_input[19]:10;
+    g.HomeTeam=native_cup_mode?native_cup_user:(host_input[18]<28?host_input[18]:11);
+    g.VisTeam[0]=native_cup_mode?native_cup_teams[1]:(host_input[19]<28?host_input[19]:10);
     g.Optperlen=host_input[20]<3?host_input[20]:0;
     g.OptPen=host_input[21]<3?host_input[21]:1;
     g.OptLine=host_input[22]<3?host_input[22]:0;
@@ -126,6 +180,10 @@ static void native_reset(uint32_t seed){
         native_init_shooters(0);native_init_shooters(2);
         native_so_round=1;native_so_turn=1;
         native_shootout_turn(2);
+    }else if(native_cup_mode){
+        g.OptPlayMode=1;g.playoffRoundIdx=native_cup_round;g.gamenum=0;g.gsflags[0]=0;
+        g.bosgames=(native_cup_round==3)?7:0;
+        native_start_period();
     }else if(host_input[25]&NHL_FEATURE_PLAYOFF){
         if(native_series_w[0]>=4||native_series_w[1]>=4){native_series_w[0]=native_series_w[1]=0;}
         g.OptPlayMode=1;g.playoffRoundIdx=3;g.gamenum=0;g.gsflags[0]=0;
@@ -148,11 +206,14 @@ static void native_next_period(void){
     SetupTeamForIntermission();
     for(int i=0;i<16;i++)g.Xpos[i]=0;
     if(g.gsp==4){
-        if(g.OptPlayMode==1&&!native_finished&&g.tmscore[0]!=g.tmscore[1])
+        if(g.OptPlayMode==1&&!native_cup_mode&&!native_finished&&g.tmscore[0]!=g.tmscore[1])
             native_series_w[g.tmscore[0]>g.tmscore[1]?0:1]++;
         native_finished=1;return;
     }
     g.lastperiod=g.gsp;
+    if(host_input[25]&NHL_FEATURE_INTERMISSION){
+        native_intermission=1;native_interm_timer=0;g.InIntermission=1;return;
+    }
     SoundInit();
     native_start_period();
 }
@@ -167,15 +228,26 @@ static void native_pause(void){
     else if(g.pausepadidle>3)g.pausepadidle-=3;
     else {g.pausepadidle=0;g.sfpj=(uint16_t)-(int16_t)r16(RAM_OFF_cont1team+owner*2);}
     if(keys&0x1000){g.sflags&=(uint16_t)~sfpz;native_start_block|=1<<owner;g.OldVcount=g.Vcount[0];native_pause_state=0;return;}
+    if(native_pause_state==6){
+        if(keys&0x40){native_pause_state=5;return;}
+        if(keys&0x4010){native_edit_line=(uint8_t)((native_edit_line+1)%7);return;}
+        if(keys&0x20){native_edit_line=native_edit_line?(uint8_t)(native_edit_line-1):6;return;}
+        if(keys&0x800){native_edit_slot=native_edit_slot?(uint8_t)(native_edit_slot-1):4;return;}
+        if(keys&0x400){native_edit_slot=(uint8_t)((native_edit_slot+1)%5);return;}
+        if(keys&0x200){native_edit_cycle(seta2(),native_edit_line,native_edit_slot,-1);return;}
+        if(keys&0x8180){native_edit_cycle(seta2(),native_edit_line,native_edit_slot,1);return;}
+        return;
+    }
     if(keys&0x40)native_pause_state=native_pause_state?0:1;
     if(!native_pause_state)return;
-    if(keys&0x800)native_pause_state=native_pause_state==1?4:native_pause_state-1;
-    if(keys&0x400)native_pause_state=native_pause_state==4?1:native_pause_state+1;
+    if(keys&0x800)native_pause_state=native_pause_state==1?5:native_pause_state-1;
+    if(keys&0x400)native_pause_state=native_pause_state==5?1:native_pause_state+1;
     if(!(keys&0x8380))return;
     if(native_pause_state==1)ManualGoalieMenu(keys);
     else if(native_pause_state==2)PauseDefControl(keys);
     else if(native_pause_state==3)Pausemode_go(keys);
-    else if(g.gmclock&&!g.InIntermission)TimeoutMenu(keys);
+    else if(native_pause_state==4){if(g.gmclock&&!g.InIntermission)TimeoutMenu(keys);}
+    else if(keys&0x8180){native_pause_state=6;native_edit_line=(uint8_t)(g.tmline[seta2()>>1]%7);native_edit_slot=0;}
 }
 static void native_game_step(uint16_t elapsed){
     native_fieldticks(elapsed);
@@ -195,7 +267,23 @@ static void native_game_step(uint16_t elapsed){
     }
     ReadPads();
     if(native_finished){
-        for(unsigned i=0;i<4;i++)if(g.padnew1[i]&0x1000){native_reset((uint32_t)g.seed[0]|(uint32_t)g.seed[1]<<16);return;}
+        for(unsigned i=0;i<4;i++)if(g.padnew1[i]&0x1000){
+            uint32_t sd=(uint32_t)g.seed[0]|((uint32_t)g.seed[1]<<16);
+            if(native_cup_mode){
+                if(g.tmscore[0]>g.tmscore[1]&&native_cup_round<3)native_cup_advance(sd);
+                else native_cup_init(native_cup_user,sd);
+            }
+            native_reset(sd);return;
+        }
+        return;
+    }
+    if(native_intermission){
+        native_interm_timer++;
+        int skip=(native_interm_timer>=180);
+        if(native_interm_timer>=15){
+            for(unsigned i=0;i<4;i++)if(g.padnew1[i]&0x1000){skip=1;native_start_block|=(uint8_t)(1<<i);}
+        }
+        if(skip){native_intermission=0;native_interm_timer=0;g.InIntermission=0;SoundInit();native_start_period();}
         return;
     }
     if(g.sflags&sfpz){native_pause();return;}
@@ -402,7 +490,7 @@ static void native_three_stars(void){
 }
 static void native_publish(void){
     memset(snapshot,0,sizeof(snapshot));snapshot[0]=78;snapshot[1]=host_input[24];
-    snapshot[2]=((g.sflags&sfpz)?1:0)|(native_pause_state?8:0)|((g.sflags&0x100)?2:0)|(native_finished?4:0)|(g.shootoutmode?16:0)|(g.OptPlayMode==1?32:0);snapshot[3]=native_humans;
+    snapshot[2]=((g.sflags&sfpz)?1:0)|(native_pause_state?8:0)|((g.sflags&0x100)?2:0)|(native_finished?4:0)|(g.shootoutmode?16:0)|(g.OptPlayMode==1?32:0)|(native_intermission?64:0)|(native_cup_mode?128:0);snapshot[3]=native_humans;
     native_snapshot_word(4,(uint16_t)g.Vpos);snapshot[6]=g.tmscore[0];snapshot[7]=g.tmscore[1];
     snapshot[8]=g.shootoutmode?(native_so_round<10?native_so_round:9):(g.gsp<4?g.gsp+1:g.lastperiod+1);native_snapshot_word(9,g.gameclock[0]);snapshot[11]=(g.puckc&0x8000)?255:g.puckc/2;
     for(unsigned o=0;o<12;o++){
@@ -415,8 +503,35 @@ static void native_publish(void){
     for(unsigned s=0;s<4;s++)snapshot[62+s]=g.c1playernum[s]<24?g.c1playernum[s]/2:255;
     native_presentation();
     if(native_finished){
-        snapshot[14]=native_series_w[0];snapshot[18]=native_series_w[1];
+        snapshot[14]=native_cup_mode?native_cup_round:native_series_w[0];
+        snapshot[18]=native_cup_mode?native_cup_teams[1]:native_series_w[1];
         if(!g.shootoutmode)native_three_stars();
+    }else if(native_pause_state==6){
+        uint16_t a2=seta2();unsigned side=a2>>1;
+        uint16_t base=(uint16_t)((uint16_t)GetTeamLines(a2)+(uint16_t)native_edit_line*8);
+        snapshot[14]=5;snapshot[18]=(uint8_t)((side<<7)|(native_edit_line&7));snapshot[22]=native_edit_slot;
+        for(unsigned k=0;k<5;k++){
+            uint8_t p1=m8(base+native_slot_off[k]);
+            snapshot[26+k*4]=(p1>0&&p1<=26)?native_jersey_num(side,p1-1):255;
+        }
+        uint8_t sp=m8(base+native_slot_off[native_edit_slot]);
+        snapshot[46]=snapshot[50]=snapshot[54]=0;
+        if(sp>0&&sp<=26){
+            uint32_t bank=SYM_TeamList&0xff0000;uint16_t rec=(uint16_t)(g.tmdata[side]+m16(bank|g.tmdata[side]));
+            for(unsigned n=0;n<(unsigned)(sp-1);n++){
+                uint16_t len=m16(bank|rec);if(len==2||len<2||len>64)break;
+                uint32_t sum=(uint32_t)rec+len;rec=(uint16_t)(sum+8+(sum>>16));
+            }
+            uint16_t len=m16(bank|rec);
+            if(len>=2&&len<=64){
+                uint16_t q=(uint16_t)(rec+len);
+                uint8_t spd=m8(bank|(uint16_t)(q+2))&7,sht=(m8(bank|(uint16_t)(q+3))>>4)&7;
+                uint8_t chk=m8(bank|(uint16_t)(q+5))&7,pas=m8(bank|(uint16_t)(q+6))&7;
+                snapshot[46]=(uint8_t)((spd<<4)|sht);snapshot[50]=(uint8_t)((chk<<4)|pas);
+            }
+            uint16_t en=g.tmpde[(side?26:0)+(sp-1)];
+            snapshot[54]=(uint8_t)(en>=0x1000?100:((uint32_t)en*100u)>>12);
+        }
     }else if(native_pause_state){
         unsigned team=seta2()/2;snapshot[14]=native_pause_state-1;
         snapshot[18]=team?g.goaliemode2:g.goaliemode1;snapshot[22]=g.defcontrol[team];
@@ -434,7 +549,13 @@ static void native_publish(void){
         hash=(hash^native_so_round)*16777619u;
         hash=(hash^native_so_turn)*16777619u;
         hash=(hash^native_series_w[0])*16777619u;
-        hash=(hash^native_series_w[1])*16777619u;native_checkpoint=hash;
+        hash=(hash^native_series_w[1])*16777619u;
+        hash=(hash^native_edit_line)*16777619u;
+        hash=(hash^native_edit_slot)*16777619u;
+        hash=(hash^native_intermission)*16777619u;
+        hash=(hash^native_interm_timer)*16777619u;
+        hash=(hash^native_cup_mode)*16777619u;
+        hash=(hash^native_cup_round)*16777619u;native_checkpoint=hash;
     }
     for(unsigned i=0;i<4;i++)snapshot[68+i]=native_checkpoint>>(i*8);
     native_team_stats(0);native_team_stats(1);native_roster_stats();native_snapshot_word(256,(uint16_t)g.Hpos);

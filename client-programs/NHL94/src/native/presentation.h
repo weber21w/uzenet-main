@@ -2,6 +2,8 @@
 #define NHL_FEATURE_ICON_PASS 1
 #define NHL_FEATURE_SHOOTOUT 2
 #define NHL_FEATURE_PLAYOFF 4
+#define NHL_FEATURE_CUP 8
+#define NHL_FEATURE_INTERMISSION 16
 /* The legacy atlas-byte slots are unused by the native pose renderer.
  * Reuse them for live presentation without enlarging the 120-byte packet.
  * Pause settings retain their existing overrides in these slots. */

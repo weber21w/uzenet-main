@@ -36,8 +36,8 @@ def font(out):
 
 def rink_blocks(out, rink):
     image=bytearray();index=[];unique={}
-    for at in range(0,len(rink),32):
-        block=rink[at:at+32];solid=len(set(block))==1
+    for at in range(0,len(rink),16):
+        block=rink[at:at+16];solid=len(set(block))==1
         if block not in unique:
             unique[block]=len(image)|(0x8000 if solid else 0)
             image.extend(block[:1] if solid else block)
@@ -46,7 +46,7 @@ def rink_blocks(out, rink):
     check=bytearray()
     for tag in index:
         at=tag&0x7fff
-        check.extend(bytes([image[at]])*32 if tag&0x8000 else image[at:at+32])
+        check.extend(bytes([image[at]])*16 if tag&0x8000 else image[at:at+16])
     assert check==rink
     (out/'rink_blocks.h').write_text('#pragma once\n#include <avr/pgmspace.h>\nstatic const uint16_t rink_blocks[] PROGMEM={'+','.join(map(str,index))+'};\nstatic const uint8_t rink_bytes[] PROGMEM={'+','.join(map(str,image))+'};\n')
     return len(image)+len(index)*2
@@ -111,7 +111,7 @@ def main():
     objects=[]
     for i,s in enumerate(sources):
         obj=out/f'{i}-{s.stem}.o';objects.append(obj)
-        extra=['-x','assembler-with-cpp'] if s.suffix.lower()=='.s' else (['-std=gnu99','-Wall','-Wextra'] if s.name=='main.c' else ['-std=gnu99','-Wall','-Wextra','-mcall-prologues'])
+        extra=['-x','assembler-with-cpp'] if s.suffix.lower()=='.s' else ['-std=gnu99','-Wall','-Wextra']
         run(['avr-gcc',*flags,*extra,'-MMD','-MF',out/f'{i}-{s.stem}.d','-c',s,'-o',obj])
     elf=out/'NHL94.elf';run(['avr-gcc','-mmcu=atmega644','-Wl,--gc-sections,-Map='+str(out/'NHL94.map'),*objects,'-o',elf])
     symbols={line.split()[2]:int(line.split()[0],16) for line in run(['avr-nm','--defined-only',elf]).splitlines() if len(line.split())==3}

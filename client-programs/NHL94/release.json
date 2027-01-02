@@ -1,17 +1,17 @@
 {
-  "build": 48,
+  "build": 50,
   "room_rom_id": "NH94UZ02",
-  "native_compatibility": 3260511604,
+  "native_compatibility": 1187711077,
   "cartridge": {
     "file": "NHL94.UZE",
     "bytes": 469688,
-    "sha256": "a410e5c7a95960f8c822f751b14b15ca7e80074b6f667ff7697db7ffb1cadfee",
+    "sha256": "de147d49f1a2d8564043927521fbb4b756974d0579264c145dbcf8a261a8d4c3",
     "runtime_sd_files": [
       "NHL94.UZE"
     ]
   },
   "browser": "https://uzenet.us/try/nhl94/",
-  "browser_runtime": "nhl94-build48-88cd6397abc4",
+  "browser_runtime": "nhl94-build50-4d5c41f2293b",
   "source_archive": "https://uzenet.us/try/nhl94/source.zip",
   "physical_hardware_tested": false,
   "original_gameplay_parity_certified": false

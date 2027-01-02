@@ -143,7 +143,7 @@ def main():
         assert val('nhl_ready') == 1 and val('nhl_error') == 0, (val('nhl_ready'), val('nhl_error'))
 
         inp = list(read('input'))
-        assert inp[18:24] == [6, 4, 1, 2, 0, 1] and inp[25] == 0, ('unexpected input config', inp[18:26])
+        assert inp[18:24] == [6, 4, 1, 2, 0, 1] and (inp[25] & 1) == 0 and (inp[25] & 16) == 16, ('unexpected input config', inp[18:26])
         raw = read('nhl_snapshot')
         idx = val('nhl_latest')
         snap0 = raw[idx * 280:(idx + 1) * 280]
@@ -196,7 +196,7 @@ def main():
             home_team=snap0[270],
             away_team=snap0[271],
             starting_clock_sec=clock0,
-            input_config=dict(home=inp[18], away=inp[19], perlen=inp[20], pen=inp[21], line=inp[22], goalie=inp[23], icon_pass=inp[25]),
+            input_config=dict(home=inp[18], away=inp[19], perlen=inp[20], pen=inp[21], line=inp[22], goalie=inp[23], icon_pass=inp[25] & 1),
             menu_sfx_seen=menu_sfx_seen,
             audio_mute_verified=True,
             gameplay_cues_seen=sorted(cues_seen),

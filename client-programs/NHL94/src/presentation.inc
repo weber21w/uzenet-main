@@ -6,7 +6,7 @@ static const char *ui_banner;
 static uint8_t ui_pen_count,ui_lc;
 /* Penalty, goal, injury and line-change text reuse lines[] while live. */
 static uint8_t old_shadow_x[2],old_shadow_y[2],old_face_x[2],old_call[2];
-static uint8_t ui_live(void){return nhl_scene==1&&!(copy[2]&5);}
+static uint8_t ui_live(void){return nhl_scene==1&&!(copy[2]&69);}
 static uint8_t ui_color(uint8_t seat){return flash_phase?2:(seat==0?4:seat==1?9:seat==2?15:3);}
 static void ui_glyph(char c,int x,int y,int top,uint8_t color){
     if(y<top||y>=top+5)return;
@@ -44,7 +44,7 @@ static const char *ui_pen_name(uint8_t code){
     }
 }
 static const char lc_names[7][4] PROGMEM={"SC1","SC2","CHK","PP1","PP2","PK1","PK2"};
-static void ui_prepare(void){
+static __attribute__((noinline)) void ui_prepare(void){
     ui_active=ui_live();ui_shadow_on=ui_shadow();ui_face_now=ui_face();ui_banner=ui_call();ui_icons=0;
     ui_pen_count=0;ui_lc=0;
     if(ui_active&&(copy[VIEW_FLAGS]&VIEW_PENALTIES)){
