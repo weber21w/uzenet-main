@@ -40,6 +40,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Test the release publisher
+        run: python3 client-programs/test_ci_publish_release.py
       - id: pick
         name: Detect client programs to rebuild
         env:
@@ -74,7 +76,7 @@ jobs:
     if: needs.detect.outputs.has_targets == 'true'
     # The AVR-GCC 16.1 build needs glibc 2.36; Ubuntu 22.04 has 2.35.
     runs-on: ${{ matrix.program == 'FrogFeast' && 'ubuntu-24.04' || 'ubuntu-22.04' }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: write
     strategy:
@@ -160,9 +162,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          head=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
+          pub="$GITHUB_WORKSPACE/client-programs/ci_publish_release.py"
+          head=$(python3 "$pub" read "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
           if [[ "$head" != "$SOURCE_COMMIT" ]]; then
-            if gh api "repos/$GH_REPO/compare/$SOURCE_COMMIT...$head" --jq '.files[].filename' | grep -Eq "^(client-programs/${{ matrix.program }}/|custom-firmware/|uzenet-uzebox-client/|\.github/workflows/client-programs-uze\.yml$|client-programs/ci-uze-manifest\.json$|client-programs/ci_build_uze\.py$)"; then
+            # Read first, then search: a failed read must not look like "no newer change".
+            changed=$(python3 "$pub" read "repos/$GH_REPO/compare/$SOURCE_COMMIT...$head" --jq '.files[].filename')
+            if grep -Eq "^(client-programs/${{ matrix.program }}/|custom-firmware/|uzenet-uzebox-client/|\.github/workflows/client-programs-uze\.yml$|client-programs/ci-uze-manifest\.json$|client-programs/ci_build_uze\.py$)" <<<"$changed"; then
               echo "A newer push superseded ${{ matrix.program }}."
               exit 0
             fi
@@ -196,16 +201,6 @@ jobs:
           asset=$(cat asset.txt)
           title=$(cat title.txt)
           url=$(cat url.txt)
-          if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
-            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$tag" -f sha="$SOURCE_COMMIT" -F force=true >/dev/null
-          else
-            gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SOURCE_COMMIT" >/dev/null
-          fi
-          if gh release view "$tag" --json id >/dev/null 2>&1; then
-            gh release upload "$tag" "$asset" SHA256SUMS.txt build.json --clobber
-            gh release edit "$tag" --title "$title" --notes-file notes.md --latest=false
-          else
-            gh release create "$tag" "$asset" SHA256SUMS.txt build.json --verify-tag \
-              --title "$title" --notes-file notes.md --prerelease --latest=false
-          fi
+          python3 "$pub" publish --tag "$tag" --title "$title" \
+            --notes-file notes.md --prerelease "$asset" SHA256SUMS.txt build.json
           echo "- **${{ matrix.program }}**: [Download $asset]($url)" >> "$GITHUB_STEP_SUMMARY"
