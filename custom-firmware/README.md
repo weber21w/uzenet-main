@@ -68,6 +68,25 @@ still varied1.04..14.555s. The separate O2 experiment was slower and is rejected
 See [the startup investigation](../build/radio-startup-phases-20261123/results.json).
 
 
+### Fewer Wi-Fi tries during a match (2027-01-01)
+
+The closed Wi-Fi library sends an unanswered frame up to 32 times, or for about
+one second, and holds back everything behind it. Game packets repeat recent
+history, so a fresh packet is worth more than a late one. From `UE_START` until
+the match ends, fails or is cancelled, the limit is now 8
+(`CONFIG_UN_MATCH_RETRY_LIMIT`). Then it returns to 32. BL6, the coprocessor and
+ordinary AT traffic keep 32 throughout.
+
+- **Turn it off:** `build_firmware.py --match-retry-limit 0`. Other values are
+  5 to 32. Keep it above 6, because the library only lowers the link rate after
+  frames that needed six or more retries.
+- **Two counters:** the library counts tries with and without RTS separately, so
+  one frame can get more than 8 tries in total.
+- **Side effect:** TCP sent during a match also gets fewer tries, and then
+  relies on TCP's own retransmission.
+- **Not measured yet:** compare lag spikes on a weak signal with the setting on
+  and off. Host tests cover only when the limit changes.
+
 ### ESP8266 global network defaults (2026-11-23)
 
 The ESP8266 builder now selects `CONFIG_UN_LOW_LATENCY`: new outgoing and
