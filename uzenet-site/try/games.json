@@ -1,0 +1,17 @@
+{
+  "emulator": "auto",
+  "fallbackEmulator": "cuzebox-coproc-20261223c.js?v=1",
+  "games": {
+    "punchout": {
+      "title": "Mike Tyson's Punch-Out!!",
+      "subtitle": "Uzebox 128K SPI RAM · 60 FPS",
+      "rom": "roms/PUNCHOUT.UZE",
+      "filename": "PUNCHOUT.UZE",
+      "poster": "posters/punchout.png",
+      "size": "16.7 MB",
+      "controls": "Arrows: Move / Dodge / Guard · Q / A: Left / Right Punch · Enter: Start / Star · Tab: Select · Gamepad supported",
+      "repo": "https://github.com/weber21w/uzebox-punchout",
+      "download": "https://github.com/weber21w/uzebox-punchout/releases/latest/download/PUNCHOUT.UZE"
+    }
+  }
+}

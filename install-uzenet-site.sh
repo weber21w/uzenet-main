@@ -84,7 +84,7 @@ fi
 
 echo "Deploying repo to $DEPLOY_ROOT ..."
 sudo mkdir -p "$DEPLOY_SITE" "$DEPLOY_API"
-sudo rsync -a --delete "$SITE_DIR/" "$DEPLOY_SITE/"
+sudo rsync -a --delete --exclude /try/roms/ "$SITE_DIR/" "$DEPLOY_SITE/"
 sudo rsync -a --delete "$API_DIR/" "$DEPLOY_API/"
 
 # Permissions:
@@ -131,6 +131,20 @@ sudo tee /etc/caddy/Caddyfile >/dev/null <<EOF
 $DOMAIN {
 
 	encode zstd gzip
+
+	@embed {
+		path /try/embed.html
+	}
+	@not_embed {
+		not path /try/embed.html
+	}
+	header @not_embed {
+		X-Frame-Options "DENY"
+		Content-Security-Policy "frame-ancestors 'none'"
+	}
+	header @embed {
+		Content-Security-Policy "frame-ancestors 'self' https://uzebox.org https://www.uzebox.org http://uzebox.org http://www.uzebox.org"
+	}
 
 	# API (Flask/Gunicorn)
 	handle /api/* {

@@ -37,7 +37,7 @@ fi
 
 echo "[${SERVICE_NAME}] Deploying static site to ${DEPLOY_SITE}..."
 mkdir -p "${DEPLOY_SITE}"
-rsync -a --delete "${REPO_ROOT}/uzenet-site/" "${DEPLOY_SITE}/"
+rsync -a --delete --exclude /try/roms/ "${REPO_ROOT}/uzenet-site/" "${DEPLOY_SITE}/"
 chmod -R a+rX "${DEPLOY_SITE}"
 
 echo "[${SERVICE_NAME}] Writing /etc/caddy/Caddyfile..."
@@ -50,6 +50,20 @@ cat >/etc/caddy/Caddyfile <<EOF
 ${DOMAIN} {
 
 	encode zstd gzip
+
+	@embed {
+		path /try/embed.html
+	}
+	@not_embed {
+		not path /try/embed.html
+	}
+	header @not_embed {
+		X-Frame-Options "DENY"
+		Content-Security-Policy "frame-ancestors 'none'"
+	}
+	header @embed {
+		Content-Security-Policy "frame-ancestors 'self' https://uzebox.org https://www.uzebox.org http://uzebox.org http://www.uzebox.org"
+	}
 
 	handle /api/* {
 		reverse_proxy 127.0.0.1:5000

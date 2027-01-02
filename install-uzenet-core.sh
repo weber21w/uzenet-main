@@ -411,7 +411,7 @@ rsync -a --delete --exclude tests --exclude __pycache__ \
 install -m 0644 "$SCRIPT_DIR/uzenet-common/uzenet_preferences.py" /opt/uzenet/uzenet-api/uzenet_preferences.py
 rsync -a --delete --exclude tests --exclude __pycache__ \
 	"$SCRIPT_DIR/uzenet-score/" /opt/uzenet/uzenet-score/
-rsync -a --delete --exclude test_registration_ui.py \
+rsync -a --delete --exclude test_registration_ui.py --exclude /try/roms/ \
 	"$SCRIPT_DIR/uzenet-site/" /opt/uzenet/uzenet-site/
 chown -R root:root /opt/uzenet/uzenet-api /opt/uzenet/uzenet-score /opt/uzenet/uzenet-site
 find /opt/uzenet/uzenet-api /opt/uzenet/uzenet-score /opt/uzenet/uzenet-site -type d -exec chmod 0755 {} +
@@ -548,10 +548,22 @@ https://$DOMAIN {
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
 		Referrer-Policy "same-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		Cache-Control "no-cache, must-revalidate"
+	}
+	@embed {
+		path /try/embed.html
+	}
+	@not_embed {
+		not path /try/embed.html
+	}
+	header @not_embed {
+		X-Frame-Options "DENY"
+		Content-Security-Policy "frame-ancestors 'none'"
+	}
+	header @embed {
+		Content-Security-Policy "frame-ancestors 'self' https://uzebox.org https://www.uzebox.org http://uzebox.org http://www.uzebox.org"
 	}
 	handle /api/* {
 		reverse_proxy 127.0.0.1:5000

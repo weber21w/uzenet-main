@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play Uzebox — CUzeboxEX</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #111; color: #f0f0f0;
+    font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    overflow: hidden;
+  }
+  #stage {
+    position: relative; width: 100%; height: 100%;
+    display: flex; flex-direction: column; background: #000;
+  }
+  /* Top toolbar (shown once playing) */
+  #bar {
+    display: none; align-items: center; gap: 6px;
+    height: 36px; padding: 0 8px;
+    background: #191b1f; border-bottom: 1px solid #2b2f37;
+    flex: 0 0 36px; user-select: none;
+  }
+  #bar.active { display: flex; }
+  #barTitle {
+    font-weight: 600; font-size: 13px; color: #e8ecf2;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    margin-right: auto;
+  }
+  #bar button, #bar a.btn {
+    appearance: none; border: 1px solid #39404d; background: #262a33;
+    color: #e8ecf2; font: 12px/1 system-ui, sans-serif;
+    padding: 5px 8px; border-radius: 4px; cursor: pointer;
+    text-decoration: none; white-space: nowrap;
+  }
+  #bar button:hover, #bar a.btn:hover { background: #333946; }
+  #bar button:disabled { opacity: 0.45; cursor: default; }
+
+  /* Canvas container */
+  #viewport {
+    position: relative; flex: 1 1 auto; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: #000; overflow: hidden;
+  }
+  #canvas {
+    display: block; max-width: 100%; max-height: 100%;
+    width: auto; height: auto;
+    image-rendering: pixelated; outline: none;
+  }
+  #stage:fullscreen #viewport { background: #000; }
+  #stage:fullscreen #canvas {
+    width: min(100vw, calc((100vh - 36px) * var(--canvas-aspect, 1.3333)));
+    height: auto; max-height: calc(100vh - 36px);
+  }
+
+  /* Click-to-play poster overlay (zero WASM/ROM download until clicked) */
+  #splash {
+    position: absolute; inset: 0; z-index: 5;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 20px; text-align: center;
+    background: #111;
+  }
+  #splash.hidden { display: none; }
+  #posterBg {
+    position: absolute; inset: 0; z-index: 0;
+    background-position: center; background-size: contain;
+    background-repeat: no-repeat;
+    image-rendering: pixelated;
+    filter: brightness(0.42) saturate(1.1);
+  }
+  #splashInner {
+    position: relative; z-index: 1;
+    max-width: 520px; width: 100%;
+    background: rgba(14, 16, 20, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px; padding: 20px 22px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  }
+  #gameTitle { margin: 0 0 4px; font-size: 21px; font-weight: 700; color: #fff; }
+  #gameSub { margin: 0 0 16px; font-size: 13px; color: #b9c3d4; }
+  #playBtn {
+    appearance: none; border: 0; border-radius: 8px;
+    padding: 12px 24px; font: 700 15px/1.2 system-ui, sans-serif;
+    background: #2c8a47; color: #fff; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    transition: background 0.12s ease, transform 0.08s ease;
+  }
+  #playBtn:hover:not(:disabled) { background: #35a255; }
+  #playBtn:active:not(:disabled) { transform: translateY(1px); }
+  #playBtn:disabled { background: #3d4450; color: #b8bec8; cursor: wait; }
+  #progressWrap {
+    display: none; margin: 14px auto 0; max-width: 360px;
+  }
+  #progressWrap.active { display: block; }
+  #progressTrack {
+    width: 100%; height: 8px; border-radius: 4px;
+    background: #252932; overflow: hidden; margin-bottom: 6px;
+  }
+  #progressFill {
+    height: 100%; width: 0%; background: #3eb561;
+    transition: width 0.08s linear;
+  }
+  #statusText { font-size: 12px; color: #cfd7e3; min-height: 1.4em; }
+  #controlsHint {
+    margin: 14px 0 0; font-size: 12px; color: #b5bfd0; line-height: 1.45;
+  }
+  #splashLinks {
+    margin-top: 12px; font-size: 12px; color: #95a2b8;
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+  }
+  #splashLinks a { color: #8fd0ff; text-decoration: none; }
+  #splashLinks a:hover { text-decoration: underline; }
+
+  /* Controls help drawer over canvas */
+  #helpBanner {
+    display: none; position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 4;
+    background: rgba(18, 20, 26, 0.92); border: 1px solid #384050;
+    border-radius: 6px; padding: 8px 12px; font-size: 12px; color: #dde4f0;
+    text-align: center;
+  }
+  #helpBanner.open { display: block; }
+
+  /* Game picker when ?game= is absent */
+  #picker {
+    display: none; flex-direction: column; gap: 8px; margin-top: 12px; text-align: left;
+  }
+  #picker.active { display: flex; }
+  #picker a {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 12px; border-radius: 6px;
+    background: #222630; border: 1px solid #333948;
+    color: #fff; text-decoration: none; font-weight: 600;
+  }
+  #picker a:hover { background: #2c3240; }
+  #picker span { font-weight: 400; font-size: 12px; color: #aeb8c9; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bar">
+    <span id="barTitle">CUzeboxEX</span>
+    <button id="audioBtn" type="button" disabled>Audio</button>
+    <button id="resetBtn" type="button" disabled>Reset</button>
+    <button id="helpBtn" type="button">Controls</button>
+    <button id="fsBtn" type="button">Fullscreen</button>
+    <a id="popBtn" class="btn" href="#" target="_blank" rel="noopener" title="Open in full tab">&#x2197;</a>
+  </div>
+  <div id="viewport">
+    <canvas id="canvas" width="640" height="480" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+    <div id="helpBanner"></div>
+    <div id="splash">
+      <div id="posterBg"></div>
+      <div id="splashInner">
+        <h1 id="gameTitle">Loading…</h1>
+        <p id="gameSub"></p>
+        <button id="playBtn" type="button" disabled>▶ Play in Browser</button>
+        <div id="progressWrap">
+          <div id="progressTrack"><div id="progressFill"></div></div>
+          <div id="statusText" role="status"></div>
+        </div>
+        <div id="picker"></div>
+        <p id="controlsHint"></p>
+        <div id="splashLinks"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  'use strict';
+
+  const params = new URLSearchParams(location.search);
+  const rawSlug = (params.get('game') || params.get('rom') || '').trim();
+  const slug = /^[A-Za-z0-9_-]{1,48}$/.test(rawSlug) ? rawSlug : '';
+  const autoStart = params.get('autoplay') === '1';
+
+  const $ = id => document.getElementById(id);
+  const stage = $('stage');
+  const bar = $('bar');
+  const barTitle = $('barTitle');
+  const audioBtn = $('audioBtn');
+  const resetBtn = $('resetBtn');
+  const helpBtn = $('helpBtn');
+  const fsBtn = $('fsBtn');
+  const popBtn = $('popBtn');
+  const canvas = $('canvas');
+  const helpBanner = $('helpBanner');
+  const splash = $('splash');
+  const posterBg = $('posterBg');
+  const gameTitle = $('gameTitle');
+  const gameSub = $('gameSub');
+  const playBtn = $('playBtn');
+  const progressWrap = $('progressWrap');
+  const progressFill = $('progressFill');
+  const statusText = $('statusText');
+  const controlsHint = $('controlsHint');
+  const splashLinks = $('splashLinks');
+  const picker = $('picker');
+
+  let manifest = null;
+  let game = null;
+  let romFsPath = '';
+  let started = false;
+  let running = false;
+
+  // Audio state (matches audio.js: mute via GainNode without pausing emulation)
+  let audioCtx = null, audioProc = null, audioGain = null, audioMuted = false;
+
+  function setProgress(pct, msg) {
+    progressWrap.classList.add('active');
+    if (pct >= 0) progressFill.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    statusText.textContent = msg;
+  }
+
+  function focusCanvas() {
+    if (running) canvas.focus({ preventScroll: true });
+  }
+
+  function updateCanvasAspect() {
+    if (canvas.width > 0 && canvas.height > 0) {
+      stage.style.setProperty('--canvas-aspect', String(canvas.width / canvas.height));
+    }
+  }
+  new MutationObserver(updateCanvasAspect).observe(canvas, { attributes: true, attributeFilter: ['width', 'height'] });
+
+  function syncAudioNode() {
+    const M = window.Module;
+    if (!M || !M.SDL2) return;
+    const ctx = M.SDL2.audioContext;
+    const proc = M.SDL2.audio && M.SDL2.audio.scriptProcessorNode;
+    if (ctx !== audioCtx) {
+      if (audioCtx) audioCtx.removeEventListener('statechange', syncAudioNode);
+      if (audioGain) try { audioGain.disconnect(); } catch (_) {}
+      audioCtx = ctx; audioProc = null; audioGain = null;
+      if (audioCtx) audioCtx.addEventListener('statechange', syncAudioNode);
+    }
+    if (audioCtx && proc && proc !== audioProc) {
+      if (audioGain) try { audioGain.disconnect(); } catch (_) {}
+      audioProc = proc;
+      audioGain = audioCtx.createGain();
+      audioGain.gain.value = audioMuted ? 0 : 1;
+      try {
+        audioProc.disconnect();
+        audioProc.connect(audioGain);
+        audioGain.connect(audioCtx.destination);
+      } catch (_) {}
+    }
+    const on = !!audioCtx && audioCtx.state === 'running' && !audioMuted;
+    audioBtn.textContent = on ? 'Mute' : 'Sound';
+    audioBtn.disabled = !audioCtx || !audioProc || audioCtx.state === 'closed';
+  }
+
+  function tryResumeAudio() {
+    syncAudioNode();
+    if (audioCtx && audioCtx.state === 'suspended' && !audioMuted) {
+      audioCtx.resume().then(syncAudioNode).catch(() => {});
+    }
+  }
+
+  audioBtn.onclick = async () => {
+    syncAudioNode();
+    if (audioBtn.disabled) return;
+    const turningOff = audioCtx.state === 'running' && !audioMuted;
+    audioMuted = turningOff;
+    if (audioGain) audioGain.gain.value = audioMuted ? 0 : 1;
+    if (!turningOff) {
+      try { await audioCtx.resume(); } catch (_) {}
+    }
+    syncAudioNode();
+    focusCanvas();
+  };
+
+  resetBtn.onclick = () => {
+    if (!running || !window.Module || !romFsPath) return;
+    window.Module.ccall('mainui_load_rom_file', 'number', ['string'], [romFsPath]);
+    focusCanvas();
+  };
+
+  helpBtn.onclick = () => {
+    helpBanner.classList.toggle('open');
+    focusCanvas();
+  };
+
+  fsBtn.onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { updateCanvasAspect(); await stage.requestFullscreen(); }
+    } catch (_) {}
+    focusCanvas();
+  };
+  document.addEventListener('fullscreenchange', () => {
+    fsBtn.textContent = document.fullscreenElement ? 'Exit FS' : 'Fullscreen';
+    focusCanvas();
+  });
+
+  // Prevent arrow keys / Space / Tab from scrolling or leaving the forum iframe while playing.
+  window.addEventListener('keydown', e => {
+    if (!running) return;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) {
+      e.preventDefault();
+    }
+    tryResumeAudio();
+  }, { passive: false });
+
+  canvas.addEventListener('pointerdown', () => {
+    focusCanvas();
+    tryResumeAudio();
+  });
+
+  // Optional UZFILES1 bundled SD installer (same format as sd-files.js).
+  function installBundledFiles(FS, bytes, directory) {
+    const base = 61952;
+    const magic = [85, 90, 70, 73, 76, 69, 83, 49];
+    if (bytes.length < base + 12 || !magic.every((b, i) => bytes[base + i] === b)) return 0;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const count = view.getUint16(base + 8, true);
+    if (!count || count > 512 || view.getUint16(base + 10, true) !== 0 ||
+        view.getUint32(405, true) !== bytes.length - base) return 0;
+    let offset = base + 12;
+    for (let i = 0; i < count; i++) {
+      const raw = bytes.subarray(offset, offset + 12);
+      const end = raw.indexOf(0);
+      const name = String.fromCharCode(...raw.subarray(0, end < 0 ? 12 : end));
+      const size = view.getUint32(offset + 12, true);
+      offset += 16;
+      if (!/^[A-Z0-9_]{1,8}\.[A-Z0-9_]{1,3}$/.test(name) || size > bytes.length - offset) return 0;
+      FS.writeFile(directory + '/' + name, bytes.subarray(offset, offset + size));
+      offset += size;
+    }
+    return count;
+  }
+
+  async function downloadRom(url, label) {
+    const resp = await fetch(url, { credentials: 'same-origin' });
+    if (!resp.ok) throw new Error('ROM download failed (HTTP ' + resp.status + ').');
+    const total = Number(resp.headers.get('content-length')) || 0;
+    if (!resp.body || !resp.body.getReader) {
+      const buf = new Uint8Array(await resp.arrayBuffer());
+      setProgress(100, 'Downloaded ' + label + '.');
+      return buf;
+    }
+    const reader = resp.body.getReader();
+    const chunks = [];
+    let received = 0, lastPct = -1;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.length;
+      if (total > 0) {
+        const pct = Math.min(99, Math.floor(received * 100 / total));
+        if (pct !== lastPct) {
+          lastPct = pct;
+          setProgress(pct, 'Downloading ' + label + ': ' + pct + '% (' + (total / 1048576).toFixed(1) + ' MB)');
+        }
+      } else {
+        setProgress(50, 'Downloading ' + label + ': ' + (received / 1048576).toFixed(1) + ' MB…');
+      }
+    }
+    const out = new Uint8Array(received);
+    let pos = 0;
+    for (const c of chunks) { out.set(c, pos); pos += c.length; }
+    if (game.sha256 && /^[0-9a-f]{64}$/i.test(game.sha256) && crypto.subtle) {
+      setProgress(99, 'Verifying ROM…');
+      const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', out)),
+        b => b.toString(16).padStart(2, '0')).join('');
+      if (digest !== game.sha256.toLowerCase()) throw new Error('ROM checksum mismatch.');
+    }
+    return out;
+  }
+
+  async function resolveEmulatorUrl() {
+    const configured = (game && game.emulator) || (manifest && manifest.emulator) || 'auto';
+    if (configured && configured !== 'auto') return configured;
+    try {
+      const resp = await fetch('index.html', { cache: 'no-cache' });
+      if (resp.ok) {
+        const html = await resp.text();
+        const m = html.match(/<script\b[^>]*\bsrc=["']?(cuzebox-[^"'\s>]+\.js(?:\?[^"'\s>]*)?)["']?/i);
+        if (m && m[1]) return m[1];
+      }
+    } catch (_) {}
+    if (manifest && manifest.fallbackEmulator) return manifest.fallbackEmulator;
+    throw new Error('Could not determine active CUzeboxEX build.');
+  }
+
+  function loadEmulator(scriptUrl) {
+    return new Promise((resolve, reject) => {
+      window.Module = {
+        canvas: canvas,
+        print: () => {},
+        printErr: console.error,
+        onAbort: reason => {
+          setProgress(0, 'Emulator aborted: ' + reason);
+          reject(new Error(String(reason)));
+        },
+        onRuntimeInitialized: () => {
+          window.Module.ready = true;
+          resolve(window.Module);
+        }
+      };
+      const s = document.createElement('script');
+      s.async = true;
+      s.src = scriptUrl;
+      s.onerror = () => reject(new Error('Could not load emulator script.'));
+      document.body.appendChild(s);
+    });
+  }
+
+  async function startGame() {
+    if (started || !game || !manifest) return;
+    started = true;
+    playBtn.disabled = true;
+    playBtn.textContent = 'Starting…';
+    setProgress(2, 'Loading CUzeboxEX emulator & ROM…');
+
+    try {
+      const [M, romBytes] = await Promise.all([
+        resolveEmulatorUrl().then(loadEmulator),
+        downloadRom(game.rom, game.filename)
+      ]);
+      setProgress(100, 'Booting ' + game.title + '…');
+
+      // Stage in pure MEMFS (/tmp/roms) so large read-only ROMs never stall IndexedDB
+      // or fail under third-party iframe storage partitioning.
+      const romDir = '/tmp/roms';
+      const safeName = (game.filename || 'GAME.UZE').replace(/[^a-zA-Z0-9_.-]/g, '_');
+      M.FS.mkdirTree(romDir);
+      installBundledFiles(M.FS, romBytes, romDir);
+      romFsPath = romDir + '/' + safeName;
+      M.FS.writeFile(romFsPath, romBytes);
+
+      const ok = M.ccall('mainui_load_rom_file', 'number', ['string'], [romFsPath]);
+      if (!ok) throw new Error('CUzeboxEX rejected ' + safeName + '.');
+
+      running = true;
+      splash.classList.add('hidden');
+      bar.classList.add('active');
+      canvas.classList.add('active');
+      resetBtn.disabled = false;
+      fsBtn.disabled = !document.fullscreenEnabled;
+      updateCanvasAspect();
+      focusCanvas();
+      tryResumeAudio();
+      setInterval(syncAudioNode, 150);
+    } catch (err) {
+      started = false;
+      playBtn.disabled = false;
+      playBtn.textContent = '▶ Retry';
+      setProgress(0, err && err.message ? err.message : 'Failed to launch game.');
+    }
+  }
+
+  async function init() {
+    try {
+      const resp = await fetch('games.json', { cache: 'no-cache' });
+      if (!resp.ok) throw new Error('Could not load games.json (HTTP ' + resp.status + ').');
+      manifest = await resp.json();
+    } catch (err) {
+      gameTitle.textContent = 'Emulator Unavailable';
+      gameSub.textContent = err.message;
+      playBtn.hidden = true;
+      return;
+    }
+
+    const games = (manifest && manifest.games) || {};
+    if (slug && Object.prototype.hasOwnProperty.call(games, slug)) {
+      game = games[slug];
+      document.title = game.title + ' — CUzeboxEX';
+      barTitle.textContent = game.title;
+      gameTitle.textContent = game.title;
+      gameSub.textContent = game.subtitle || 'Uzebox Web Emulator';
+      if (game.poster) posterBg.style.backgroundImage = 'url("' + game.poster.replace(/"/g, '%22') + '")';
+      playBtn.textContent = '▶ Play in Browser' + (game.size ? ' (' + game.size + ')' : '');
+      playBtn.disabled = false;
+      playBtn.onclick = startGame;
+
+      const hint = game.controls || 'Arrows: Move · Q/A/W/S: Y/B/X/A · Enter: Start · Tab: Select · Gamepad supported';
+      controlsHint.textContent = hint;
+      helpBanner.textContent = hint;
+
+      const popUrl = 'embed.html?game=' + encodeURIComponent(slug) + '&autoplay=1';
+      popBtn.href = popUrl;
+
+      const links = [];
+      if (window.self !== window.top) {
+        links.push('<a href="' + popUrl + '" target="_blank" rel="noopener">Open in new tab &#x2197;</a>');
+      }
+      if (game.download) {
+        links.push('<a href="' + game.download + '" target="_blank" rel="noopener">Download .UZE</a>');
+      }
+      if (game.repo) {
+        links.push('<a href="' + game.repo + '" target="_blank" rel="noopener">Source</a>');
+      }
+      splashLinks.innerHTML = links.join(' · ');
+
+      if (autoStart) startGame();
+      return;
+    }
+
+    // No matching ?game= slug: display picker of available games.
+    gameTitle.textContent = slug ? ('Unknown game "' + slug + '"') : 'Play Uzebox in Browser';
+    gameSub.textContent = 'Choose a game to load on demand:';
+    playBtn.hidden = true;
+    const keys = Object.keys(games);
+    if (!keys.length) {
+      gameSub.textContent = 'No games are configured in games.json yet.';
+      return;
+    }
+    picker.classList.add('active');
+    for (const k of keys) {
+      const g = games[k];
+      const a = document.createElement('a');
+      a.href = '?game=' + encodeURIComponent(k);
+      a.textContent = g.title;
+      const meta = document.createElement('span');
+      meta.textContent = g.size || '';
+      a.appendChild(meta);
+      picker.appendChild(a);
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
