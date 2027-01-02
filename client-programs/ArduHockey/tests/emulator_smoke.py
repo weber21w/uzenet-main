@@ -8,7 +8,7 @@ WORK=ROOT/'build/emulator'
 
 def build(online=False,features=False,audio=False,tactics=False,stats=False,rules=False):
     WORK.mkdir(parents=True,exist_ok=True)
-    makeflags=subprocess.check_output(['make','-s','SOCCER_UART_BAUD='+os.environ.get('SOCCER_UART_BAUD','57600'),'-f','Makefile','--eval=print:;@echo $(COMMON)','print'],cwd=ROOT,text=True).strip().split()
+    makeflags=subprocess.check_output(['make','-s','SOCCER_UART_BAUD='+os.environ.get('SOCCER_UART_BAUD','57600'),'--eval=print:;@echo $(COMMON)','print'],cwd=ROOT,text=True).strip().split()
     subprocess.run(['avr-g++',*makeflags,'-std=gnu++11','-Wno-invalid-offsetof','-c',str(ROOT/'tests/layout.cpp'),'-o',str(WORK/'layout.o')],cwd=ROOT,check=True)
     subprocess.run(['avr-objcopy','-O','binary','-j','.rodata.layout',str(WORK/'layout.o'),str(WORK/'layout.bin')],check=True)
     names='FRAMECOUNT GAMESTATE RENDERER MENU PEOPLE ENG_ADDR_SIZE MODE CONNECTING TEAMS TEAM_SIZE SELECTED SECOND BALL PERSON_SIZE WIDTH HEIGHT BUFFER_SIZE CAMERA CONTROLLER COOPERATIVE PERSON_X PERSON_Y INPUTS SETTINGS CONFIGURED TEAM_MASK READY MATCH MATCH_STATE TIME_STATE MATCH_TIMER OWNER LAST_OWNER VX VY VZ CHARGE MESSAGE_COUNT PERSON_STATE DIRECTION SCORE RADAR_STYLE SESSION_PLAYERS PERSON_Z ANIMATION_FRAME PRESSING COVERING RUNNER RUN_TICKS MATCH_HALF ROLL_X ROLL_Y BACKSPIN QUEUED_STATE LAST_PROGRESS WAITING_SHOWN ELECTED_TEAM ELECTED_KICKER STATS POSSESSION FLIGHT LOBBY_SELECTION ICING OFFSIDE RULE ENTRY_OWNER TOUCH BOX PENALTY_TICKS LAST_PUCK_Y'.split()
@@ -77,7 +77,9 @@ static inline int SDL_PushEvent(SDL_Event*e){return 1;}
         vendor=EMU/'third_party/uzenet'
         # Instrument private copies; never edit the shared emulator or SDK.
         (WORK/'cu_esp_uzenet.c').write_text((EMU/'cu_esp_uzenet.c').read_text())
-        net_source=(EMU/'cu_esp_uzenet_net.inc').read_text().replace('    struct sockaddr_in endpoint={0};endpoint.sin_family=AF_INET;','    fixture_input_udp(packet);\n    struct sockaddr_in endpoint={0};endpoint.sin_family=AF_INET;')
+        net_source=(EMU/'cu_esp_uzenet_net.inc').read_text();marker='    struct sockaddr_in endpoint={0};endpoint.sin_family=AF_INET;'
+        assert net_source.count(marker)==1
+        net_source=net_source.replace(marker,'    fixture_input_udp(packet);\n'+marker)
         (WORK/'cu_esp_uzenet_net.inc').write_text(net_source)
         endpoint=(vendor/'src/un_endpoint.c').read_text()
         marker='void ue_input_write(UnEndpoint *e,UrClient *c,const uint8_t *p,uint8_t n,uint32_t now){'

@@ -68,6 +68,34 @@ auint cu_esp_tcp_serial_rx_bytes_ready(void){ cable_pump(); return cable_rx_n; }
 void cu_esp_serial_midi_write(uint8 c){ (void)c; }
 uint8 cu_esp_serial_midi_read(void){ return 0; }
 auint cu_esp_serial_midi_rx_bytes_ready(void){ return 0; }
+/* Wi-Fi, saved settings, microphone and mouse speed: CUzeBoxEX parts that the
+ * module's binary protocol refers to, but these tests never use. */
+auint cu_esp_set_baud_rate(auint baud){
+  auint rate=(headless_esp.uart_double_speed?8u:16u)*baud; if(!rate) return 1;
+  headless_esp.baud_rate=baud; headless_esp.uart_baud_bits_module=(28636360u+rate/2)/rate-1; return 0;
+}
+void cu_esp_uart_break(auint cycle){ (void)cycle; }
+int cu_esp_at_build_id(uint32 *build){ *build=0; return 0; }
+int cu_esp_un_f_set(uint16 mask){ headless_esp.un_rx_mask=mask; return 1; }
+int cu_esp_unlink_start(void){ return 0; }
+sint32 cu_esp_ap_start_join(cu_state_esp_t *es, const char *ssid, const char *pwd, const char *bssid){ (void)es;(void)ssid;(void)pwd;(void)bssid; return -1; }
+void cu_esp_ap_disconnect(cu_state_esp_t *es, uint8 close_sockets){ (void)es;(void)close_sockets; }
+void cu_esp_lan_on_cwmode_change(cu_state_esp_t *es){ (void)es; }
+void cu_esp_wifi_join_cycles(uint8 boot, auint *connect_cycles, auint *gotip_cycles){ (void)boot; *connect_cycles=*gotip_cycles=0; }
+void cu_esp_close_socket(uint32 sock){ (void)sock; }
+void cu_esp_save_config(void){}
+void cu_esp_tls_session_clear(void){}
+boole cu_mic_is_disabled(void){ return TRUE; }
+boole cu_mic_is_port_attached(auint port){ (void)port; return FALSE; }
+void cu_mic_reset_sessions(void){}
+void cu_mic_ubus_begin(auint port){ (void)port; }
+boole cu_mic_ubus_on_byte(auint port, uint8 rx_byte){ (void)port;(void)rx_byte; return FALSE; }
+auint cu_mic_ubus_peek_tx(auint port){ (void)port; return 0xFFu; }
+sint32 cu_mouse_apply_speed(sint32 d, auint speed){ (void)speed; return d; }
+auint cu_mouse_get_speed(void){ return 0; }
+void cu_mouse_set_speed(auint speed){ (void)speed; }
+auint cu_mouse_next_speed(auint speed){ return speed; }
+auint cu_mouse_report_speed(auint speed){ return speed; }
 void cu_esp_txp(const char *s){ (void)s; }
 void cu_esp_txl(const char *s, auint l){ (void)s;(void)l; }
 void cu_esp_txi(sint32 v){ (void)v; }
